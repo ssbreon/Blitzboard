@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { assignmentPanelPosition, assignmentPlayers, assignmentPrintPages, assignmentTeam, updatePlayerAlignment, updatePlayerAssignment } from './playerAssignments.js'
+import { assignmentPanelPosition, assignmentPlayers, assignmentPrintPages, assignmentTeam, parseSimulatorRules, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from './playerAssignments.js'
 
 const markers = [
   { id: 'receiver', label: 'X', team: 'offense', x: 10, y: 50 },
@@ -60,6 +60,29 @@ test('alignment notes follow marker IDs and clear without changing other marker 
   assert.equal(Object.hasOwn(cleared[2], 'alignment'), false)
 })
 
+test('simulator rules follow marker IDs and parse trigger/action/params directives', () => {
+  const lbRules = [
+    '# Linebacker read/fit rules',
+    'READ_RUN_PASS__READ_STEP_FOOTWORK',
+    'VS_RUN__FIT_INSIDE_OUT_TACKLE|GAP=B|KEY=RB',
+    'VS_PASS__UNDERNEATH_PASS_DROP',
+  ].join('\n')
+  const updated = updatePlayerSimulatorRules(markers, 'corner-right', lbRules)
+  assert.equal(updated[2].simulatorRules, lbRules)
+  assert.equal(markers[2].simulatorRules, undefined)
+  assert.deepEqual(parseSimulatorRules(lbRules), [
+    { trigger: 'READ_RUN_PASS', action: 'READ_STEP_FOOTWORK', params: {}, raw: 'READ_RUN_PASS__READ_STEP_FOOTWORK' },
+    { trigger: 'VS_RUN', action: 'FIT_INSIDE_OUT_TACKLE', params: { GAP: 'B', KEY: 'RB' }, raw: 'VS_RUN__FIT_INSIDE_OUT_TACKLE|GAP=B|KEY=RB' },
+    { trigger: 'VS_PASS', action: 'UNDERNEATH_PASS_DROP', params: {}, raw: 'VS_PASS__UNDERNEATH_PASS_DROP' },
+  ])
+  assert.deepEqual(parseSimulatorRules('CUSTOM_NOTE'), [
+    { trigger: 'CUSTOM', action: 'CUSTOM_NOTE', params: {}, raw: 'CUSTOM_NOTE' },
+  ])
+  assert.deepEqual(parseSimulatorRules(''), [])
+  const cleared = updatePlayerSimulatorRules(updated, 'corner-right', '')
+  assert.equal(Object.hasOwn(cleared[2], 'simulatorRules'), false)
+})
+
 test('print pages omit blank and opposing assignments and split long entries without losing text', () => {
   const assigned = markers.map((marker) => ({ ...marker, assignment: marker.team === 'defense' ? 'Defend' : ' ' }))
   assert.deepEqual(assignmentPrintPages(assigned, 'Offense', { width: 720, height: 960 }), [])
@@ -97,8 +120,9 @@ test('designer renders only its unit assignments, respects visibility and preven
     assert.ok(offense.includes('>Dock</span>'))
     assert.ok(offense.includes('aria-label="Pop out player assignments" title="Open assignments as a movable panel" aria-pressed="false"'))
     assert.ok(offense.includes('>Pop out</span>'))
-    assert.equal((offense.match(/<textarea/g) || []).length, 4)
+    assert.equal((offense.match(/<textarea/g) || []).length, 6)
     assert.ok(offense.includes('scope="col">Alignment</th>'))
+    assert.ok(offense.includes('scope="col">Simulator Rules</th>'))
     assert.ok(offense.includes('>X</label>'))
     assert.ok(offense.includes('>Q</label>'))
     assert.ok(!offense.includes('>C</label>'))
@@ -113,7 +137,7 @@ test('designer renders only its unit assignments, respects visibility and preven
     assert.ok(specialTeamsOffense.includes('>X</label>'))
     assert.ok(!specialTeamsOffense.includes('>C</label>'))
     const defense = render({ parentCategory: 'Defense' })
-    assert.equal((defense.match(/<textarea/g) || []).length, 4)
+    assert.equal((defense.match(/<textarea/g) || []).length, 6)
     assert.ok(!defense.includes('>X</label>'))
     const specialTeamsDefault = render({ parentCategory: 'Special Teams' })
     assert.ok(specialTeamsDefault.includes('Player Assignments'))
@@ -123,7 +147,7 @@ test('designer renders only its unit assignments, respects visibility and preven
     assert.ok(render({ showAssignments: false }).includes('Player Assignments'))
     assert.ok(render({ showAssignments: false }).includes('Open player assignments'))
     const readOnly = render({}, { readOnly: true })
-    assert.equal((readOnly.match(/readOnly=""/g) || []).length, 4)
+    assert.equal((readOnly.match(/readOnly=""/g) || []).length, 6)
     const assigned = render({ initialMarkers: updatePlayerAssignment(markers, 'receiver', '<script>not executable</script>') })
     assert.ok(assigned.includes('&lt;script&gt;not executable&lt;/script&gt;'))
     const aligned = render({ initialMarkers: updatePlayerAlignment(markers, 'receiver', 'Slot left') })

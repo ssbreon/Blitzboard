@@ -4493,7 +4493,7 @@ html.is-drilling-through * {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: min(640px, calc(100vw - 24px));
+  width: min(820px, calc(100vw - 24px));
   max-height: min(70dvh, 640px);
   padding: 8px;
   border: 1px solid var(--form-border);
@@ -4631,7 +4631,11 @@ html.is-drilling-through * {
   }
 
   col:nth-child(2) {
-    width: 24%;
+    width: 20%;
+  }
+
+  col:nth-child(3) {
+    width: 30%;
   }
 
   tbody th {

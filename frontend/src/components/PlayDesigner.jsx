@@ -17,7 +17,7 @@ import { ScoutingTendencies } from './ScoutingTendencies'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { findPlayTemplate, DEFAULT_GAME_TYPE, DEFAULT_PLAY_TEMPLATE, getTemplatesForGameType, PLAY_TEMPLATES, buildMarkersFromTemplate } from '../utils/formations'
 import { PLAY_THEMES, getTheme, normalizeThemeId } from '../utils/themes'
-import { assignmentTeam, updatePlayerAlignment, updatePlayerAssignment } from '../utils/playerAssignments'
+import { assignmentTeam, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from '../utils/playerAssignments'
 import {
   BLITZ_FIRST_SEGMENT_DASH,
   DEFAULT_PLAY_PERSPECTIVE,
@@ -2674,6 +2674,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           onOpenChange={setAssignmentsOpen}
           onChange={(markerId, value) => setMarkers((current) => updatePlayerAssignment(current, markerId, value))}
           onAlignmentChange={(markerId, value) => setMarkers((current) => updatePlayerAlignment(current, markerId, value))}
+          onSimulatorRulesChange={(markerId, value) => setMarkers((current) => updatePlayerSimulatorRules(current, markerId, value))}
         />
       )}
       {record.kind === 'scoutPlay' && (

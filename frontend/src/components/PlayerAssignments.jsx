@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ClipboardList, ExternalLink, GripVertical, PanelBottom, X } from 'lucide-react'
 import { assignmentPanelPosition, assignmentPlayers, assignmentTeam } from '../utils/playerAssignments'
 
-export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open, markers, selectedMarkerId, parentCategory, perspective, readOnly, saving, undocked, onUndockedChange, onOpenChange, onSelectMarker, onChange, onAlignmentChange }) {
+export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open, markers, selectedMarkerId, parentCategory, perspective, readOnly, saving, undocked, onUndockedChange, onOpenChange, onSelectMarker, onChange, onAlignmentChange, onSimulatorRulesChange }) {
   const [position, setPosition] = useState({ x: 12, y: 12 })
   const [popoverPosition, setPopoverPosition] = useState({ left: 12, top: 12, pointerX: 32, pointerSide: 'bottom' })
   const dragRef = useRef(null)
@@ -183,8 +183,9 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
             <col />
             <col />
             <col />
+            <col />
           </colgroup>
-          <thead><tr><th scope="col">Position</th><th scope="col">Alignment</th><th scope="col">Assignment</th></tr></thead>
+          <thead><tr><th scope="col">Position</th><th scope="col">Alignment</th><th scope="col">Assignment</th><th scope="col">Simulator Rules</th></tr></thead>
           <tbody>
             {rows.map((marker, index) => (
               <tr key={marker.id} data-assignment-marker-id={marker.id}>
@@ -212,9 +213,22 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
                     onChange={(event) => onChange(marker.id, event.target.value)}
                   />
                 </td>
+                <td>
+                  <textarea
+                    id={`${id}-${marker.id}-simulator-rules`}
+                    aria-label={`${marker.label || `Player ${index + 1}`} simulator rules`}
+                    placeholder={'READ_RUN_PASS__READ_STEP_FOOTWORK\nVS_RUN__FIT_INSIDE_OUT_TACKLE\nVS_PASS__UNDERNEATH_PASS_DROP'}
+                    value={typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''}
+                    rows={3}
+                    maxLength={2000}
+                    readOnly={readOnly}
+                    disabled={saving}
+                    onChange={(event) => onSimulatorRulesChange?.(marker.id, event.target.value)}
+                  />
+                </td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={3}>No {assignmentTeam(parentCategory, perspective)} players on this play.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={4}>No {assignmentTeam(parentCategory, perspective)} players on this play.</td></tr>}
           </tbody>
         </table>
       </div>

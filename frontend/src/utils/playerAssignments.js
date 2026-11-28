@@ -32,6 +32,39 @@ export function updatePlayerAlignment(markers, markerId, alignment) {
   return updatePlayerText(markers, markerId, 'alignment', alignment)
 }
 
+export function updatePlayerSimulatorRules(markers, markerId, simulatorRules) {
+  return updatePlayerText(markers, markerId, 'simulatorRules', simulatorRules)
+}
+
+/**
+ * Parses newline-delimited simulator rules into structured trigger/action/params objects.
+ * Supports `<TRIGGER>__<ACTION>[|KEY=VALUE...]` directives while preserving unrecognized
+ * lines under `trigger: 'CUSTOM'` so freeform rules never break serialization.
+ */
+export function parseSimulatorRules(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return []
+  return raw
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'))
+    .map((line) => {
+      const [head, ...paramParts] = line.split('|')
+      const separatorIndex = head.indexOf('__')
+      const trigger = separatorIndex > 0 ? head.slice(0, separatorIndex).trim().toUpperCase() : 'CUSTOM'
+      const action = separatorIndex > 0 ? head.slice(separatorIndex + 2).trim().toUpperCase() : head.trim()
+      const params = {}
+      for (const part of paramParts) {
+        const eqIndex = part.indexOf('=')
+        if (eqIndex <= 0) continue
+        const key = part.slice(0, eqIndex).trim().toUpperCase()
+        const value = part.slice(eqIndex + 1).trim()
+        if (key) params[key] = value
+      }
+      return { trigger, action, params, raw: line }
+    })
+}
+
 export function assignmentPrintPages(markers, parentCategory, { width, height }) {
   const charactersPerLine = Math.max(12, Math.floor((width - 160) / 8))
   const linesPerPage = Math.max(4, Math.floor((height - 110) / 18))
