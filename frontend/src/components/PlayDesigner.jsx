@@ -14,6 +14,7 @@ import { FIELD_DECORATIONS, FIELD_ORIENTATIONS, playCategoriesForCollection } fr
 import { PrintPreviewDialog } from './PrintPreviewDialog'
 import { PlayerAssignments } from './PlayerAssignments'
 import { ScoutingTendencies } from './ScoutingTendencies'
+import { SimulatorViewer } from './SimulatorViewer'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { findPlayTemplate, DEFAULT_GAME_TYPE, DEFAULT_PLAY_TEMPLATE, getTemplatesForGameType, PLAY_TEMPLATES, buildMarkersFromTemplate } from '../utils/formations'
 import { PLAY_THEMES, getTheme, normalizeThemeId } from '../utils/themes'
@@ -135,6 +136,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const scoutingTendenciesId = `${drawingMaskId}-scouting-tendencies`
   const [assignmentsOpen, setAssignmentsOpen] = useState(false)
   const [assignmentsUndocked, setAssignmentsUndocked] = useState(false)
+  const [simulatorOpen, setSimulatorOpen] = useState(false)
   const assignmentsRef = useRef(null)
   const assignmentsAnchorRef = useRef(null)
   const [scoutingTendenciesOpen, setScoutingTendenciesOpen] = useState(false)
@@ -2620,7 +2622,31 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                 <span>Add Adjustment</span>
               </button>
             </div>
-            {assignmentsAvailable && (
+            {record.kind === 'play' && (
+              <button
+                type="button"
+                className="play-designer-assignments-toggle"
+                aria-expanded={simulatorOpen}
+                aria-label="Open 3D Play Simulator"
+                title="Open 3D Play Simulator"
+                onClick={() => setSimulatorOpen(true)}
+              >
+                <Play size={16} aria-hidden="true" />
+                <span>Simulate 3D</span>
+              </button>
+            )}
+            {record.kind === 'play' && (
+        <SimulatorViewer
+          open={simulatorOpen}
+          onClose={() => setSimulatorOpen(false)}
+          record={record}
+          perspective={perspective}
+          losPercent={losPercent}
+          markers={markers}
+          drawings={drawings}
+        />
+      )}
+      {assignmentsAvailable && (
               <button
                 type="button"
                 className="play-designer-assignments-toggle"
@@ -2654,6 +2680,17 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             )}
           </div>
         </>
+      )}
+      {record.kind === 'play' && (
+        <SimulatorViewer
+          open={simulatorOpen}
+          onClose={() => setSimulatorOpen(false)}
+          record={record}
+          perspective={perspective}
+          losPercent={losPercent}
+          markers={markers}
+          drawings={drawings}
+        />
       )}
       {assignmentsAvailable && (
         <PlayerAssignments
