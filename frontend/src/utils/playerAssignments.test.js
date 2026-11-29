@@ -71,9 +71,22 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
   assert.equal(updated[2].simulatorRules, lbRules)
   assert.equal(markers[2].simulatorRules, undefined)
   assert.deepEqual(parseSimulatorRules(lbRules), [
-    { trigger: 'READ_RUN_PASS', action: 'READ_STEP_FOOTWORK', params: {}, raw: 'READ_RUN_PASS__READ_STEP_FOOTWORK' },
-    { trigger: 'VS_RUN', action: 'FIT_INSIDE_OUT_TACKLE', params: { GAP: 'B', KEY: 'RB' }, raw: 'VS_RUN__FIT_INSIDE_OUT_TACKLE|GAP=B|KEY=RB' },
-    { trigger: 'VS_PASS', action: 'UNDERNEATH_PASS_DROP', params: {}, raw: 'VS_PASS__UNDERNEATH_PASS_DROP' },
+    { trigger: 'DEF_READ_RUN_PASS', action: 'READ_STEP_FOOTWORK', params: {}, raw: 'READ_RUN_PASS__READ_STEP_FOOTWORK' },
+    { trigger: 'DEF_VS_RUN', action: 'FIT_INSIDE_OUT_TACKLE', params: { GAP: 'B', KEY: 'RB' }, raw: 'VS_RUN__FIT_INSIDE_OUT_TACKLE|GAP=B|KEY=RB' },
+    { trigger: 'DEF_VS_PASS', action: 'UNDERNEATH_PASS_DROP', params: {}, raw: 'VS_PASS__UNDERNEATH_PASS_DROP' },
+  ])
+  assert.deepEqual(parseSimulatorRules([
+    'SNAP_BALL',
+    'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+    'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H',
+    'LOOK_FOR_PASS_AFTER_2.5_SECONDS',
+    'KICK_FIELD_GOAL',
+  ].join('\n')), [
+    { trigger: 'OFF_SNAP', action: 'SNAP_BALL', params: {}, raw: 'SNAP_BALL' },
+    { trigger: 'OFF_BLOCK', action: 'ZONE_BLOCK_RIGHT', params: {}, raw: 'OFF_BLOCK__ZONE_BLOCK_RIGHT' },
+    { trigger: 'OFF_QB_READ', action: 'PASS_PROGRESSION', params: { ORDER: 'Z,Y,X,H' }, raw: 'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H' },
+    { trigger: 'OFF_QB_READ', action: 'LOOK_FOR_PASS_AFTER_SECONDS', params: { SECONDS: '2.5' }, raw: 'LOOK_FOR_PASS_AFTER_2.5_SECONDS' },
+    { trigger: 'ST_KICK', action: 'KICK_FIELD_GOAL', params: {}, raw: 'KICK_FIELD_GOAL' },
   ])
   assert.deepEqual(parseSimulatorRules('CUSTOM_NOTE'), [
     { trigger: 'CUSTOM', action: 'CUSTOM_NOTE', params: {}, raw: 'CUSTOM_NOTE' },

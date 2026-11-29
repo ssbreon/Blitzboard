@@ -41,7 +41,7 @@ test('buildSimulationPayload serializes players, simulatorRules, and drawn paths
   assert.equal(payload.players.length, 1)
   assert.deepEqual(payload.players[0].startPos, { xPercent: 82, yPercent: 52 })
   assert.equal(payload.players[0].simulatorRules.length, 3)
-  assert.equal(payload.players[0].simulatorRules[0].trigger, 'READ_RUN_PASS')
+  assert.equal(payload.players[0].simulatorRules[0].trigger, 'DEF_READ_RUN_PASS')
   assert.equal(payload.players[0].simulatorRules[0].action, 'READPEDAL_FOOTWORK')
   assert.deepEqual(payload.players[0].drawnPaths, [
     {

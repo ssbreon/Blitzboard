@@ -3,6 +3,16 @@ import { createPortal } from 'react-dom'
 import { ClipboardList, ExternalLink, GripVertical, PanelBottom, X } from 'lucide-react'
 import { assignmentPanelPosition, assignmentPlayers, assignmentTeam } from '../utils/playerAssignments'
 
+function simulatorRulesPlaceholder(parentCategory) {
+  if (parentCategory === 'Offense') {
+    return 'OFF_SNAP__RECEIVE_SNAP\nOFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H\nOFF_BLOCK__ZONE_BLOCK_RIGHT'
+  }
+  if (parentCategory === 'Special Teams') {
+    return 'ST_SNAP__SNAP_BALL\nST_KICK__PUNT\nST_BLOCK__PASS_BLOCK'
+  }
+  return 'DEF_READ_RUN_PASS__READ_STEP_FOOTWORK\nDEF_VS_RUN__FIT_INSIDE_OUT_TACKLE\nDEF_VS_PASS__UNDERNEATH_PASS_DROP'
+}
+
 export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open, markers, selectedMarkerId, parentCategory, perspective, readOnly, saving, undocked, onUndockedChange, onOpenChange, onSelectMarker, onChange, onAlignmentChange, onSimulatorRulesChange }) {
   const [position, setPosition] = useState({ x: 12, y: 12 })
   const [popoverPosition, setPopoverPosition] = useState({ left: 12, top: 12, pointerX: 32, pointerSide: 'bottom' })
@@ -217,7 +227,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
                   <textarea
                     id={`${id}-${marker.id}-simulator-rules`}
                     aria-label={`${marker.label || `Player ${index + 1}`} simulator rules`}
-                    placeholder={'READ_RUN_PASS__READ_STEP_FOOTWORK\nVS_RUN__FIT_INSIDE_OUT_TACKLE\nVS_PASS__UNDERNEATH_PASS_DROP'}
+                    placeholder={simulatorRulesPlaceholder(parentCategory)}
                     value={typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''}
                     rows={3}
                     maxLength={2000}

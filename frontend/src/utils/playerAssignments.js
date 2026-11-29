@@ -36,10 +36,70 @@ export function updatePlayerSimulatorRules(markers, markerId, simulatorRules) {
   return updatePlayerText(markers, markerId, 'simulatorRules', simulatorRules)
 }
 
+const LEGACY_TRIGGER_ALIASES = {
+  READ_RUN_PASS: 'DEF_READ_RUN_PASS',
+  VS_RUN: 'DEF_VS_RUN',
+  VS_PASS: 'DEF_VS_PASS',
+  VS_PLAY_ACTION: 'DEF_VS_PLAY_ACTION',
+  ON_BALL_THROWN: 'DEF_ON_BALL_THROWN',
+}
+
+const ACTION_TO_TRIGGER = {
+  // Offense — Snap
+  SNAP_BALL: 'OFF_SNAP',
+  RECEIVE_SNAP: 'OFF_SNAP',
+  // Offense — Blocking
+  ZONE_BLOCK_RIGHT: 'OFF_BLOCK',
+  ZONE_BLOCK_LEFT: 'OFF_BLOCK',
+  DOWN_BLOCK_RIGHT: 'OFF_BLOCK',
+  DOWN_BLOCK_LEFT: 'OFF_BLOCK',
+  REACH_BLOCK_RIGHT: 'OFF_BLOCK',
+  REACH_BLOCK_LEFT: 'OFF_BLOCK',
+  KICKOUT_BLOCK_RIGHT: 'OFF_BLOCK',
+  KICKOUT_BLOCK_LEFT: 'OFF_BLOCK',
+  ISO_BLOCK: 'OFF_BLOCK',
+  PASS_BLOCK: 'OFF_BLOCK',
+  BLOCK_AND_RELEASE: 'OFF_BLOCK',
+  // Offense — Backfield
+  HANDOFF_BALL: 'OFF_BACKFIELD',
+  FAKE_HANDOFF: 'OFF_BACKFIELD',
+  TAKE_HANDOFF: 'OFF_BACKFIELD',
+  // Offense — QB Read / Progression
+  PASS_PROGRESSION: 'OFF_QB_READ',
+  LOOK_FOR_PASS_AFTER_SECONDS: 'OFF_QB_READ',
+  LOOK_FOR_PASS_AFTER_XX_SECONDS: 'OFF_QB_READ',
+  // Special Teams
+  KICK_FIELD_GOAL: 'ST_KICK',
+  PUNT: 'ST_KICK',
+  // Defense
+  READ_STEP_FOOTWORK: 'DEF_READ_RUN_PASS',
+  READPEDAL_FOOTWORK: 'DEF_READ_RUN_PASS',
+  PRESS_MAN_FOOTWORK: 'DEF_READ_RUN_PASS',
+  ZONE_SHUFFLE_FOOTWORK: 'DEF_READ_RUN_PASS',
+  FIT_INSIDE_OUT_TACKLE: 'DEF_VS_RUN',
+  FORCE_CONTAIN_TACKLE: 'DEF_VS_RUN',
+  SPILL_CHASE: 'DEF_VS_RUN',
+  WRONG_ARM_SQUEEZE: 'DEF_VS_RUN',
+  SCRAPE_EXCHANGE: 'DEF_VS_RUN',
+  UNDERNEATH_PASS_DROP: 'DEF_VS_PASS',
+  HOOK_CURL_ZONE: 'DEF_VS_PASS',
+  FLAT_ZONE: 'DEF_VS_PASS',
+  DEEP_HALF_ZONE: 'DEF_VS_PASS',
+  DEEP_THIRD_ZONE: 'DEF_VS_PASS',
+  MAN_COVERAGE_TRAIL: 'DEF_VS_PASS',
+  MAN_COVERAGE_PRESS: 'DEF_VS_PASS',
+  RUSH_CONTAIN: 'DEF_VS_PASS',
+  PASS_RUSH_SPEED: 'DEF_VS_PASS',
+  // Shared
+  FOLLOW_DRAWN_PATH: 'FALLBACK',
+}
+
+const LOOK_FOR_PASS_AFTER_RE = /^LOOK_FOR_PASS_AFTER_(\d+(?:\.\d+)?)_SECONDS$/
+
 /**
  * Parses newline-delimited simulator rules into structured trigger/action/params objects.
- * Supports `<TRIGGER>__<ACTION>[|KEY=VALUE...]` directives while preserving unrecognized
- * lines under `trigger: 'CUSTOM'` so freeform rules never break serialization.
+ * Supports `<TRIGGER>__<ACTION>[|KEY=VALUE...]` directives (OFF_*, DEF_*, ST_*) and bare
+ * action names whose unit trigger is inferred automatically.
  */
 export function parseSimulatorRules(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return []
@@ -51,8 +111,12 @@ export function parseSimulatorRules(raw) {
     .map((line) => {
       const [head, ...paramParts] = line.split('|')
       const separatorIndex = head.indexOf('__')
-      const trigger = separatorIndex > 0 ? head.slice(0, separatorIndex).trim().toUpperCase() : 'CUSTOM'
-      const action = separatorIndex > 0 ? head.slice(separatorIndex + 2).trim().toUpperCase() : head.trim()
+      let action = (separatorIndex > 0 ? head.slice(separatorIndex + 2) : head).trim().toUpperCase()
+      let trigger = separatorIndex > 0
+        ? head.slice(0, separatorIndex).trim().toUpperCase()
+        : (ACTION_TO_TRIGGER[action] || (LOOK_FOR_PASS_AFTER_RE.test(action) ? 'OFF_QB_READ' : 'CUSTOM'))
+      trigger = LEGACY_TRIGGER_ALIASES[trigger] || trigger
+
       const params = {}
       for (const part of paramParts) {
         const eqIndex = part.indexOf('=')
@@ -61,6 +125,13 @@ export function parseSimulatorRules(raw) {
         const value = part.slice(eqIndex + 1).trim()
         if (key) params[key] = value
       }
+
+      const afterMatch = LOOK_FOR_PASS_AFTER_RE.exec(action)
+      if (afterMatch) {
+        action = 'LOOK_FOR_PASS_AFTER_SECONDS'
+        if (!Object.hasOwn(params, 'SECONDS')) params.SECONDS = afterMatch[1]
+      }
+
       return { trigger, action, params, raw: line }
     })
 }
