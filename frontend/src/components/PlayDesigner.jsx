@@ -7,7 +7,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
-import { Check, ChevronDown, Circle, ClipboardList, ExternalLink, FlipHorizontal2, FlipVertical2, LayoutGrid, Pencil, Play, Plus, Printer, RotateCcw, Undo2, X } from 'lucide-react'
+import { ArrowRightLeft, Check, ChevronDown, Circle, ClipboardList, ExternalLink, FlipHorizontal2, FlipVertical2, LayoutGrid, Pencil, Play, Plus, Printer, RotateCcw, Undo2, X } from 'lucide-react'
 import { api as defaultApi } from '../api'
 import { PlayDiagramIcon } from './PlayDiagramIcon'
 import { FIELD_DECORATIONS, FIELD_ORIENTATIONS, playCategoriesForCollection } from './NewPlayDialog'
@@ -2548,18 +2548,36 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             aria-busy={slidesLoading}
           >
             <div className="play-designer-sheet-tabs" role="tablist" aria-label="Play adjustments">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!activeSlideId}
-                aria-controls="play-designer-field"
-                className={`play-designer-tab${!activeSlideId ? ' active' : ''}`}
-                onClick={() => activateSlide(null)}
-                disabled={saving || Boolean(removingSlideId)}
-                title={name || 'Saved play'}
-              >
-                {name || 'Untitled Play'}
-              </button>
+              <div className={`play-designer-tab-item${!activeSlideId ? ' active' : ''}`}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!activeSlideId}
+                  aria-controls="play-designer-field"
+                  className="play-designer-tab"
+                  onClick={() => activateSlide(null)}
+                  disabled={saving || Boolean(removingSlideId)}
+                  title={name || 'Saved play'}
+                >
+                  <span>{name || 'Untitled Play'}</span>
+                </button>
+                {record.kind === 'play' && (
+                  <button
+                    type="button"
+                    className="play-designer-tab-action"
+                    aria-expanded={simulatorOpen}
+                    aria-label="Simulate 3D"
+                    title="Simulate 3D"
+                    onClick={() => {
+                      if (activeSlideId) activateSlide(null)
+                      setSimulatorOpen(true)
+                    }}
+                    disabled={saving || Boolean(removingSlideId)}
+                  >
+                    <Play size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             {slides.map((slide, index) => {
               const title = slideDraftTitles[slide.id] || slide.title || `Adjustment ${index + 1}`
               const isActive = slide.id === activeSlideId
@@ -2585,8 +2603,24 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                     onClick={() => runAdjustment(slide)}
                     disabled={saving || Boolean(removingSlideId)}
                   >
-                    <Play size={14} aria-hidden="true" />
+                    <ArrowRightLeft size={14} aria-hidden="true" />
                   </button>
+                  {record.kind === 'play' && (
+                    <button
+                      type="button"
+                      className="play-designer-tab-action"
+                      aria-expanded={simulatorOpen}
+                      aria-label={`Simulate 3D ${title}`}
+                      title={`Simulate 3D ${title}`}
+                      onClick={() => {
+                        if (!isActive) activateSlide(slide.id)
+                        setSimulatorOpen(true)
+                      }}
+                      disabled={saving || Boolean(removingSlideId)}
+                    >
+                      <Play size={14} aria-hidden="true" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="play-designer-tab-action play-designer-tab-edit"
@@ -2622,31 +2656,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                 <span>Add Adjustment</span>
               </button>
             </div>
-            {record.kind === 'play' && (
-              <button
-                type="button"
-                className="play-designer-assignments-toggle"
-                aria-expanded={simulatorOpen}
-                aria-label="Open 3D Play Simulator"
-                title="Open 3D Play Simulator"
-                onClick={() => setSimulatorOpen(true)}
-              >
-                <Play size={16} aria-hidden="true" />
-                <span>Simulate 3D</span>
-              </button>
-            )}
-            {record.kind === 'play' && (
-        <SimulatorViewer
-          open={simulatorOpen}
-          onClose={() => setSimulatorOpen(false)}
-          record={record}
-          perspective={perspective}
-          losPercent={losPercent}
-          markers={markers}
-          drawings={drawings}
-        />
-      )}
-      {assignmentsAvailable && (
+            {assignmentsAvailable && (
               <button
                 type="button"
                 className="play-designer-assignments-toggle"

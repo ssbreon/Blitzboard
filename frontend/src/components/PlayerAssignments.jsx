@@ -1,14 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ClipboardList, ExternalLink, GripVertical, PanelBottom, X } from 'lucide-react'
-import { assignmentPanelPosition, assignmentPlayers, assignmentTeam } from '../utils/playerAssignments'
+import { BookOpen, ChevronDown, ClipboardList, ExternalLink, GripVertical, PanelBottom, Plus, X } from 'lucide-react'
+import { appendSimulatorRule, assignmentPanelPosition, assignmentPopoverPlayers, assignmentTeam, simulatorRulesForContext } from '../utils/playerAssignments'
 
-function simulatorRulesPlaceholder(parentCategory) {
-  if (parentCategory === 'Offense') {
-    return 'OFF_SNAP__RECEIVE_SNAP\nOFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H\nOFF_BLOCK__ZONE_BLOCK_RIGHT'
-  }
+function simulatorRulesPlaceholder(parentCategory, markerTeam) {
   if (parentCategory === 'Special Teams') {
     return 'ST_SNAP__SNAP_BALL\nST_KICK__PUNT\nST_BLOCK__PASS_BLOCK'
+  }
+  const effectiveTeam = markerTeam || (parentCategory === 'Defense' ? 'defense' : 'offense')
+  if (effectiveTeam === 'offense') {
+    return 'OFF_SNAP__RECEIVE_SNAP\nOFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H\nOFF_BLOCK__ZONE_BLOCK_RIGHT'
   }
   return 'DEF_READ_RUN_PASS__READ_STEP_FOOTWORK\nDEF_VS_RUN__FIT_INSIDE_OUT_TACKLE\nDEF_VS_PASS__UNDERNEATH_PASS_DROP'
 }
@@ -16,9 +17,26 @@ function simulatorRulesPlaceholder(parentCategory) {
 export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open, markers, selectedMarkerId, parentCategory, perspective, readOnly, saving, undocked, onUndockedChange, onOpenChange, onSelectMarker, onChange, onAlignmentChange, onSimulatorRulesChange }) {
   const [position, setPosition] = useState({ x: 12, y: 12 })
   const [popoverPosition, setPopoverPosition] = useState({ left: 12, top: 12, pointerX: 32, pointerSide: 'bottom' })
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false)
+  const [filterByPosition, setFilterByPosition] = useState(true)
   const dragRef = useRef(null)
   const wasUndockedRef = useRef(false)
-  const rows = assignmentPlayers(markers, parentCategory, perspective)
+  const cheatSheetRef = useRef(null)
+
+  useEffect(() => {
+    if (!cheatSheetOpen) return undefined
+    function handlePointerDown(event) {
+      if (cheatSheetRef.current && !cheatSheetRef.current.contains(event.target)) {
+        setCheatSheetOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [cheatSheetOpen])
+  const activeTeam = assignmentTeam(parentCategory, perspective)
+  const rows = assignmentPopoverPlayers(markers, parentCategory, perspective)
+  const selectedMarker = rows.find((marker) => marker.id === selectedMarkerId) || rows[0] || null
+  const cheatSheet = simulatorRulesForContext({ parentCategory, perspective, selectedMarker, filterByPosition })
 
   useLayoutEffect(() => {
     if (!open || !selectedMarkerId) return
@@ -174,6 +192,59 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
           </button>
         ) : <h2><ClipboardList size={16} aria-hidden="true" />Player Assignments</h2>}
         <div className="play-assignments-dock-tools" role="toolbar" aria-label="Assignments docking">
+          <div className="play-assignments-cheatsheet-wrap" ref={cheatSheetRef}>
+            <button
+              type="button"
+              aria-label="Toggle Simulator Rules cheat sheet"
+              title="Show/hide Simulator Rules cheat sheet"
+              aria-expanded={cheatSheetOpen}
+              aria-pressed={cheatSheetOpen}
+              onClick={() => setCheatSheetOpen((current) => !current)}
+            >
+              <BookOpen size={16} aria-hidden="true" />
+              <span>Rule Cheat Sheet</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            {cheatSheetOpen && (
+              <div className="play-assignments-cheatsheet play-assignments-cheatsheet-dropdown" role="menu" aria-label="Simulator Rules Cheat Sheet">
+                <div className="play-assignments-cheatsheet-bar">
+                  <span>
+                    <strong>{cheatSheet.unit === 'specialTeams' ? 'Special Teams' : cheatSheet.unit === 'defense' ? 'Defense' : 'Offense'}</strong>
+                    {selectedMarker ? ` · Add to ${selectedMarker.label || 'selected player'}` : ' · Select a player row'}
+                  </span>
+                  {cheatSheet.role && (
+                    <button
+                      type="button"
+                      className="play-assignments-cheatsheet-filter"
+                      onClick={() => setFilterByPosition((current) => !current)}
+                    >
+                      {filterByPosition ? `Showing ${cheatSheet.role} (Show all)` : `Showing all (Filter to ${cheatSheet.role})`}
+                    </button>
+                  )}
+                </div>
+                <div className="play-assignments-cheatsheet-list">
+                  {cheatSheet.rules.map((entry) => (
+                    <button
+                      key={entry.rule}
+                      type="button"
+                      role="menuitem"
+                      className="play-assignments-cheatsheet-item"
+                      disabled={readOnly || saving || !selectedMarker}
+                      title={entry.description}
+                      onClick={() => {
+                        if (!selectedMarker || readOnly || saving) return
+                        onSimulatorRulesChange?.(selectedMarker.id, appendSimulatorRule(selectedMarker.simulatorRules, entry.rule))
+                      }}
+                    >
+                      <Plus size={12} aria-hidden="true" />
+                      <code>{entry.rule}</code>
+                      <span>{entry.description}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <button type="button" aria-label="Dock player assignments" title="Keep assignments docked in the play" aria-pressed={!undocked} onClick={() => onUndockedChange(false)}>
             <PanelBottom size={16} aria-hidden="true" />
             <span>Dock</span>
@@ -197,48 +268,64 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
           </colgroup>
           <thead><tr><th scope="col">Position</th><th scope="col">Alignment</th><th scope="col">Assignment</th><th scope="col">Simulator Rules</th></tr></thead>
           <tbody>
-            {rows.map((marker, index) => (
-              <tr key={marker.id} data-assignment-marker-id={marker.id}>
-                <th className={(undocked || open) && marker.id === selectedMarkerId ? 'is-selected' : undefined} scope="row" onClick={() => onSelectMarker(marker.id)}><label htmlFor={`${id}-${marker.id}`}>{marker.label || `Player ${index + 1}`}</label></th>
-                <td>
-                  <textarea
-                    id={`${id}-${marker.id}-alignment`}
-                    aria-label={`${marker.label || `Player ${index + 1}`} alignment rules`}
-                    value={typeof marker.alignment === 'string' ? marker.alignment : ''}
-                    rows={2}
-                    maxLength={500}
-                    readOnly={readOnly}
-                    disabled={saving}
-                    onChange={(event) => onAlignmentChange(marker.id, event.target.value)}
-                  />
-                </td>
-                <td>
-                  <textarea
-                    id={`${id}-${marker.id}`}
-                    value={typeof marker.assignment === 'string' ? marker.assignment : ''}
-                    rows={2}
-                    maxLength={2000}
-                    readOnly={readOnly}
-                    disabled={saving}
-                    onChange={(event) => onChange(marker.id, event.target.value)}
-                  />
-                </td>
-                <td>
-                  <textarea
-                    id={`${id}-${marker.id}-simulator-rules`}
-                    aria-label={`${marker.label || `Player ${index + 1}`} simulator rules`}
-                    placeholder={simulatorRulesPlaceholder(parentCategory)}
-                    value={typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''}
-                    rows={3}
-                    maxLength={2000}
-                    readOnly={readOnly}
-                    disabled={saving}
-                    onChange={(event) => onSimulatorRulesChange?.(marker.id, event.target.value)}
-                  />
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && <tr><td colSpan={4}>No {assignmentTeam(parentCategory, perspective)} players on this play.</td></tr>}
+            {rows.map((marker, index) => {
+              const markerTeam = marker.team || 'offense'
+              const isPrimarySide = !activeTeam || markerTeam === activeTeam
+              const prevMarkerTeam = index > 0 ? (rows[index - 1].team || 'offense') : null
+              const showOpposingHeader = !isPrimarySide && (index === 0 || (activeTeam && prevMarkerTeam === activeTeam))
+              return (
+                <Fragment key={marker.id}>
+                  {showOpposingHeader && (
+                    <tr className="play-assignments-section-row">
+                      <th colSpan={4} scope="colgroup">
+                        {markerTeam === 'defense' ? 'Defense' : 'Offense'} — Simulator Rules Only
+                      </th>
+                    </tr>
+                  )}
+                  <tr data-assignment-marker-id={marker.id} className={!isPrimarySide ? 'is-opposing-side' : undefined}>
+                    <th className={(undocked || open) && marker.id === selectedMarkerId ? 'is-selected' : undefined} scope="row" onClick={() => onSelectMarker(marker.id)}><label htmlFor={`${id}-${marker.id}`}>{marker.label || `Player ${index + 1}`}</label></th>
+                    <td>
+                      <textarea
+                        id={`${id}-${marker.id}-alignment`}
+                        aria-label={`${marker.label || `Player ${index + 1}`} alignment rules`}
+                        value={typeof marker.alignment === 'string' ? marker.alignment : ''}
+                        rows={2}
+                        maxLength={500}
+                        readOnly={readOnly}
+                        disabled={saving || !isPrimarySide}
+                        onChange={(event) => onAlignmentChange(marker.id, event.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <textarea
+                        id={`${id}-${marker.id}`}
+                        value={typeof marker.assignment === 'string' ? marker.assignment : ''}
+                        rows={2}
+                        maxLength={2000}
+                        readOnly={readOnly}
+                        disabled={saving || !isPrimarySide}
+                        onChange={(event) => onChange(marker.id, event.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <textarea
+                        id={`${id}-${marker.id}-simulator-rules`}
+                        aria-label={`${marker.label || `Player ${index + 1}`} simulator rules`}
+                        placeholder={simulatorRulesPlaceholder(parentCategory, markerTeam)}
+                        value={typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''}
+                        rows={3}
+                        maxLength={2000}
+                        readOnly={readOnly}
+                        disabled={saving}
+                        onFocus={() => onSelectMarker?.(marker.id)}
+                        onChange={(event) => onSimulatorRulesChange?.(marker.id, event.target.value)}
+                      />
+                    </td>
+                  </tr>
+                </Fragment>
+              )
+            })}
+            {rows.length === 0 && <tr><td colSpan={4}>No players on this play.</td></tr>}
           </tbody>
         </table>
       </div>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, Pause, Play, RotateCcw, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Copy, Download, Pause, Play, Rewind, RotateCcw } from 'lucide-react'
 import { buildSimulationPayload } from '../utils/simulatorContract'
 import { DialogCloseButton } from './DialogCloseButton'
 
@@ -13,9 +14,11 @@ const PLAYBACK_SPEEDS = [0.5, 1, 1.5]
  */
 export function SimulatorViewer({ open, onClose, record, perspective, losPercent, markers, drawings }) {
   const iframeRef = useRef(null)
+  const isScrubbingRef = useRef(false)
   const [simReady, setSimReady] = useState(false)
   const [simState, setSimState] = useState('idle')
   const [speed, setSpeed] = useState(1)
+  const [timeline, setTimeline] = useState({ currentTime: 0, duration: 0 })
   const [warnings, setWarnings] = useState([])
   const [copied, setCopied] = useState(false)
   const [buildMissing, setBuildMissing] = useState(false)
@@ -30,6 +33,7 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
     if (!open) return undefined
     setSimReady(false)
     setSimState('idle')
+    setTimeline({ currentTime: 0, duration: 0 })
     setWarnings([])
     setBuildMissing(false)
 
@@ -58,6 +62,12 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
         setBuildMissing(false)
       } else if (data.type === 'OnPlayStateChanged' && typeof data.state === 'string') {
         setSimState(data.state)
+      } else if (data.type === 'OnTimelineUpdate') {
+        if (isScrubbingRef.current && !data.isScrubbing) return
+        setTimeline({
+          currentTime: typeof data.currentTime === 'number' ? data.currentTime : 0,
+          duration: typeof data.duration === 'number' ? data.duration : 0,
+        })
       } else if (data.type === 'OnRuleWarning' && data.warning) {
         setWarnings((current) => [...current, data.warning])
       }
@@ -76,6 +86,11 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
     if (!open || !simReady) return
     postToUnity('LoadPlay', { payload })
   }, [open, simReady, payload])
+
+  useEffect(() => {
+    if (!open || !simReady) return
+    postToUnity('SetPlaybackSpeed', { speed })
+  }, [open, simReady, speed])
 
   async function handleCopyJson() {
     try {
@@ -97,17 +112,31 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
     URL.revokeObjectURL(url)
   }
 
+  useEffect(() => {
+    if (!open) return undefined
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [open, onClose])
+
   if (!open) return null
 
-  return (
-    <div className="simulator-viewer-backdrop" role="dialog" aria-modal="true" aria-label="3D Play Simulator">
-      <div className="simulator-viewer-dialog">
-        <header className="simulator-viewer-header">
-          <div className="simulator-viewer-title">
-            <h2>3D Play Simulator</h2>
-            <span className="simulator-viewer-badge">{record?.name || 'Untitled Play'}</span>
-            <span className="simulator-viewer-status">{simReady ? `Unity: ${simState}` : 'Awaiting WebGL build'}</span>
-          </div>
+  return createPortal(
+    <div
+      className="print-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="simulator-viewer-title"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}
+    >
+      <section className="print-dialog simulator-viewer-dialog">
+        <header className="print-dialog-chrome print-dialog-header">
+          <h2 id="simulator-viewer-title"><Play size={20} aria-hidden="true" />3D Play Simulator</h2>
+          <span className="print-dialog-subject">{record?.name || 'Untitled Play'}</span>
+          <span className="simulator-viewer-status">{simReady ? `Unity: ${simState}` : 'Awaiting WebGL build'}</span>
+          <span className="simulator-viewer-camera-hint">Drag: Orbit · Shift+Drag: Pan · Scroll: Zoom · 1/2/3: Presets</span>
           <div className="simulator-viewer-actions">
             <button type="button" className="secondary-button" onClick={handleCopyJson} title="Copy simulation JSON for Unity Editor">
               <Copy size={15} aria-hidden="true" />
@@ -117,8 +146,8 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
               <Download size={15} aria-hidden="true" />
               <span>Download JSON</span>
             </button>
-            <DialogCloseButton onClick={onClose} label="Close 3D simulator" />
           </div>
+          <DialogCloseButton onClick={onClose} />
         </header>
 
         <div className="simulator-viewer-stage">
@@ -155,15 +184,26 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
           </div>
         )}
 
-        <footer className="simulator-viewer-controls">
+        <footer className="dialog-actions simulator-viewer-controls">
           <div className="simulator-viewer-playback">
             <button
               type="button"
+              className="primary-button"
               onClick={() => postToUnity(simState === 'playing' ? 'PauseSimulation' : 'PlaySimulation')}
               disabled={!simReady}
             >
               {simState === 'playing' ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
               <span>{simState === 'playing' ? 'Pause' : 'Play'}</span>
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => postToUnity('RewindSimulation', { seconds: 2 })}
+              disabled={!simReady || timeline.duration <= 0}
+              title="Rewind 2 seconds"
+            >
+              <Rewind size={15} aria-hidden="true" />
+              <span>-2s</span>
             </button>
             <button
               type="button"
@@ -174,6 +214,30 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
               <RotateCcw size={15} aria-hidden="true" />
               <span>Reset</span>
             </button>
+          </div>
+          <div className="simulator-viewer-timeline">
+            <input
+              type="range"
+              aria-label="Simulation timeline scrubber"
+              min={0}
+              max={Math.max(0.01, timeline.duration)}
+              step={0.02}
+              value={Math.min(timeline.currentTime, Math.max(0.01, timeline.duration))}
+              disabled={!simReady || timeline.duration <= 0}
+              onPointerDown={() => { isScrubbingRef.current = true }}
+              onPointerUp={() => { isScrubbingRef.current = false }}
+              onTouchStart={() => { isScrubbingRef.current = true }}
+              onTouchEnd={() => { isScrubbingRef.current = false }}
+              onBlur={() => { isScrubbingRef.current = false }}
+              onChange={(event) => {
+                const time = Number(event.target.value)
+                setTimeline((prev) => ({ ...prev, currentTime: time }))
+                postToUnity('SeekTimeline', { time })
+              }}
+            />
+            <span className="simulator-viewer-time">
+              {timeline.currentTime.toFixed(1)}s / {timeline.duration.toFixed(1)}s
+            </span>
           </div>
           <div className="simulator-viewer-speed" role="group" aria-label="Playback speed">
             <span>Speed:</span>
@@ -192,8 +256,10 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
               </button>
             ))}
           </div>
+          <button type="button" className="dialog-create primary-button" onClick={onClose}>Close</button>
         </footer>
-      </div>
-    </div>
+      </section>
+    </div>,
+    document.body,
   )
 }

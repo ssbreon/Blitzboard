@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { assignmentPanelPosition, assignmentPlayers, assignmentPrintPages, assignmentTeam, parseSimulatorRules, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from './playerAssignments.js'
+import { appendSimulatorRule, assignmentPanelPosition, assignmentPlayers, assignmentPopoverPlayers, assignmentPrintPages, assignmentTeam, parseSimulatorRules, simulatorRulesForContext, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from './playerAssignments.js'
 
 const markers = [
   { id: 'receiver', label: 'X', team: 'offense', x: 10, y: 50 },
@@ -33,6 +33,8 @@ test('assignment rows follow the parent collection side, including legacy offens
   assert.equal(assignmentTeam('Special Teams'), null)
   assert.equal(assignmentTeam('Special Teams', 'Offense on Top'), 'defense')
   assert.equal(assignmentTeam('Special Teams', 'Offense on bottom'), 'offense')
+  assert.deepEqual(assignmentPopoverPlayers(markers, 'Offense').map((marker) => marker.id), ['receiver', 'legacy', 'corner-left', 'corner-right'])
+  assert.deepEqual(assignmentPopoverPlayers(markers, 'Defense').map((marker) => marker.id), ['corner-left', 'corner-right', 'receiver', 'legacy'])
 })
 
 test('assignments follow marker IDs without changing labels, coordinates or other players', () => {
@@ -78,12 +80,14 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
   assert.deepEqual(parseSimulatorRules([
     'SNAP_BALL',
     'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+    'STALK_BLOCK',
     'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H',
     'LOOK_FOR_PASS_AFTER_2.5_SECONDS',
     'KICK_FIELD_GOAL',
   ].join('\n')), [
     { trigger: 'OFF_SNAP', action: 'SNAP_BALL', params: {}, raw: 'SNAP_BALL' },
     { trigger: 'OFF_BLOCK', action: 'ZONE_BLOCK_RIGHT', params: {}, raw: 'OFF_BLOCK__ZONE_BLOCK_RIGHT' },
+    { trigger: 'OFF_BLOCK', action: 'STALK_BLOCK', params: {}, raw: 'STALK_BLOCK' },
     { trigger: 'OFF_QB_READ', action: 'PASS_PROGRESSION', params: { ORDER: 'Z,Y,X,H' }, raw: 'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H' },
     { trigger: 'OFF_QB_READ', action: 'LOOK_FOR_PASS_AFTER_SECONDS', params: { SECONDS: '2.5' }, raw: 'LOOK_FOR_PASS_AFTER_2.5_SECONDS' },
     { trigger: 'ST_KICK', action: 'KICK_FIELD_GOAL', params: {}, raw: 'KICK_FIELD_GOAL' },
@@ -94,6 +98,42 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
   assert.deepEqual(parseSimulatorRules(''), [])
   const cleared = updatePlayerSimulatorRules(updated, 'corner-right', '')
   assert.equal(Object.hasOwn(cleared[2], 'simulatorRules'), false)
+})
+
+test('simulatorRulesForContext filters by unit and player position and appendSimulatorRule avoids duplicates', () => {
+  const qb = simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'QB' } })
+  assert.equal(qb.unit, 'offense')
+  assert.equal(qb.role, 'QB')
+  assert.ok(qb.rules.some((r) => r.rule.includes('PASS_PROGRESSION')))
+  assert.ok(!qb.rules.some((r) => r.unit === 'defense'))
+
+  const wr = simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'X' } })
+  assert.equal(wr.unit, 'offense')
+  assert.equal(wr.role, 'WR')
+  assert.ok(wr.rules.some((r) => r.rule === 'OFF_BLOCK__STALK_BLOCK'))
+
+  const mlb = simulatorRulesForContext({ parentCategory: 'Defense', selectedMarker: { label: 'MLB' } })
+  assert.equal(mlb.unit, 'defense')
+  assert.equal(mlb.role, 'LB')
+  assert.ok(mlb.rules.some((r) => r.rule.includes('HOOK_CURL_ZONE')))
+  assert.ok(!mlb.rules.some((r) => r.unit === 'offense'))
+
+  const opposingCb = simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'CB', team: 'defense' } })
+  assert.equal(opposingCb.unit, 'defense')
+  assert.equal(opposingCb.role, 'CB')
+  assert.ok(opposingCb.rules.some((r) => r.rule.includes('MAN_COVERAGE_TRAIL')))
+
+  const punter = simulatorRulesForContext({ parentCategory: 'Special Teams', selectedMarker: { label: 'P' } })
+  assert.equal(punter.unit, 'specialTeams')
+  assert.equal(punter.role, 'P')
+  assert.ok(punter.rules.some((r) => r.rule === 'ST_KICK__PUNT'))
+  assert.ok(punter.rules.some((r) => r.rule === 'PRE_SNAP__ATHLETIC_STANCE'))
+
+  const first = appendSimulatorRule('', 'OFF_SNAP__RECEIVE_SNAP')
+  assert.equal(first, 'OFF_SNAP__RECEIVE_SNAP')
+  const second = appendSimulatorRule(first, 'OFF_BACKFIELD__HANDOFF_BALL')
+  assert.equal(second, 'OFF_SNAP__RECEIVE_SNAP\nOFF_BACKFIELD__HANDOFF_BALL')
+  assert.equal(appendSimulatorRule(second, 'OFF_BACKFIELD__HANDOFF_BALL'), second)
 })
 
 test('print pages omit blank and opposing assignments and split long entries without losing text', () => {
@@ -112,7 +152,7 @@ test('print pages omit blank and opposing assignments and split long entries wit
   }
 })
 
-test('designer renders only its unit assignments, respects visibility and prevents read-only edits', async () => {
+test('designer renders primary side on top, disables opposing alignment/assignment, and prevents read-only edits', async () => {
   const server = await createServer({
     root: fileURLToPath(new URL('../../', import.meta.url)),
     optimizeDeps: { noDiscovery: true, include: [] },
@@ -133,34 +173,44 @@ test('designer renders only its unit assignments, respects visibility and preven
     assert.ok(offense.includes('>Dock</span>'))
     assert.ok(offense.includes('aria-label="Pop out player assignments" title="Open assignments as a movable panel" aria-pressed="false"'))
     assert.ok(offense.includes('>Pop out</span>'))
-    assert.equal((offense.match(/<textarea/g) || []).length, 6)
+    assert.equal((offense.match(/<textarea/g) || []).length, 12)
     assert.ok(offense.includes('scope="col">Alignment</th>'))
     assert.ok(offense.includes('scope="col">Simulator Rules</th>'))
+    assert.ok(offense.includes('Rule Cheat Sheet'))
     assert.ok(offense.includes('>X</label>'))
     assert.ok(offense.includes('>Q</label>'))
-    assert.ok(!offense.includes('>C</label>'))
+    assert.ok(offense.includes('>C</label>'))
+    assert.ok(offense.indexOf('>X</label>') < offense.indexOf('>C</label>'))
+    assert.ok(offense.includes('Defense — Simulator Rules Only'))
+    assert.equal((offense.match(/<textarea[^>]*disabled=""/g) || []).length, 4)
 
     const specialTeamsDefense = render({ parentCategory: 'Special Teams', perspective: 'Offense on Top' })
     assert.ok(specialTeamsDefense.includes('Player Assignments'))
     assert.ok(specialTeamsDefense.includes('>C</label>'))
-    assert.ok(!specialTeamsDefense.includes('>X</label>'))
+    assert.ok(specialTeamsDefense.includes('>X</label>'))
+    assert.ok(specialTeamsDefense.indexOf('>C</label>') < specialTeamsDefense.indexOf('>X</label>'))
 
     const specialTeamsOffense = render({ parentCategory: 'Special Teams', perspective: 'Offense on bottom' })
     assert.ok(specialTeamsOffense.includes('Player Assignments'))
     assert.ok(specialTeamsOffense.includes('>X</label>'))
-    assert.ok(!specialTeamsOffense.includes('>C</label>'))
+    assert.ok(specialTeamsOffense.includes('>C</label>'))
+    assert.ok(specialTeamsOffense.indexOf('>X</label>') < specialTeamsOffense.indexOf('>C</label>'))
+
     const defense = render({ parentCategory: 'Defense' })
-    assert.equal((defense.match(/<textarea/g) || []).length, 6)
-    assert.ok(!defense.includes('>X</label>'))
+    assert.equal((defense.match(/<textarea/g) || []).length, 12)
+    assert.ok(defense.indexOf('>C</label>') < defense.indexOf('>X</label>'))
+    assert.ok(defense.includes('Offense — Simulator Rules Only'))
+    assert.equal((defense.match(/<textarea[^>]*disabled=""/g) || []).length, 4)
+
     const specialTeamsDefault = render({ parentCategory: 'Special Teams' })
     assert.ok(specialTeamsDefault.includes('Player Assignments'))
     assert.ok(specialTeamsDefault.includes('Open player assignments'))
     assert.ok(specialTeamsDefault.includes('>C</label>'))
-    assert.ok(!specialTeamsDefault.includes('>X</label>'))
+    assert.ok(specialTeamsDefault.includes('>X</label>'))
     assert.ok(render({ showAssignments: false }).includes('Player Assignments'))
     assert.ok(render({ showAssignments: false }).includes('Open player assignments'))
     const readOnly = render({}, { readOnly: true })
-    assert.equal((readOnly.match(/readOnly=""/g) || []).length, 6)
+    assert.equal((readOnly.match(/readOnly=""/g) || []).length, 12)
     const assigned = render({ initialMarkers: updatePlayerAssignment(markers, 'receiver', '<script>not executable</script>') })
     assert.ok(assigned.includes('&lt;script&gt;not executable&lt;/script&gt;'))
     const aligned = render({ initialMarkers: updatePlayerAlignment(markers, 'receiver', 'Slot left') })
