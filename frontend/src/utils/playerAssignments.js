@@ -81,8 +81,8 @@ const ACTION_TO_TRIGGER = {
   FAKE_PASS: 'OFF_BACKFIELD',
   // Offense — QB Read / Progression
   PASS_PROGRESSION: 'OFF_QB_READ',
+  TIMED_PASS: 'OFF_QB_READ',
   LOOK_FOR_PASS_AFTER_SECONDS: 'OFF_QB_READ',
-  LOOK_FOR_PASS_AFTER_XX_SECONDS: 'OFF_QB_READ',
   LOOK_FOR_PASS_AFTER_CUT: 'OFF_QB_READ',
   // Special Teams
   KICK_FIELD_GOAL: 'ST_KICK',
@@ -116,8 +116,6 @@ const ACTION_TO_TRIGGER = {
   IDLE_STANCE: 'PRE_SNAP',
 }
 
-const LOOK_FOR_PASS_AFTER_RE = /^LOOK_FOR_PASS_AFTER_(\d+(?:\.\d+)?)_SECONDS$/
-
 /**
  * Parses newline-delimited simulator rules into structured trigger/action/params objects.
  * Supports `<TRIGGER>__<ACTION>[|KEY=VALUE...]` directives (OFF_*, DEF_*, ST_*) and bare
@@ -133,10 +131,10 @@ export function parseSimulatorRules(raw) {
     .map((line) => {
       const [head, ...paramParts] = line.split('|')
       const separatorIndex = head.indexOf('__')
-      let action = (separatorIndex > 0 ? head.slice(separatorIndex + 2) : head).trim().toUpperCase()
+      const action = (separatorIndex > 0 ? head.slice(separatorIndex + 2) : head).trim().toUpperCase()
       let trigger = separatorIndex > 0
         ? head.slice(0, separatorIndex).trim().toUpperCase()
-        : (ACTION_TO_TRIGGER[action] || (LOOK_FOR_PASS_AFTER_RE.test(action) ? 'OFF_QB_READ' : 'CUSTOM'))
+        : (ACTION_TO_TRIGGER[action] || 'CUSTOM')
       trigger = LEGACY_TRIGGER_ALIASES[trigger] || trigger
 
       const params = {}
@@ -148,25 +146,19 @@ export function parseSimulatorRules(raw) {
         if (key) params[key] = value
       }
 
-      const afterMatch = LOOK_FOR_PASS_AFTER_RE.exec(action)
-      if (afterMatch) {
-        action = 'LOOK_FOR_PASS_AFTER_SECONDS'
-        if (!Object.hasOwn(params, 'SECONDS')) params.SECONDS = afterMatch[1]
-      }
-
       return { trigger, action, params, raw: line }
     })
 }
 
 export const SIMULATOR_RULE_CATALOG = [
   // --- Pre-Snap Stances (shown first) ---
-  { unit: 'shared', category: 'Pre-Snap', roles: [], rule: 'PRE_SNAP__ATHLETIC_STANCE', description: 'Athletic two-point pre-snap stance' },
+  { unit: 'shared', category: 'Pre-Snap', roles: [], excludeRoles: ['OL', 'WR', 'TE'], rule: 'PRE_SNAP__ATHLETIC_STANCE', description: 'Athletic two-point pre-snap stance' },
   { unit: 'shared', category: 'Pre-Snap', roles: ['OL', 'C', 'G', 'T', 'DL', 'DE', 'DT'], rule: 'PRE_SNAP__LINEMAN_STANCE', description: 'Three-point lineman pre-snap stance' },
-  { unit: 'shared', category: 'Pre-Snap', roles: ['WR', 'TE', 'CB', 'S'], rule: 'PRE_SNAP__LEFT_STANCE', description: 'Left-foot-forward split stance' },
-  { unit: 'shared', category: 'Pre-Snap', roles: ['WR', 'TE', 'CB', 'S'], rule: 'PRE_SNAP__RIGHT_STANCE', description: 'Right-foot-forward split stance' },
-  { unit: 'shared', category: 'Pre-Snap', roles: [], rule: 'PRE_SNAP__IDLE_STANCE', description: 'Upright standard idle stance' },
+  { unit: 'shared', category: 'Pre-Snap', roles: ['WR', 'RB', 'TE', 'CB', 'S'], rule: 'PRE_SNAP__LEFT_STANCE', description: 'Left-foot-forward split stance' },
+  { unit: 'shared', category: 'Pre-Snap', roles: ['WR', 'RB', 'TE', 'CB', 'S'], rule: 'PRE_SNAP__RIGHT_STANCE', description: 'Right-foot-forward split stance' },
+  { unit: 'shared', category: 'Pre-Snap', roles: [], excludeRoles: ['OL', 'WR', 'TE'], rule: 'PRE_SNAP__IDLE_STANCE', description: 'Upright standard idle stance' },
   // --- Offense: Snap ---
-  { unit: 'offense', category: 'Snap', roles: ['C', 'LS'], rule: 'OFF_SNAP__SNAP_BALL', description: 'Snap the football to the RECEIVE_SNAP player' },
+  { unit: 'offense', category: 'Snap', roles: ['OL', 'C', 'LS'], rule: 'OFF_SNAP__SNAP_BALL', description: 'Snap the football to the RECEIVE_SNAP player' },
   { unit: 'offense', category: 'Snap', roles: ['QB', 'P', 'H'], rule: 'OFF_SNAP__RECEIVE_SNAP', description: 'Receive the snap before starting next phase' },
   // --- Offense: Blocking ---
   { unit: 'offense', category: 'Blocking', roles: ['OL', 'C', 'G', 'T', 'TE'], rule: 'OFF_BLOCK__ZONE_BLOCK_RIGHT', description: 'Zone step & drive playside right' },
@@ -175,13 +167,13 @@ export const SIMULATOR_RULE_CATALOG = [
   { unit: 'offense', category: 'Blocking', roles: ['OL', 'C', 'G', 'T', 'TE'], rule: 'OFF_BLOCK__DOWN_BLOCK_LEFT', description: 'Angle down-block inside left' },
   { unit: 'offense', category: 'Blocking', roles: ['OL', 'C', 'G', 'T', 'TE'], rule: 'OFF_BLOCK__REACH_BLOCK_RIGHT', description: 'Bucket-step reach block outside right' },
   { unit: 'offense', category: 'Blocking', roles: ['OL', 'C', 'G', 'T', 'TE'], rule: 'OFF_BLOCK__REACH_BLOCK_LEFT', description: 'Bucket-step reach block outside left' },
-  { unit: 'offense', category: 'Blocking', roles: ['OL', 'G', 'T', 'FB', 'TE'], rule: 'OFF_BLOCK__KICKOUT_BLOCK_RIGHT', description: 'Pull/trap kickout block right' },
-  { unit: 'offense', category: 'Blocking', roles: ['OL', 'G', 'T', 'FB', 'TE'], rule: 'OFF_BLOCK__KICKOUT_BLOCK_LEFT', description: 'Pull/trap kickout block left' },
+  { unit: 'offense', category: 'Blocking', roles: ['OL', 'G', 'T', 'RB', 'FB', 'TE'], rule: 'OFF_BLOCK__KICKOUT_BLOCK_RIGHT', description: 'Pull/trap kickout block right' },
+  { unit: 'offense', category: 'Blocking', roles: ['OL', 'G', 'T', 'RB', 'FB', 'TE'], rule: 'OFF_BLOCK__KICKOUT_BLOCK_LEFT', description: 'Pull/trap kickout block left' },
   { unit: 'offense', category: 'Blocking', roles: ['FB', 'RB', 'TE'], rule: 'OFF_BLOCK__ISO_BLOCK', description: 'Lead block through the hole (or drawn path)' },
   { unit: 'offense', category: 'Blocking', roles: ['OL', 'C', 'G', 'T', 'TE', 'RB', 'FB'], rule: 'OFF_BLOCK__PASS_BLOCK', description: 'Kick-slide pass set and anchor' },
   { unit: 'offense', category: 'Blocking', roles: ['RB', 'FB', 'TE'], rule: 'OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE', description: 'Follow drawn path to LOS/edge, then pass block' },
   { unit: 'offense', category: 'Blocking', roles: ['TE', 'RB', 'FB'], rule: 'OFF_BLOCK__BLOCK_AND_RELEASE|SECONDS=0.9', description: 'Chip/pass block, then release on drawn route' },
-  { unit: 'offense', category: 'Blocking', roles: ['WR', 'TE'], rule: 'OFF_BLOCK__STALK_BLOCK', description: 'Run drawn path at half speed, then mirror-block nearest defender' },
+  { unit: 'offense', category: 'Blocking', roles: ['WR', 'RB', 'TE'], rule: 'OFF_BLOCK__STALK_BLOCK', description: 'Run drawn path at half speed, then mirror-block nearest defender' },
   // --- Offense: Backfield ---
   { unit: 'offense', category: 'Backfield', roles: ['QB'], rule: 'OFF_BACKFIELD__HANDOFF_BALL', description: 'Mesh & hand off to RB, then carry out fake' },
   { unit: 'offense', category: 'Backfield', roles: ['QB'], rule: 'OFF_BACKFIELD__FAKE_HANDOFF', description: 'Play-action mesh fake, then transition to pass read' },
@@ -189,7 +181,8 @@ export const SIMULATOR_RULE_CATALOG = [
   { unit: 'offense', category: 'Backfield', roles: ['RB', 'HB', 'FB', 'WR'], rule: 'OFF_BACKFIELD__TAKE_HANDOFF', description: 'Take handoff at mesh point and follow drawn path' },
   // --- Offense: QB Read & Routes ---
   { unit: 'offense', category: 'QB Read', roles: ['QB'], rule: 'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H', description: 'Drop back and scan receivers in ORDER' },
-  { unit: 'offense', category: 'QB Read', roles: ['WR', 'TE', 'RB', 'FB'], rule: 'OFF_QB_READ__LOOK_FOR_PASS_AFTER_2.0_SECONDS', description: 'Turn eyes to QB after N seconds' },
+  { unit: 'offense', category: 'QB Read', roles: ['QB'], rule: 'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5', description: 'Drop back and throw to TARGET at SECONDS' },
+  { unit: 'offense', category: 'QB Read', roles: ['WR', 'TE', 'RB', 'FB'], rule: 'OFF_QB_READ__LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2', description: 'Turn eyes to QB after SECONDS' },
   { unit: 'offense', category: 'QB Read', roles: ['WR', 'TE', 'RB', 'FB'], rule: 'OFF_QB_READ__LOOK_FOR_PASS_AFTER_CUT', description: 'Run route to break/cut, then look for pass from QB' },
   // --- Defense: Read ---
   { unit: 'defense', category: 'Read Run/Pass', roles: ['LB', 'S'], rule: 'DEF_READ_RUN_PASS__READ_STEP_FOOTWORK', description: 'Controlled read-step before run/pass react' },
@@ -223,17 +216,29 @@ export const SIMULATOR_RULE_CATALOG = [
   { unit: 'shared', category: 'Shared', roles: [], rule: 'FALLBACK__FOLLOW_DRAWN_PATH', description: 'Follow PlayDesigner drawn route/path' },
 ]
 
-function normalizePositionRole(label) {
+function normalizePositionRole(label, unit) {
   const upper = (label || '').trim().toUpperCase()
   if (!upper) return ''
+  if (unit === 'defense') {
+    if (['S', 'M', 'W', 'J', 'LB', 'MLB', 'SLB', 'WLB', 'OLB', 'ILB', 'SAM', 'MIKE', 'WILL', 'JACK'].includes(upper)) return 'LB'
+    if (['C', 'CB', 'LCB', 'RCB', 'DB', 'NB', 'FS', 'SS'].includes(upper)) return 'DB'
+    if (['E', 'DE', 'T', 'DT', 'NT', 'NG', 'DL'].includes(upper)) return 'DL'
+  }
+  if (unit === 'offense') {
+    if (['C', 'OC', 'LT', 'LG', 'RG', 'RT', 'T', 'OT', 'G', 'OG', 'OL'].includes(upper)) return 'OL'
+    if (['Q', 'QB'].includes(upper)) return 'QB'
+    if (['RB', 'HB', 'TB', 'H', 'FB', 'F'].includes(upper)) return 'RB'
+    if (['TE', 'Y'].includes(upper)) return 'TE'
+    if (['WR', 'X', 'Z', 'SL', 'SR'].includes(upper)) return 'WR'
+  }
   if (upper === 'C' || upper === 'OC') return 'C'
   if (upper === 'LS') return 'LS'
   if (['LT', 'LG', 'RG', 'RT', 'T', 'OT', 'G', 'OG', 'OL'].includes(upper)) return 'OL'
-  if (['QB'].includes(upper)) return 'QB'
+  if (['Q', 'QB'].includes(upper)) return 'QB'
   if (['RB', 'HB', 'TB'].includes(upper)) return 'RB'
-  if (['FB'].includes(upper)) return 'FB'
+  if (['FB', 'F'].includes(upper)) return 'FB'
   if (['TE', 'Y'].includes(upper)) return 'TE'
-  if (['WR', 'X', 'Z', 'H', 'SL', 'SR'].includes(upper)) return 'WR'
+  if (['WR', 'X', 'Z', 'SL', 'SR'].includes(upper)) return 'WR'
   if (['DE', 'DT', 'NT', 'NG', 'DL', 'E'].includes(upper)) return 'DL'
   if (['LB', 'MLB', 'SLB', 'WLB', 'OLB', 'ILB', 'SAM', 'MIKE', 'WILL', 'JACK'].includes(upper)) return 'LB'
   if (['CB', 'LCB', 'RCB', 'DB', 'NB'].includes(upper)) return 'CB'
@@ -262,10 +267,18 @@ export function simulatorRulesForContext({ parentCategory, perspective, selected
   }
 
   const unitRules = SIMULATOR_RULE_CATALOG.filter((entry) => entry.unit === unit || entry.unit === 'shared')
-  const role = normalizePositionRole(selectedMarker?.label)
+  const role = normalizePositionRole(selectedMarker?.label, unit)
   if (!filterByPosition || !role) return { unit, role, rules: unitRules }
 
-  const roleMatches = unitRules.filter((entry) => entry.roles.length === 0 || entry.roles.includes(role))
+  const matchingRoles = role === 'DB' && unit === 'defense'
+    ? ['CB', 'S']
+    : role === 'TE' && unit === 'offense'
+      ? ['TE', 'OL', 'WR']
+      : [role]
+  const roleMatches = unitRules.filter((entry) => {
+    if (entry.excludeRoles?.some((excluded) => matchingRoles.includes(excluded))) return false
+    return entry.roles.length === 0 || matchingRoles.some((matchingRole) => entry.roles.includes(matchingRole))
+  })
   return {
     unit,
     role,
@@ -279,6 +292,30 @@ export function appendSimulatorRule(currentValue, rule) {
   const lines = existing.split(/\r?\n/).map((l) => l.trim())
   if (lines.includes(rule)) return existing
   return `${existing}\n${rule}`
+}
+
+function simulatorRuleMatcher(rule) {
+  const entry = parseSimulatorRules(rule)[0]
+  if (!entry) return () => false
+  const catalog = SIMULATOR_RULE_CATALOG.map((entry) => ({ rule: entry.rule, ...parseSimulatorRules(entry.rule)[0] }))
+  const variants = catalog.filter((other) => other.trigger === entry.trigger && other.action === entry.action)
+  const variantKeys = variants.length > 1 ? new Set(variants.flatMap((variant) => Object.keys(variant.params))) : []
+  return (assigned) => assigned.trigger === entry.trigger && assigned.action === entry.action
+    && [...variantKeys].every((key) => assigned.params[key]?.toUpperCase() === entry.params[key]?.toUpperCase())
+}
+
+export function appliedSimulatorRules(currentValue, entries) {
+  const assigned = parseSimulatorRules(currentValue)
+  return new Set(entries.filter((entry) => assigned.some(simulatorRuleMatcher(entry.rule))).map((entry) => entry.rule))
+}
+
+export function removeSimulatorRule(currentValue, rule) {
+  if (typeof currentValue !== 'string') return ''
+  const matches = simulatorRuleMatcher(rule)
+  return currentValue.replace(/[^\r\n]*(?:\r\n|\r|\n|$)/g, (line) => {
+    const parsed = parseSimulatorRules(line)[0]
+    return parsed && matches(parsed) ? '' : line
+  })
 }
 
 export function assignmentPrintPages(markers, parentCategory, { width, height }) {

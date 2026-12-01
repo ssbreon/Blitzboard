@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { appendSimulatorRule, assignmentPanelPosition, assignmentPlayers, assignmentPopoverPlayers, assignmentPrintPages, assignmentTeam, parseSimulatorRules, simulatorRulesForContext, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from './playerAssignments.js'
+import { appendSimulatorRule, appliedSimulatorRules, assignmentPanelPosition, assignmentPlayers, assignmentPopoverPlayers, assignmentPrintPages, assignmentTeam, parseSimulatorRules, removeSimulatorRule, simulatorRulesForContext, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from './playerAssignments.js'
 
 const markers = [
   { id: 'receiver', label: 'X', team: 'offense', x: 10, y: 50 },
@@ -82,14 +82,16 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
     'OFF_BLOCK__ZONE_BLOCK_RIGHT',
     'STALK_BLOCK',
     'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H',
-    'LOOK_FOR_PASS_AFTER_2.5_SECONDS',
+    'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5',
+    'LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2',
     'KICK_FIELD_GOAL',
   ].join('\n')), [
     { trigger: 'OFF_SNAP', action: 'SNAP_BALL', params: {}, raw: 'SNAP_BALL' },
     { trigger: 'OFF_BLOCK', action: 'ZONE_BLOCK_RIGHT', params: {}, raw: 'OFF_BLOCK__ZONE_BLOCK_RIGHT' },
     { trigger: 'OFF_BLOCK', action: 'STALK_BLOCK', params: {}, raw: 'STALK_BLOCK' },
     { trigger: 'OFF_QB_READ', action: 'PASS_PROGRESSION', params: { ORDER: 'Z,Y,X,H' }, raw: 'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H' },
-    { trigger: 'OFF_QB_READ', action: 'LOOK_FOR_PASS_AFTER_SECONDS', params: { SECONDS: '2.5' }, raw: 'LOOK_FOR_PASS_AFTER_2.5_SECONDS' },
+    { trigger: 'OFF_QB_READ', action: 'TIMED_PASS', params: { TARGET: 'Z', SECONDS: '1.5' }, raw: 'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5' },
+    { trigger: 'OFF_QB_READ', action: 'LOOK_FOR_PASS_AFTER_SECONDS', params: { SECONDS: '1.2' }, raw: 'LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2' },
     { trigger: 'ST_KICK', action: 'KICK_FIELD_GOAL', params: {}, raw: 'KICK_FIELD_GOAL' },
   ])
   assert.deepEqual(parseSimulatorRules('CUSTOM_NOTE'), [
@@ -120,7 +122,7 @@ test('simulatorRulesForContext filters by unit and player position and appendSim
 
   const opposingCb = simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'CB', team: 'defense' } })
   assert.equal(opposingCb.unit, 'defense')
-  assert.equal(opposingCb.role, 'CB')
+  assert.equal(opposingCb.role, 'DB')
   assert.ok(opposingCb.rules.some((r) => r.rule.includes('MAN_COVERAGE_TRAIL')))
 
   const punter = simulatorRulesForContext({ parentCategory: 'Special Teams', selectedMarker: { label: 'P' } })
@@ -134,6 +136,209 @@ test('simulatorRulesForContext filters by unit and player position and appendSim
   const second = appendSimulatorRule(first, 'OFF_BACKFIELD__HANDOFF_BALL')
   assert.equal(second, 'OFF_SNAP__RECEIVE_SNAP\nOFF_BACKFIELD__HANDOFF_BALL')
   assert.equal(appendSimulatorRule(second, 'OFF_BACKFIELD__HANDOFF_BALL'), second)
+})
+
+test('defensive cheat sheet groups positions and excludes rules outside each group', () => {
+  const groups = [
+    {
+      role: 'LB', labels: ['S', 'M', 'W', 'J', 'MLB'], included: 'DEF_READ_RUN_PASS__READ_STEP_FOOTWORK',
+      excluded: ['DEF_READ_RUN_PASS__READPEDAL_FOOTWORK', 'DEF_READ_RUN_PASS__PRESS_MAN_FOOTWORK', 'DEF_VS_PASS__DEEP_THIRD_ZONE|DEPTH=22', 'DEF_VS_PASS__DEEP_HALF_ZONE|SIDE=FIELD|DEPTH=18'],
+    },
+    {
+      role: 'DB', labels: ['C', 'CB', 'FS', 'SS'], included: 'DEF_VS_PASS__DEEP_THIRD_ZONE|DEPTH=22',
+      excluded: ['PRE_SNAP__LINEMAN_STANCE', 'DEF_VS_RUN__WRONG_ARM_SQUEEZE', 'DEF_VS_RUN__SCRAPE_EXCHANGE', 'DEF_VS_RUN__SPILL_CHASE', 'DEF_VS_PASS__RUSH_CONTAIN', 'DEF_VS_PASS__PASS_RUSH_SPEED'],
+    },
+    {
+      role: 'DL', labels: ['E', 'DE', 'T', 'DT'], included: 'PRE_SNAP__LINEMAN_STANCE',
+      excluded: ['DEF_READ_RUN_PASS__READPEDAL_FOOTWORK', 'DEF_READ_RUN_PASS__READ_STEP_FOOTWORK', 'DEF_READ_RUN_PASS__PRESS_MAN_FOOTWORK', 'DEF_READ_RUN_PASS__ZONE_SHUFFLE_FOOTWORK', 'DEF_VS_RUN__SCRAPE_EXCHANGE', 'DEF_VS_PASS__UNDERNEATH_PASS_DROP|PATH=DRAWN', 'DEF_VS_PASS__HOOK_CURL_ZONE|PATH=DRAWN', 'DEF_VS_PASS__FLAT_ZONE|SIDE=FIELD', 'DEF_VS_PASS__DEEP_HALF_ZONE|SIDE=FIELD|DEPTH=18', 'DEF_VS_PASS__DEEP_THIRD_ZONE|DEPTH=22', 'DEF_VS_PASS__MAN_COVERAGE_TRAIL|MAN=Z', 'DEF_VS_PASS__MAN_COVERAGE_DEEP|MAN=Z', 'DEF_VS_PASS__MAN_COVERAGE_PRESS'],
+    },
+  ]
+  for (const { role, labels, included, excluded } of groups) {
+    for (const label of labels) {
+      const context = { parentCategory: 'Defense', selectedMarker: { label } }
+      const filtered = simulatorRulesForContext(context)
+      assert.equal(filtered.role, role, label)
+      assert.ok(filtered.rules.some((entry) => entry.rule === included), label)
+      for (const rule of excluded) assert.ok(!filtered.rules.some((entry) => entry.rule === rule), `${label}: ${rule}`)
+      const all = simulatorRulesForContext({ ...context, filterByPosition: false })
+      for (const rule of excluded) assert.ok(all.rules.some((entry) => entry.rule === rule), `show all ${label}: ${rule}`)
+    }
+  }
+  assert.equal(simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'C' } }).role, 'OL')
+  assert.equal(simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'OC' } }).role, 'OL')
+  assert.equal(simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'T' } }).role, 'OL')
+  assert.equal(simulatorRulesForContext({ parentCategory: 'Special Teams', selectedMarker: { label: 'C', team: 'defense' } }).role, 'C')
+})
+
+test('offensive cheat sheet groups C into OL, filters OL/WR/QB rules, and combines OL+WR for Y/TE', () => {
+  const olExcluded = [
+    'PRE_SNAP__ATHLETIC_STANCE',
+    'PRE_SNAP__LEFT_STANCE',
+    'PRE_SNAP__RIGHT_STANCE',
+    'PRE_SNAP__IDLE_STANCE',
+    'OFF_SNAP__RECEIVE_SNAP',
+    'OFF_BLOCK__STALK_BLOCK',
+    'OFF_BACKFIELD__HANDOFF_BALL',
+    'OFF_BACKFIELD__FAKE_HANDOFF',
+    'OFF_BACKFIELD__FAKE_PASS',
+    'OFF_BACKFIELD__TAKE_HANDOFF',
+    'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H',
+    'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5',
+    'OFF_QB_READ__LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2',
+    'OFF_QB_READ__LOOK_FOR_PASS_AFTER_CUT',
+  ]
+  const wrExcluded = [
+    'PRE_SNAP__ATHLETIC_STANCE',
+    'PRE_SNAP__LINEMAN_STANCE',
+    'PRE_SNAP__IDLE_STANCE',
+    'OFF_SNAP__SNAP_BALL',
+    'OFF_SNAP__RECEIVE_SNAP',
+    'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+    'OFF_BLOCK__ZONE_BLOCK_LEFT',
+    'OFF_BLOCK__DOWN_BLOCK_RIGHT',
+    'OFF_BLOCK__DOWN_BLOCK_LEFT',
+    'OFF_BLOCK__REACH_BLOCK_RIGHT',
+    'OFF_BLOCK__REACH_BLOCK_LEFT',
+    'OFF_BLOCK__PASS_BLOCK',
+    'OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE',
+    'OFF_BLOCK__BLOCK_AND_RELEASE|SECONDS=0.9',
+    'OFF_BACKFIELD__HANDOFF_BALL',
+    'OFF_BACKFIELD__FAKE_HANDOFF',
+    'OFF_BACKFIELD__FAKE_PASS',
+    'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H',
+    'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5',
+  ]
+  const qbExcluded = [
+    'PRE_SNAP__LINEMAN_STANCE',
+    'OFF_SNAP__SNAP_BALL',
+    'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+    'OFF_BLOCK__ZONE_BLOCK_LEFT',
+    'OFF_BLOCK__DOWN_BLOCK_RIGHT',
+    'OFF_BLOCK__DOWN_BLOCK_LEFT',
+    'OFF_BLOCK__REACH_BLOCK_RIGHT',
+    'OFF_BLOCK__REACH_BLOCK_LEFT',
+    'OFF_BLOCK__KICKOUT_BLOCK_RIGHT',
+    'OFF_BLOCK__KICKOUT_BLOCK_LEFT',
+    'OFF_BLOCK__ISO_BLOCK',
+    'OFF_BLOCK__PASS_BLOCK',
+    'OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE',
+    'OFF_BLOCK__BLOCK_AND_RELEASE|SECONDS=0.9',
+    'OFF_BLOCK__STALK_BLOCK',
+    'OFF_BACKFIELD__TAKE_HANDOFF',
+    'OFF_QB_READ__LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2',
+    'OFF_QB_READ__LOOK_FOR_PASS_AFTER_CUT',
+  ]
+
+  const rbExcluded = [
+    'PRE_SNAP__LINEMAN_STANCE',
+    'OFF_SNAP__SNAP_BALL',
+    'OFF_SNAP__RECEIVE_SNAP',
+    'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+    'OFF_BLOCK__ZONE_BLOCK_LEFT',
+    'OFF_BLOCK__DOWN_BLOCK_RIGHT',
+    'OFF_BLOCK__DOWN_BLOCK_LEFT',
+    'OFF_BLOCK__REACH_BLOCK_RIGHT',
+    'OFF_BLOCK__REACH_BLOCK_LEFT',
+    'OFF_BACKFIELD__HANDOFF_BALL',
+    'OFF_BACKFIELD__FAKE_HANDOFF',
+    'OFF_BACKFIELD__FAKE_PASS',
+    'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H',
+    'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5',
+  ]
+
+  const groups = [
+    {
+      role: 'OL',
+      labels: ['C', 'OC', 'LT', 'LG', 'RG', 'RT', 'OL'],
+      included: ['PRE_SNAP__LINEMAN_STANCE', 'OFF_SNAP__SNAP_BALL', 'OFF_BLOCK__ZONE_BLOCK_RIGHT', 'OFF_BLOCK__PASS_BLOCK'],
+      excluded: olExcluded,
+    },
+    {
+      role: 'WR',
+      labels: ['WR', 'X', 'Z', 'SL', 'SR'],
+      included: ['PRE_SNAP__LEFT_STANCE', 'PRE_SNAP__RIGHT_STANCE', 'OFF_BLOCK__STALK_BLOCK', 'OFF_BACKFIELD__TAKE_HANDOFF', 'OFF_QB_READ__LOOK_FOR_PASS_AFTER_CUT'],
+      excluded: wrExcluded,
+    },
+    {
+      role: 'RB',
+      labels: ['RB', 'HB', 'TB', 'FB', 'H', 'F'],
+      included: [
+        'PRE_SNAP__ATHLETIC_STANCE',
+        'PRE_SNAP__LEFT_STANCE',
+        'PRE_SNAP__RIGHT_STANCE',
+        'PRE_SNAP__IDLE_STANCE',
+        'OFF_BLOCK__KICKOUT_BLOCK_RIGHT',
+        'OFF_BLOCK__KICKOUT_BLOCK_LEFT',
+        'OFF_BLOCK__ISO_BLOCK',
+        'OFF_BLOCK__PASS_BLOCK',
+        'OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE',
+        'OFF_BLOCK__BLOCK_AND_RELEASE|SECONDS=0.9',
+        'OFF_BLOCK__STALK_BLOCK',
+        'OFF_BACKFIELD__TAKE_HANDOFF',
+        'OFF_QB_READ__LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2',
+        'OFF_QB_READ__LOOK_FOR_PASS_AFTER_CUT',
+        'FALLBACK__FOLLOW_DRAWN_PATH',
+      ],
+      excluded: rbExcluded,
+    },
+    {
+      role: 'QB',
+      labels: ['Q', 'QB'],
+      included: ['PRE_SNAP__ATHLETIC_STANCE', 'PRE_SNAP__IDLE_STANCE', 'OFF_SNAP__RECEIVE_SNAP', 'OFF_BACKFIELD__HANDOFF_BALL', 'OFF_BACKFIELD__FAKE_HANDOFF', 'OFF_QB_READ__PASS_PROGRESSION|ORDER=Z,Y,X,H'],
+      excluded: qbExcluded,
+    },
+  ]
+
+  for (const { role, labels, included, excluded } of groups) {
+    for (const label of labels) {
+      const context = { parentCategory: 'Offense', selectedMarker: { label } }
+      const filtered = simulatorRulesForContext(context)
+      assert.equal(filtered.role, role, label)
+      for (const rule of included) assert.ok(filtered.rules.some((entry) => entry.rule === rule), `${label} missing ${rule}`)
+      for (const rule of excluded) assert.ok(!filtered.rules.some((entry) => entry.rule === rule), `${label} should exclude ${rule}`)
+      const all = simulatorRulesForContext({ ...context, filterByPosition: false })
+      for (const rule of excluded) assert.ok(all.rules.some((entry) => entry.rule === rule), `show all ${label}: ${rule}`)
+    }
+  }
+
+  const olRuleSet = new Set(simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'OL' } }).rules.map((r) => r.rule))
+  const wrRuleSet = new Set(simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'WR' } }).rules.map((r) => r.rule))
+  for (const label of ['Y', 'TE']) {
+    const te = simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label } })
+    assert.equal(te.role, 'TE', label)
+    const teRuleSet = new Set(te.rules.map((r) => r.rule))
+    for (const rule of olRuleSet) assert.ok(teRuleSet.has(rule), `${label} missing OL rule ${rule}`)
+    for (const rule of wrRuleSet) assert.ok(teRuleSet.has(rule), `${label} missing WR rule ${rule}`)
+    assert.ok(!teRuleSet.has('PRE_SNAP__ATHLETIC_STANCE'), `${label} should exclude PRE_SNAP__ATHLETIC_STANCE`)
+    assert.ok(!teRuleSet.has('PRE_SNAP__IDLE_STANCE'), `${label} should exclude PRE_SNAP__IDLE_STANCE`)
+  }
+  assert.equal(simulatorRulesForContext({ parentCategory: 'Special Teams', selectedMarker: { label: 'H' } }).role, 'H')
+})
+
+test('applied simulator rules recognize edited parameters and distinguish catalog variants', () => {
+  const entries = simulatorRulesForContext({ parentCategory: 'Offense', filterByPosition: false }).rules
+  const applied = appliedSimulatorRules([
+    '# OFF_SNAP__RECEIVE_SNAP',
+    ' off_qb_read__timed_pass | target=X | seconds=2 ',
+    'OFF_BLOCK__PASS_BLOCK|AFTER_PATH=true',
+    'ST_BLOCK__PASS_BLOCK',
+  ].join('\r\n'), entries)
+  assert.ok(applied.has('OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5'))
+  assert.ok(applied.has('OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE'))
+  assert.ok(!applied.has('OFF_BLOCK__PASS_BLOCK'))
+  assert.ok(!applied.has('OFF_SNAP__RECEIVE_SNAP'))
+  assert.ok(appliedSimulatorRules('PASS_BLOCK', entries).has('OFF_BLOCK__PASS_BLOCK'))
+  const linemanRules = simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'OL' } }).rules
+  assert.ok(!appliedSimulatorRules('OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE', linemanRules).has('OFF_BLOCK__PASS_BLOCK'))
+  assert.equal(appliedSimulatorRules('', entries).size, 0)
+})
+
+test('removing an applied rule preserves comments, other rules and pass-block variants', () => {
+  const rules = '# Keep this\r\nOFF_BLOCK__PASS_BLOCK\r\n pass_block | after_path=true \r\nOFF_SNAP__RECEIVE_SNAP\r\nOFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE'
+  assert.equal(removeSimulatorRule(rules, 'OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE'), '# Keep this\r\nOFF_BLOCK__PASS_BLOCK\r\nOFF_SNAP__RECEIVE_SNAP\r\n')
+  assert.equal(removeSimulatorRule(rules, 'OFF_BLOCK__PASS_BLOCK'), '# Keep this\r\n pass_block | after_path=true \r\nOFF_SNAP__RECEIVE_SNAP\r\nOFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE')
+  assert.equal(removeSimulatorRule('VS_PASS__FLAT_ZONE|SIDE=BOUNDARY', 'DEF_VS_PASS__FLAT_ZONE|SIDE=FIELD'), '')
+  assert.equal(removeSimulatorRule(undefined, 'OFF_SNAP__RECEIVE_SNAP'), '')
 })
 
 test('print pages omit blank and opposing assignments and split long entries without losing text', () => {
@@ -175,7 +380,7 @@ test('designer renders primary side on top, disables opposing alignment/assignme
     assert.ok(offense.includes('>Pop out</span>'))
     assert.equal((offense.match(/<textarea/g) || []).length, 12)
     assert.ok(offense.includes('scope="col">Alignment</th>'))
-    assert.ok(offense.includes('scope="col">Simulator Rules</th>'))
+    assert.ok(offense.includes('scope="col">Simulator Rules (AI)</th>'))
     assert.ok(offense.includes('Rule Cheat Sheet'))
     assert.ok(offense.includes('>X</label>'))
     assert.ok(offense.includes('>Q</label>'))

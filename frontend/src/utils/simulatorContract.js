@@ -3,6 +3,23 @@ import { drawingAnchor as resolveDrawingAnchor, flattenDrawings } from './playGe
 
 export const SIMULATOR_SCHEMA_VERSION = '1.0'
 
+function resolveDrawingRootAnchorId(drawing, drawings, seen = new Set()) {
+  if (!drawing) return null
+  if (drawing.anchorId) return drawing.anchorId
+  if (drawing.id && seen.has(drawing.id)) return null
+  const nextSeen = drawing.id ? new Set([...seen, drawing.id]) : seen
+
+  if (drawing.blockId) {
+    const parentBlock = (drawings?.block || []).find((item) => item.id === drawing.blockId)
+    return resolveDrawingRootAnchorId(parentBlock, drawings, nextSeen)
+  }
+  if (drawing.motionId) {
+    const parentMotion = (drawings?.motion || []).find((item) => item.id === drawing.motionId)
+    return resolveDrawingRootAnchorId(parentMotion, drawings, nextSeen)
+  }
+  return null
+}
+
 /**
  * Builds the versioned JSON payload sent from PlayDesigner to the Unity WebGL simulator.
  * Coordinates remain in 0..100 field percentages alongside `losPercent` so Unity's
@@ -19,7 +36,8 @@ export function buildSimulationPayload({
   const pathsByMarkerId = new Map()
 
   for (const drawing of allDrawings) {
-    if (!drawing?.anchorId) continue
+    const ownerAnchorId = resolveDrawingRootAnchorId(drawing, drawings)
+    if (!ownerAnchorId) continue
     const anchor = resolveDrawingAnchor(drawing, drawings, markers)
     if (!anchor) continue
     const points = [
@@ -29,13 +47,13 @@ export function buildSimulationPayload({
         yPercent: anchor.y + p.dy,
       })),
     ]
-    const list = pathsByMarkerId.get(drawing.anchorId) || []
+    const list = pathsByMarkerId.get(ownerAnchorId) || []
     list.push({
       id: drawing.id,
       type: drawing.type,
       points,
     })
-    pathsByMarkerId.set(drawing.anchorId, list)
+    pathsByMarkerId.set(ownerAnchorId, list)
   }
 
   return {

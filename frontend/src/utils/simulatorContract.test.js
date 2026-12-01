@@ -54,3 +54,57 @@ test('buildSimulationPayload serializes players, simulatorRules, and drawn paths
     },
   ])
 })
+
+test('buildSimulationPayload exports chained dtb drawings attached via blockId under the root player', () => {
+  const payload = buildSimulationPayload({
+    record: { id: 'play-dtb', name: 'Double Team Climb', parentCategory: 'Offense' },
+    perspective: 'Offense on bottom',
+    losPercent: 60,
+    markers: [
+      {
+        id: 'ol-lg',
+        label: 'LG',
+        team: 'offense',
+        x: 46,
+        y: 62,
+        simulatorRules: 'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+      },
+    ],
+    drawings: {
+      block: [
+        {
+          id: 'blk-1',
+          anchorId: 'ol-lg',
+          points: [{ dx: 2, dy: -3 }],
+        },
+      ],
+      dtb: [
+        {
+          id: 'dtb-1',
+          blockId: 'blk-1',
+          points: [{ dx: 1, dy: -8 }],
+        },
+      ],
+    },
+  })
+
+  assert.equal(payload.players.length, 1)
+  assert.deepEqual(payload.players[0].drawnPaths, [
+    {
+      id: 'blk-1',
+      type: 'block',
+      points: [
+        { xPercent: 46, yPercent: 62 },
+        { xPercent: 48, yPercent: 59 },
+      ],
+    },
+    {
+      id: 'dtb-1',
+      type: 'dtb',
+      points: [
+        { xPercent: 48, yPercent: 59 },
+        { xPercent: 49, yPercent: 51 },
+      ],
+    },
+  ])
+})

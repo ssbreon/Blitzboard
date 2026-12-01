@@ -4643,6 +4643,21 @@ html.is-drilling-through * {
   cursor: pointer;
 }
 
+.play-assignments-cheatsheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--secondary-button-border);
+  border-radius: 4px;
+  background: var(--secondary-button);
+  color: var(--navy);
+  cursor: pointer;
+}
+
 .play-assignments-cheatsheet-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -4671,14 +4686,25 @@ html.is-drilling-through * {
   code {
     font-size: 10.5px;
     font-weight: 600;
+    text-align: left;
     white-space: nowrap;
   }
 
   span {
+    flex: 1;
+    min-width: 0;
     color: #475569;
     overflow: hidden;
+    text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-weight: 500;
+    font-style: italic;
+  }
+
+  &.is-applied {
+    background: #e2e8f0;
+    color: #64748b;
   }
 
   &:hover:not(:disabled) {
@@ -8472,7 +8498,8 @@ html.is-drilling-through * {
   border-top: 1px solid #fcd34d;
 }
 
-.simulator-viewer-speed button.active {
+.simulator-viewer-speed button.active,
+.simulator-viewer-toggle.active {
   background: var(--navy, #0f172a);
   color: #ffffff;
   border-color: var(--navy, #0f172a);

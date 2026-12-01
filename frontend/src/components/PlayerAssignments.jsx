@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BookOpen, ChevronDown, ClipboardList, ExternalLink, GripVertical, PanelBottom, Plus, X } from 'lucide-react'
-import { appendSimulatorRule, assignmentPanelPosition, assignmentPopoverPlayers, assignmentTeam, simulatorRulesForContext } from '../utils/playerAssignments'
+import { BookOpen, Check, ChevronDown, ClipboardList, ExternalLink, GripVertical, PanelBottom, Plus, X } from 'lucide-react'
+import { appendSimulatorRule, appliedSimulatorRules, assignmentPanelPosition, assignmentPopoverPlayers, assignmentTeam, removeSimulatorRule, simulatorRulesForContext } from '../utils/playerAssignments'
 
 function simulatorRulesPlaceholder(parentCategory, markerTeam) {
   if (parentCategory === 'Special Teams') {
@@ -22,6 +22,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
   const dragRef = useRef(null)
   const wasUndockedRef = useRef(false)
   const cheatSheetRef = useRef(null)
+  const cheatSheetToggleRef = useRef(null)
 
   useEffect(() => {
     if (!cheatSheetOpen) return undefined
@@ -37,6 +38,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
   const rows = assignmentPopoverPlayers(markers, parentCategory, perspective)
   const selectedMarker = rows.find((marker) => marker.id === selectedMarkerId) || rows[0] || null
   const cheatSheet = simulatorRulesForContext({ parentCategory, perspective, selectedMarker, filterByPosition })
+  const appliedRules = appliedSimulatorRules(selectedMarker?.simulatorRules, cheatSheet.rules)
 
   useLayoutEffect(() => {
     if (!open || !selectedMarkerId) return
@@ -195,6 +197,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
           <div className="play-assignments-cheatsheet-wrap" ref={cheatSheetRef}>
             <button
               type="button"
+              ref={cheatSheetToggleRef}
               aria-label="Toggle Simulator Rules cheat sheet"
               title="Show/hide Simulator Rules cheat sheet"
               aria-expanded={cheatSheetOpen}
@@ -221,22 +224,39 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
                       {filterByPosition ? `Showing ${cheatSheet.role} (Show all)` : `Showing all (Filter to ${cheatSheet.role})`}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="play-assignments-cheatsheet-close"
+                    aria-label="Close Rule Cheat Sheet"
+                    title="Close Rule Cheat Sheet"
+                    onClick={() => {
+                      setCheatSheetOpen(false)
+                      cheatSheetToggleRef.current?.focus()
+                    }}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
                 </div>
                 <div className="play-assignments-cheatsheet-list">
                   {cheatSheet.rules.map((entry) => (
                     <button
                       key={entry.rule}
                       type="button"
-                      role="menuitem"
-                      className="play-assignments-cheatsheet-item"
+                      role="menuitemcheckbox"
+                      aria-checked={appliedRules.has(entry.rule)}
+                      className={`play-assignments-cheatsheet-item${appliedRules.has(entry.rule) ? ' is-applied' : ''}`}
                       disabled={readOnly || saving || !selectedMarker}
-                      title={entry.description}
+                      aria-label={`${entry.rule}: ${entry.description}${appliedRules.has(entry.rule) ? ' (applied)' : ''}`}
+                      title={`${entry.description}${appliedRules.has(entry.rule) ? ' (applied)' : ''}`}
                       onClick={() => {
                         if (!selectedMarker || readOnly || saving) return
-                        onSimulatorRulesChange?.(selectedMarker.id, appendSimulatorRule(selectedMarker.simulatorRules, entry.rule))
+                        const nextRules = appliedRules.has(entry.rule)
+                          ? removeSimulatorRule(selectedMarker.simulatorRules, entry.rule)
+                          : appendSimulatorRule(selectedMarker.simulatorRules, entry.rule)
+                        onSimulatorRulesChange?.(selectedMarker.id, nextRules)
                       }}
                     >
-                      <Plus size={12} aria-hidden="true" />
+                      {appliedRules.has(entry.rule) ? <Check size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}
                       <code>{entry.rule}</code>
                       <span>{entry.description}</span>
                     </button>
@@ -266,7 +286,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
             <col />
             <col />
           </colgroup>
-          <thead><tr><th scope="col">Position</th><th scope="col">Alignment</th><th scope="col">Assignment</th><th scope="col">Simulator Rules</th></tr></thead>
+          <thead><tr><th scope="col">Position</th><th scope="col">Alignment</th><th scope="col">Assignment</th><th scope="col">Simulator Rules (AI)</th></tr></thead>
           <tbody>
             {rows.map((marker, index) => {
               const markerTeam = marker.team || 'offense'

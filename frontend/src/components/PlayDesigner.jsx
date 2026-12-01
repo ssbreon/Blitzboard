@@ -897,6 +897,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     if (activeTool !== 'select' || event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
+    fieldRef.current?.focus({ preventScroll: true })
     if (event.shiftKey) {
       setMultiSelectedIds((current) => {
         const base = current.length === 0 && selectedId ? [selectedId] : current
@@ -1328,6 +1329,32 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Handle Escape cancellation and deletion of the selected field object.
   function handleKeyDown(event) {
+    if (activeTool === 'select' && !multiSelectedIds.length && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      const selectedPath = selectedDrawing && (drawings[selectedDrawing.type] || []).find((drawing) => drawing.id === selectedDrawing.id)
+      if (event.key === 'ArrowUp') {
+        const child = flattenDrawings(drawings).find((drawing) => selectedId
+          ? drawing.anchorId === selectedId
+          : selectedPath && (drawing.blockId === selectedPath.id || drawing.motionId === selectedPath.id))
+        if (child) {
+          event.preventDefault()
+          setSelectedId(null)
+          setSelectedDrawing({ type: child.type, id: child.id })
+        }
+      } else if (selectedPath) {
+        const parent = selectedPath.blockId
+          ? { type: 'block', id: selectedPath.blockId }
+          : selectedPath.motionId ? { type: 'motion', id: selectedPath.motionId } : null
+        if (parent && drawings[parent.type].some((drawing) => drawing.id === parent.id)) {
+          event.preventDefault()
+          setSelectedDrawing(parent)
+        } else if (selectedPath.anchorId && markers.some((marker) => marker.id === selectedPath.anchorId)) {
+          event.preventDefault()
+          setSelectedDrawing(null)
+          setSelectedId(selectedPath.anchorId)
+        }
+      }
+      return
+    }
     if (event.key === 'Escape' && multiSelectedIds.length > 0) {
       setMultiSelectedIds([])
       return

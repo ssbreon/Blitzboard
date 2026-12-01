@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Download, Pause, Play, Rewind, RotateCcw } from 'lucide-react'
+import { Copy, Download, Eye, EyeOff, Pause, Play, Rewind, RotateCcw } from 'lucide-react'
 import { buildSimulationPayload } from '../utils/simulatorContract'
 import { DialogCloseButton } from './DialogCloseButton'
 
@@ -18,6 +18,7 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
   const [simReady, setSimReady] = useState(false)
   const [simState, setSimState] = useState('idle')
   const [speed, setSpeed] = useState(1)
+  const [showLabels, setShowLabels] = useState(true)
   const [timeline, setTimeline] = useState({ currentTime: 0, duration: 0 })
   const [warnings, setWarnings] = useState([])
   const [copied, setCopied] = useState(false)
@@ -91,6 +92,11 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
     if (!open || !simReady) return
     postToUnity('SetPlaybackSpeed', { speed })
   }, [open, simReady, speed])
+
+  useEffect(() => {
+    if (!open || !simReady) return
+    postToUnity('SetMarkerLabelsVisible', { visible: showLabels })
+  }, [open, simReady, showLabels])
 
   async function handleCopyJson() {
     try {
@@ -256,6 +262,17 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className={showLabels ? 'simulator-viewer-toggle active' : 'secondary-button simulator-viewer-toggle'}
+            aria-pressed={showLabels}
+            disabled={!simReady}
+            title={showLabels ? 'Hide player marker labels' : 'Show player marker labels'}
+            onClick={() => setShowLabels((prev) => !prev)}
+          >
+            {showLabels ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
+            <span>Labels</span>
+          </button>
           <button type="button" className="dialog-create primary-button" onClick={onClose}>Close</button>
         </footer>
       </section>
