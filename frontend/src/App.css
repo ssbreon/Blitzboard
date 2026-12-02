@@ -688,6 +688,20 @@ html.is-drilling-through * {
     background: rgba(180, 35, 24, 0.12);
     color: #b42318;
   }
+
+  &.play-designer-tab-simulate {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    padding: 0 5px;
+  }
+}
+
+.play-designer-tab-sim-label {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .play-designer-add-adjustment {
@@ -988,6 +1002,22 @@ html.is-drilling-through * {
   color: var(--text-h);
   font-size: 13px;
   min-height: 32px;
+}
+
+.play-designer-appearance-hints {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  text-align: right;
+  font-size: 11px;
+  line-height: 1.15;
+  color: var(--text);
+  opacity: 0.72;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
 }
 
 .player-appearance-panel.disabled {
@@ -1692,6 +1722,29 @@ html.is-drilling-through * {
 
 .play-designer-field.drawing .play-designer-path-hit {
   pointer-events: none;
+}
+
+.play-designer-field.shift-lock {
+  .play-designer-marker:not(.selected),
+  .play-designer-marker-hit:not(.selected),
+  .play-designer-zone:not(.selected) .play-designer-zone-shape,
+  .play-designer-text-annotation-wrap:not(.selected),
+  .play-designer-text-annotation-wrap:not(.selected) *,
+  .play-designer-drawing:not(.selected),
+  .play-designer-drawing:not(.selected) * {
+    pointer-events: none !important;
+  }
+
+  .play-designer-line-controls,
+  .play-designer-zone.selected,
+  .play-designer-text-annotation-wrap.selected,
+  .play-designer-marker-hit.selected {
+    z-index: 7;
+  }
+
+  .play-designer-marker.selected {
+    z-index: 6;
+  }
 }
 
 .zone-fill-swatch.transparent {
@@ -8448,8 +8501,9 @@ html.is-drilling-through * {
 }
 
 .simulator-viewer-camera-hint {
+  margin-left: auto;
   font-size: 11px;
-  color: #475569;
+  color: #94a3b8;
   white-space: nowrap;
 }
 
@@ -8498,11 +8552,19 @@ html.is-drilling-through * {
   border-top: 1px solid #fcd34d;
 }
 
-.simulator-viewer-speed button.active,
-.simulator-viewer-toggle.active {
-  background: var(--navy, #0f172a);
-  color: #ffffff;
-  border-color: var(--navy, #0f172a);
+.simulator-viewer-options {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.simulator-viewer-options-dropdown {
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: 0;
+}
+
+.simulator-viewer-options-dropdown .data-grid-status-filter:last-child {
+  border-right: 0;
 }
 
 .simulator-viewer-timeline {

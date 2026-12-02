@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Download, Eye, EyeOff, Pause, Play, Rewind, RotateCcw } from 'lucide-react'
+import { Check, Copy, Download, Menu, Pause, Play, RotateCcw } from 'lucide-react'
 import { buildSimulationPayload } from '../utils/simulatorContract'
 import { DialogCloseButton } from './DialogCloseButton'
 
@@ -14,6 +14,7 @@ const PLAYBACK_SPEEDS = [0.5, 1, 1.5]
  */
 export function SimulatorViewer({ open, onClose, record, perspective, losPercent, markers, drawings }) {
   const iframeRef = useRef(null)
+  const optionsMenuRef = useRef(null)
   const isScrubbingRef = useRef(false)
   const [simReady, setSimReady] = useState(false)
   const [simState, setSimState] = useState('idle')
@@ -23,6 +24,7 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
   const [warnings, setWarnings] = useState([])
   const [copied, setCopied] = useState(false)
   const [buildMissing, setBuildMissing] = useState(false)
+  const [optionsMenuOpen, setOptionsMenuOpen] = useState(false)
 
   const payload = useMemo(
     () => buildSimulationPayload({ record, perspective, losPercent, markers, drawings }),
@@ -121,11 +123,23 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
   useEffect(() => {
     if (!open) return undefined
     function handleKeyDown(event) {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        if (optionsMenuOpen) setOptionsMenuOpen(false)
+        else onClose()
+      }
+    }
+    function handleOutsideClick(event) {
+      if (optionsMenuRef.current && !optionsMenuRef.current.contains(event.target)) {
+        setOptionsMenuOpen(false)
+      }
     }
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('mousedown', handleOutsideClick)
+    }
+  }, [open, onClose, optionsMenuOpen])
 
   if (!open) return null
 
@@ -143,16 +157,6 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
           <span className="print-dialog-subject">{record?.name || 'Untitled Play'}</span>
           <span className="simulator-viewer-status">{simReady ? `Unity: ${simState}` : 'Awaiting WebGL build'}</span>
           <span className="simulator-viewer-camera-hint">Drag: Orbit · Shift+Drag: Pan · Scroll: Zoom · 1/2/3: Presets</span>
-          <div className="simulator-viewer-actions">
-            <button type="button" className="secondary-button" onClick={handleCopyJson} title="Copy simulation JSON for Unity Editor">
-              <Copy size={15} aria-hidden="true" />
-              <span>{copied ? 'Copied!' : 'Copy JSON'}</span>
-            </button>
-            <button type="button" className="secondary-button" onClick={handleDownloadJson} title="Download simulation JSON fixture">
-              <Download size={15} aria-hidden="true" />
-              <span>Download JSON</span>
-            </button>
-          </div>
           <DialogCloseButton onClick={onClose} />
         </header>
 
@@ -204,16 +208,6 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
             <button
               type="button"
               className="secondary-button"
-              onClick={() => postToUnity('RewindSimulation', { seconds: 2 })}
-              disabled={!simReady || timeline.duration <= 0}
-              title="Rewind 2 seconds"
-            >
-              <Rewind size={15} aria-hidden="true" />
-              <span>-2s</span>
-            </button>
-            <button
-              type="button"
-              className="secondary-button"
               onClick={() => postToUnity('ResetSimulation')}
               disabled={!simReady}
             >
@@ -245,34 +239,79 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
               {timeline.currentTime.toFixed(1)}s / {timeline.duration.toFixed(1)}s
             </span>
           </div>
-          <div className="simulator-viewer-speed" role="group" aria-label="Playback speed">
-            <span>Speed:</span>
-            {PLAYBACK_SPEEDS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                className={speed === option ? 'active' : 'secondary-button'}
-                disabled={!simReady}
-                onClick={() => {
-                  setSpeed(option)
-                  postToUnity('SetPlaybackSpeed', { speed: option })
-                }}
-              >
-                {option}x
-              </button>
-            ))}
+          <div className="simulator-viewer-actions">
+            <button type="button" className="secondary-button" onClick={handleCopyJson} title="Copy simulation JSON for Unity Editor">
+              <Copy size={15} aria-hidden="true" />
+              <span>{copied ? 'Copied!' : 'Copy JSON'}</span>
+            </button>
+            <button type="button" className="secondary-button" onClick={handleDownloadJson} title="Download simulation JSON fixture">
+              <Download size={15} aria-hidden="true" />
+              <span>Download JSON</span>
+            </button>
           </div>
-          <button
-            type="button"
-            className={showLabels ? 'simulator-viewer-toggle active' : 'secondary-button simulator-viewer-toggle'}
-            aria-pressed={showLabels}
-            disabled={!simReady}
-            title={showLabels ? 'Hide player marker labels' : 'Show player marker labels'}
-            onClick={() => setShowLabels((prev) => !prev)}
-          >
-            {showLabels ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
-            <span>Labels</span>
-          </button>
+          <div className="simulator-viewer-options" ref={optionsMenuRef}>
+            <button
+              type="button"
+              className="hamburger-button"
+              aria-label="Simulator options"
+              aria-haspopup="true"
+              aria-expanded={optionsMenuOpen}
+              title="Simulator options"
+              onClick={() => setOptionsMenuOpen((open) => !open)}
+            >
+              <Menu size={19} aria-hidden="true" />
+            </button>
+            {optionsMenuOpen && (
+              <div className="toolbar-dropdown data-grid-toolbar-dropdown simulator-viewer-options-dropdown" role="menu" aria-label="Simulator options">
+                <div className="data-grid-menu-panes">
+                  <div className="data-grid-status-filter" role="group" aria-label="View">
+                    <div className="account-menu-section-label">View</div>
+                    {[
+                      { label: 'Player Labels', visible: true },
+                      { label: 'No labels', visible: false },
+                    ].map(({ label, visible }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="menuitemradio"
+                        className="menu-item-radio"
+                        aria-checked={showLabels === visible}
+                        disabled={!simReady}
+                        onClick={() => {
+                          setShowLabels(visible)
+                          setOptionsMenuOpen(false)
+                        }}
+                      >
+                        <span>{label}</span>
+                        <Check size={16} className="data-grid-status-check" aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                  <div className="data-grid-status-filter" role="group" aria-label="Speed">
+                    <div className="account-menu-section-label">Speed</div>
+                    {PLAYBACK_SPEEDS.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        role="menuitemradio"
+                        className="menu-item-radio"
+                        aria-checked={speed === option}
+                        disabled={!simReady}
+                        onClick={() => {
+                          setSpeed(option)
+                          postToUnity('SetPlaybackSpeed', { speed: option })
+                          setOptionsMenuOpen(false)
+                        }}
+                      >
+                        <span>{option}x</span>
+                        <Check size={16} className="data-grid-status-check" aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
           <button type="button" className="dialog-create primary-button" onClick={onClose}>Close</button>
         </footer>
       </section>
