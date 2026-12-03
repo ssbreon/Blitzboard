@@ -7,17 +7,18 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
-import { Check, ChevronDown, Circle, ClipboardList, ExternalLink, FlipHorizontal2, FlipVertical2, LayoutGrid, Pencil, Play, Plus, Printer, RotateCcw, Undo2, X } from 'lucide-react'
+import { ArrowRightLeft, Check, ChevronDown, Circle, ClipboardList, ExternalLink, FlipHorizontal2, FlipVertical2, LayoutGrid, Pencil, Play, Plus, Printer, RotateCcw, Undo2, X } from 'lucide-react'
 import { api as defaultApi } from '../api'
 import { PlayDiagramIcon } from './PlayDiagramIcon'
 import { FIELD_DECORATIONS, FIELD_ORIENTATIONS, playCategoriesForCollection } from './NewPlayDialog'
 import { PrintPreviewDialog } from './PrintPreviewDialog'
 import { PlayerAssignments } from './PlayerAssignments'
 import { ScoutingTendencies } from './ScoutingTendencies'
+import { SimulatorViewer } from './SimulatorViewer'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { findPlayTemplate, DEFAULT_GAME_TYPE, DEFAULT_PLAY_TEMPLATE, getTemplatesForGameType, PLAY_TEMPLATES, buildMarkersFromTemplate } from '../utils/formations'
 import { PLAY_THEMES, getTheme, normalizeThemeId } from '../utils/themes'
-import { assignmentTeam, updatePlayerAlignment, updatePlayerAssignment } from '../utils/playerAssignments'
+import { assignmentTeam, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from '../utils/playerAssignments'
 import {
   BLITZ_FIRST_SEGMENT_DASH,
   DEFAULT_PLAY_PERSPECTIVE,
@@ -116,6 +117,18 @@ const MOTION_CAP_RADIUS_PX = 3.5
 const PATH_ANCHOR_TOOLS = new Set(DRAWING_TOOLS.map((tool) => tool.id).filter((id) => !['select', 'dtb', 'line'].includes(id)))
 const BLOCK_ANCHOR_TOOLS = new Set(['dtb', 'route', 'blitz', 'coverage'])
 const MOTION_CAP_ANCHOR_TOOLS = new Set(DRAWING_TOOLS.map((tool) => tool.id).filter((id) => !['select', 'motion'].includes(id)))
+const ACTIVE_TOOL_HINTS = {
+  block: 'Anchor to player or motion',
+  dtb: 'Anchor to existing block end',
+  route: 'Anchor to player or motion',
+  blitz: 'Anchor to player or motion',
+  coverage: 'Anchor to player or motion',
+  motion: 'Anchor to player',
+  text: 'Click on field to add',
+  zone: 'Click on field to add',
+  line: 'Click on field to start',
+}
+
 const ZONE_HANDLES = [
   { id: 'nw', left: 0, top: 0 },
   { id: 'n', left: 50, top: 0 },
@@ -135,6 +148,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const scoutingTendenciesId = `${drawingMaskId}-scouting-tendencies`
   const [assignmentsOpen, setAssignmentsOpen] = useState(false)
   const [assignmentsUndocked, setAssignmentsUndocked] = useState(false)
+  const [simulatorOpen, setSimulatorOpen] = useState(false)
   const assignmentsRef = useRef(null)
   const assignmentsAnchorRef = useRef(null)
   const [scoutingTendenciesOpen, setScoutingTendenciesOpen] = useState(false)
@@ -177,6 +191,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const [selectedZoneId, setSelectedZoneId] = useState(null)
   const [zoneDrag, setZoneDrag] = useState(null)
   const [hoveredBlockCapId, setHoveredBlockCapId] = useState(null)
+  const [shiftKeyDown, setShiftKeyDown] = useState(false)
   const [dragId, setDragId] = useState(null)
   const [alignmentGuides, setAlignmentGuides] = useState([])
   const [multiSelectedIds, setMultiSelectedIds] = useState([])
@@ -307,6 +322,29 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  useEffect(() => {
+    const handleWindowKeyDown = (event) => {
+      if (event.key === 'Shift' || event.shiftKey) setShiftKeyDown(true)
+    }
+    const handleWindowKeyUp = (event) => {
+      if (event.key === 'Shift' || !event.shiftKey) setShiftKeyDown(false)
+    }
+    const handleWindowBlur = () => setShiftKeyDown(false)
+    const handleVisibilityChange = () => {
+      if (document.hidden) setShiftKeyDown(false)
+    }
+    window.addEventListener('keydown', handleWindowKeyDown)
+    window.addEventListener('keyup', handleWindowKeyUp)
+    window.addEventListener('blur', handleWindowBlur)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      window.removeEventListener('keydown', handleWindowKeyDown)
+      window.removeEventListener('keyup', handleWindowKeyUp)
+      window.removeEventListener('blur', handleWindowBlur)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
   }, [])
 
   const activeSlide = slides.find((slide) => slide.id === activeSlideId)
@@ -817,9 +855,30 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     setCursorPos(null)
   }
 
+  // Track live Shift key state and isolate pointer interactions to the current selection.
+  function syncShiftKey(nextShift) {
+    if (typeof nextShift !== 'boolean') return
+    setShiftKeyDown((current) => (current === nextShift ? current : nextShift))
+  }
+
+  function isItemSelectedForLock({ markerId = null, drawing = null, zoneId = null, textId = null } = {}) {
+    if (markerId !== null) return markerId === selectedId || multiSelectedIds.includes(markerId)
+    if (drawing !== null) return selectedDrawing?.type === drawing.type && selectedDrawing?.id === drawing.id
+    if (zoneId !== null) return zoneId === selectedZoneId
+    if (textId !== null) return textId === selectedTextId
+    return false
+  }
+
+  function isBlockedByShiftLock(event, item = {}) {
+    const shiftDown = Boolean(event?.shiftKey) || shiftKeyDown
+    if (activeTool !== 'select' || !shiftDown || !hasSelectedItem) return false
+    return !isItemSelectedForLock(item)
+  }
+
   // Select a zone and capture the starting geometry for a move or resize.
   function handleZonePointerDown(event, zone, handle = null) {
-    if (activeTool !== 'select' || event.button !== 0) return
+    syncShiftKey(event.shiftKey)
+    if (activeTool !== 'select' || event.button !== 0 || isBlockedByShiftLock(event, { zoneId: zone.id })) return
     event.stopPropagation()
     const fieldRect = fieldRef.current?.getBoundingClientRect()
     if (!fieldRect) return
@@ -847,6 +906,8 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Select an annotation and preserve the pointer offset for smooth dragging.
   function handleTextPointerDown(event, id) {
+    syncShiftKey(event.shiftKey)
+    if (isBlockedByShiftLock(event, { textId: id })) return
     event.stopPropagation()
     const annotation = textAnnotations.find((item) => item.id === id)
     const fieldRect = fieldRef.current?.getBoundingClientRect()
@@ -892,10 +953,13 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Toggle marker selection or begin dragging one marker or a selected group.
   function handleMarkerPointerDown(event, id) {
+    syncShiftKey(event.shiftKey)
     if (activeTool !== 'select' || event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
-    if (event.shiftKey) {
+    if (isBlockedByShiftLock(event, { markerId: id })) return
+    fieldRef.current?.focus({ preventScroll: true })
+    if (event.shiftKey && !isItemSelectedForLock({ markerId: id })) {
       setMultiSelectedIds((current) => {
         const base = current.length === 0 && selectedId ? [selectedId] : current
         return base.includes(id) ? base.filter((item) => item !== id) : [...base, id]
@@ -934,6 +998,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   // Start an anchored path when an eligible drawing tool is active.
   function handleMarkerClick(event, id) {
     event.stopPropagation()
+    if (isBlockedByShiftLock(event, { markerId: id })) return
     if (!PATH_ANCHOR_TOOLS.has(activeTool) || activeChain) return
     setActiveChain({ type: activeTool, anchorId: id, points: [] })
     setSelectedDrawing(null)
@@ -970,6 +1035,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   function handleDrawingClick(event, type, id) {
     if (activeTool !== 'select') return
     event.stopPropagation()
+    if (isBlockedByShiftLock(event, { drawing: { type, id } })) return
     fieldRef.current?.focus({ preventScroll: true })
     setSelectedDrawing({ type, id })
     setSelectedId(null)
@@ -980,9 +1046,11 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Begin dragging a drawing, selected points, or a free-line segment.
   function handleDrawingPointerDown(event, type, drawing, indices = null) {
+    syncShiftKey(event.shiftKey)
     if (activeTool !== 'select' || event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
+    if (isBlockedByShiftLock(event, { drawing: { type, id: drawing.id } })) return
     const rect = fieldRef.current?.getBoundingClientRect()
     const anchor = drawingAnchor(drawing)
     if (!rect || !anchor) return
@@ -1009,6 +1077,10 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Select a block cap or use it as the anchor for a new path.
   function handleBlockCapClick(event, drawing) {
+    if (isBlockedByShiftLock(event, { drawing: { type: 'block', id: drawing.id } })) {
+      event.stopPropagation()
+      return
+    }
     if (!BLOCK_ANCHOR_TOOLS.has(activeTool) || activeChain) {
       handleDrawingClick(event, 'block', drawing.id)
       return
@@ -1050,6 +1122,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
       return
     }
     if (activeTool === 'select') {
+      if (hasSelectedItem && (shiftKeyDown || event.shiftKey)) return
       // Marker/drawing clicks stop propagation, so reaching here means empty field was clicked.
       clearSelection()
       return
@@ -1135,7 +1208,9 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Begin a marquee selection when the field is in select mode.
   function handleFieldPointerDown(event) {
+    syncShiftKey(event.shiftKey)
     if (activeTool !== 'select' || event.button !== 0) return
+    if (hasSelectedItem && (shiftKeyDown || event.shiftKey)) return
     const point = positionFromEvent(event)
     setMarquee({ start: point, end: point, additive: event.shiftKey })
   }
@@ -1202,6 +1277,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Update the active path, marquee, marker, zone, or text drag.
   function handleFieldPointerMove(event) {
+    syncShiftKey(event.shiftKey)
     if (pathDrag) {
       const point = positionFromEvent(event)
       const affected = pathDrag.points.filter((_, index) => !pathDrag.indices || pathDrag.indices.includes(index))
@@ -1326,6 +1402,32 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
 
   // Handle Escape cancellation and deletion of the selected field object.
   function handleKeyDown(event) {
+    if (activeTool === 'select' && !multiSelectedIds.length && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      const selectedPath = selectedDrawing && (drawings[selectedDrawing.type] || []).find((drawing) => drawing.id === selectedDrawing.id)
+      if (event.key === 'ArrowUp') {
+        const child = flattenDrawings(drawings).find((drawing) => selectedId
+          ? drawing.anchorId === selectedId
+          : selectedPath && (drawing.blockId === selectedPath.id || drawing.motionId === selectedPath.id))
+        if (child) {
+          event.preventDefault()
+          setSelectedId(null)
+          setSelectedDrawing({ type: child.type, id: child.id })
+        }
+      } else if (selectedPath) {
+        const parent = selectedPath.blockId
+          ? { type: 'block', id: selectedPath.blockId }
+          : selectedPath.motionId ? { type: 'motion', id: selectedPath.motionId } : null
+        if (parent && drawings[parent.type].some((drawing) => drawing.id === parent.id)) {
+          event.preventDefault()
+          setSelectedDrawing(parent)
+        } else if (selectedPath.anchorId && markers.some((marker) => marker.id === selectedPath.anchorId)) {
+          event.preventDefault()
+          setSelectedDrawing(null)
+          setSelectedId(selectedPath.anchorId)
+        }
+      }
+      return
+    }
     if (event.key === 'Escape' && multiSelectedIds.length > 0) {
       setMultiSelectedIds([])
       return
@@ -1392,6 +1494,8 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const defaultTextColor = activeTheme.fieldClass === 'printer-friendly' ? '#000000' : '#ffffff'
   const selectedZone = zones.find((zone) => zone.id === selectedZoneId)
   const zoneAppearanceVisible = Boolean(selectedZone && activeTool === 'select')
+  const hasSelectedItem = Boolean(selectedPath || selectedZone || selectedText || selectedMarker || multiSelectMode)
+  const shiftLockActive = activeTool === 'select' && shiftKeyDown && hasSelectedItem
   const isEmpty = markers.length === 0 && allDrawings.length === 0 && textAnnotations.length === 0 && zones.length === 0
   const assignmentsAvailable = record.kind === 'play' && Boolean(assignmentTeam(record.parentCategory, perspective))
 
@@ -1413,6 +1517,18 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   function handleAssignmentsUndockedChange(undocked) {
     setAssignmentsUndocked(undocked)
     setAssignmentsOpen(true)
+  }
+
+  // Render compact right-aligned keyboard/modifier hints inside active appearance panels.
+  function appearanceShortcutHint({ includeSegmentNav = false } = {}) {
+    const activeToolHint = ACTIVE_TOOL_HINTS[activeTool]
+    return (
+      <div className="play-designer-appearance-hints">
+        {activeToolHint && <span>{activeToolHint}</span>}
+        {activeTool === 'select' && <span>Hold Shift to isolate selection</span>}
+        {includeSegmentNav && <span>Use Up/Dn Arrows to navigate segments</span>}
+      </div>
+    )
   }
 
   // Render the toolbar button for a drawing or selection tool.
@@ -1796,6 +1912,25 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                     <Undo2 className="menu-item-icon" aria-hidden="true" />
                     Restart Adjustment
                   </button>
+                  {record.kind === 'play' && (
+                    <>
+                      <div className="account-menu-divider" role="separator" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="menu-item"
+                        onClick={() => {
+                          setMenuOpen(false)
+                          setSimulatorOpen(true)
+                        }}
+                        disabled={saving || Boolean(removingSlideId)}
+                      >
+                        <Play className="menu-item-icon" aria-hidden="true" />
+                        Simulate in 3D
+                      </button>
+                      <div className="account-menu-divider" role="separator" />
+                    </>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -1885,6 +2020,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             <output>{selectedPath.dashSpacing ?? 4}</output>
           </label>
         )}
+        {appearanceShortcutHint({ includeSegmentNav: true })}
       </div>
       ) : textAppearanceVisible ? (
       <div ref={textAppearanceRef} className="player-appearance-panel" aria-label="Text appearance" onClick={() => finishDrawingPath()}>
@@ -1948,6 +2084,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             </button>
           ))}
         </div>
+        {appearanceShortcutHint()}
       </div>
       ) : zoneAppearanceVisible ? (
       <div className="player-appearance-panel" aria-label="Zone appearance" onClick={() => finishDrawingPath()}>
@@ -1997,6 +2134,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             Border
           </button>
         </div>
+        {appearanceShortcutHint()}
       </div>
       ) : (
       <div
@@ -2089,15 +2227,16 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             )
           })}
         </div>
+        {(appearanceEnabled || activeTool !== 'select') && appearanceShortcutHint({ includeSegmentNav: appearanceEnabled })}
       </div>
       )}
       <div className="play-designer-field-frame" onClick={(event) => {
-        if (activeTool === 'select' && event.target === event.currentTarget) clearSelection()
+        if (activeTool === 'select' && event.target === event.currentTarget && !(shiftLockActive || (hasSelectedItem && event.shiftKey))) clearSelection()
       }}>
       <div
         ref={fieldRef}
         id="play-designer-field"
-        className={`play-designer-field${activeTool !== 'select' ? ' drawing' : ''}${themeClass}${fieldDecorationClass} zone-windowed`}
+        className={`play-designer-field${activeTool !== 'select' ? ' drawing' : ''}${shiftLockActive ? ' shift-lock' : ''}${themeClass}${fieldDecorationClass} zone-windowed`}
         style={fieldWindowStyle(fieldWindow)}
         onClick={handleFieldClick}
         onDoubleClick={handleFieldDoubleClick}
@@ -2218,7 +2357,10 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                   )
                 }
                 onPointerDown={(event) => handleTextPointerDown(event, annotation.id)}
-                onClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (isBlockedByShiftLock(event, { textId: annotation.id })) event.currentTarget.blur()
+                }}
                 onKeyDown={(event) => event.stopPropagation()}
                 onBlur={(event) => {
                   const focusRemainsWithinAnnotation = event.currentTarget.parentElement?.contains(event.relatedTarget)
@@ -2340,8 +2482,9 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                         stroke="transparent"
                         strokeWidth={16}
                         vectorEffect="non-scaling-stroke"
-                        pointerEvents="stroke"
-                        onPointerEnter={() => {
+                        pointerEvents={shiftLockActive && !isSelected ? 'none' : 'stroke'}
+                        onPointerEnter={(event) => {
+                          if (isBlockedByShiftLock(event, { drawing: { type: drawing.type, id: drawing.id } })) return
                           if (BLOCK_ANCHOR_TOOLS.has(activeTool) && !activeChain) setHoveredBlockCapId(drawing.id)
                         }}
                         onPointerLeave={() => setHoveredBlockCapId(null)}
@@ -2497,12 +2640,13 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                 y: animation.fromY + (animation.toY - animation.fromY) * easedProgress,
               }
             : marker
+          const isMarkerSelected = marker.id === selectedId || multiSelectedIds.includes(marker.id)
           return (
             <Fragment key={marker.id}>
               <button
                 type="button"
                 data-marker-id={marker.id}
-                className={`play-designer-marker ${marker.team || 'offense'} ${marker.decoration || 'solid'}${marker.shape === 'rectangle' ? ' rectangle' : ''}${marker.color ? ' color-override' : ''}${marker.id === selectedId || multiSelectedIds.includes(marker.id) ? ' selected' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}${themeClass}`}
+                className={`play-designer-marker ${marker.team || 'offense'} ${marker.decoration || 'solid'}${marker.shape === 'rectangle' ? ' rectangle' : ''}${marker.color ? ' color-override' : ''}${isMarkerSelected ? ' selected' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}${themeClass}`}
                 style={markerStyleVars(displayMarker, activeTheme.id)}
                 draggable={false}
                 onDragStart={(event) => event.preventDefault()}
@@ -2513,7 +2657,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                 {marker.label}
               </button>
               <span
-                className={`play-designer-marker-hit${marker.shape === 'rectangle' ? ' rectangle' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}`}
+                className={`play-designer-marker-hit${marker.shape === 'rectangle' ? ' rectangle' : ''}${isMarkerSelected ? ' selected' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}`}
                 style={{ left: `${displayMarker.x}%`, top: `${displayMarker.y}%` }}
                 onPointerDown={(event) => handleMarkerPointerDown(event, marker.id)}
                 onClick={(event) => handleMarkerClick(event, marker.id)}
@@ -2546,18 +2690,37 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             aria-busy={slidesLoading}
           >
             <div className="play-designer-sheet-tabs" role="tablist" aria-label="Play adjustments">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!activeSlideId}
-                aria-controls="play-designer-field"
-                className={`play-designer-tab${!activeSlideId ? ' active' : ''}`}
-                onClick={() => activateSlide(null)}
-                disabled={saving || Boolean(removingSlideId)}
-                title={name || 'Saved play'}
-              >
-                {name || 'Untitled Play'}
-              </button>
+              <div className={`play-designer-tab-item${!activeSlideId ? ' active' : ''}`}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!activeSlideId}
+                  aria-controls="play-designer-field"
+                  className="play-designer-tab"
+                  onClick={() => activateSlide(null)}
+                  disabled={saving || Boolean(removingSlideId)}
+                  title={name || 'Saved play'}
+                >
+                  <span>{name || 'Untitled Play'}</span>
+                </button>
+                {record.kind === 'play' && (
+                  <button
+                    type="button"
+                    className="play-designer-tab-action play-designer-tab-simulate"
+                    aria-expanded={simulatorOpen}
+                    aria-label="Simulate 3D"
+                    title="Simulate 3D"
+                    onClick={() => {
+                      if (activeSlideId) activateSlide(null)
+                      setSimulatorOpen(true)
+                    }}
+                    disabled={saving || Boolean(removingSlideId)}
+                  >
+                    <Play size={12} aria-hidden="true" />
+                    <span className="play-designer-tab-sim-label">3D</span>
+                  </button>
+                )}
+              </div>
             {slides.map((slide, index) => {
               const title = slideDraftTitles[slide.id] || slide.title || `Adjustment ${index + 1}`
               const isActive = slide.id === activeSlideId
@@ -2583,8 +2746,25 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                     onClick={() => runAdjustment(slide)}
                     disabled={saving || Boolean(removingSlideId)}
                   >
-                    <Play size={14} aria-hidden="true" />
+                    <ArrowRightLeft size={14} aria-hidden="true" />
                   </button>
+                  {record.kind === 'play' && (
+                    <button
+                      type="button"
+                      className="play-designer-tab-action play-designer-tab-simulate"
+                      aria-expanded={simulatorOpen}
+                      aria-label={`Simulate 3D ${title}`}
+                      title={`Simulate 3D ${title}`}
+                      onClick={() => {
+                        if (!isActive) activateSlide(slide.id)
+                        setSimulatorOpen(true)
+                      }}
+                      disabled={saving || Boolean(removingSlideId)}
+                    >
+                      <Play size={12} aria-hidden="true" />
+                      <span className="play-designer-tab-sim-label">3D</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="play-designer-tab-action play-designer-tab-edit"
@@ -2655,6 +2835,17 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           </div>
         </>
       )}
+      {record.kind === 'play' && (
+        <SimulatorViewer
+          open={simulatorOpen}
+          onClose={() => setSimulatorOpen(false)}
+          record={record}
+          perspective={perspective}
+          losPercent={losPercent}
+          markers={markers}
+          drawings={drawings}
+        />
+      )}
       {assignmentsAvailable && (
         <PlayerAssignments
           id={assignmentsId}
@@ -2674,6 +2865,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           onOpenChange={setAssignmentsOpen}
           onChange={(markerId, value) => setMarkers((current) => updatePlayerAssignment(current, markerId, value))}
           onAlignmentChange={(markerId, value) => setMarkers((current) => updatePlayerAlignment(current, markerId, value))}
+          onSimulatorRulesChange={(markerId, value) => setMarkers((current) => updatePlayerSimulatorRules(current, markerId, value))}
         />
       )}
       {record.kind === 'scoutPlay' && (

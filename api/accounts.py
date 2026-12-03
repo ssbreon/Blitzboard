@@ -8,6 +8,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
 from enum import Enum
+from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import parse_qs, quote, urlparse
 from uuid import uuid4
@@ -254,7 +255,8 @@ def _ensure_user_records(storage, identity):
     if storage.get("workspaces", workspace_id) is None:
         storage.save("workspaces", {
             "id": workspace_id, "name": "Individual" if demo_plan == "individual" else "Free" if demo_plan else "Individual", "kind": "individual", "ownerId": user_id,
-            "defaults": {}, "subscription": new_subscription("individual", True) if demo_plan == "individual" else new_subscription("free"),
+            "defaults": {}, "suggestionLists": copy.deepcopy(DEFAULT_SUGGESTION_LISTS),
+            "subscription": new_subscription("individual", True) if demo_plan == "individual" else new_subscription("free"),
             "createdAt": timestamp().isoformat(),
         })
     if storage.get("memberships", membership_id(user_id, workspace_id)) is None:
@@ -264,7 +266,8 @@ def _ensure_user_records(storage, identity):
         if storage.get("workspaces", team_id) is None:
             storage.save("workspaces", {
                 "id": team_id, "name": "Local Team", "kind": "team", "ownerId": user_id,
-                "defaults": {}, "subscription": new_subscription("team", True), "createdAt": timestamp().isoformat(),
+                "defaults": {}, "suggestionLists": copy.deepcopy(DEFAULT_SUGGESTION_LISTS),
+                "subscription": new_subscription("team", True), "createdAt": timestamp().isoformat(),
             })
             storage.save("memberships", {"id": membership_id(user_id, team_id), "userId": user_id, "workspaceId": team_id, "role": "owner"})
     return profile
@@ -295,6 +298,7 @@ def _create_alpha_owner(storage, user_id, workspace_name):
                 "kind": "team",
                 "ownerId": user_id,
                 "defaults": {},
+                "suggestionLists": copy.deepcopy(DEFAULT_SUGGESTION_LISTS),
                 "subscription": {
                     "status": "active", "interval": None, "source": "alpha", "periodEndsAt": None,
                     "trialStartedAt": None, "trialEndsAt": None, "cancelAtPeriodEnd": False, "kind": "team",
@@ -529,6 +533,22 @@ def validate_suggestion_lists(payload):
             raise AccountError("VALIDATION_ERROR", f"{field.title()} suggestions must be text no longer than 120 characters")
         allowed[field] = list(dict.fromkeys(value.strip() for value in values if value.strip()))
     return allowed
+
+
+def load_default_suggestion_lists():
+    module_directory = Path(__file__).resolve().parent
+    candidates = (
+        module_directory / "Data" / "default-suggestion-lists.json",
+        module_directory.parent / "Data" / "default-suggestion-lists.json",
+    )
+    for path in candidates:
+        if path.is_file():
+            with path.open(encoding="utf-8") as source:
+                return validate_suggestion_lists(json.load(source))
+    raise FileNotFoundError("Data/default-suggestion-lists.json was not found")
+
+
+DEFAULT_SUGGESTION_LISTS = load_default_suggestion_lists()
 
 
 def validate_scouting_tendencies(value):

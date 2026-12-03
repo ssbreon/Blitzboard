@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyPlayerLabelOption, getTemplatesForGameType } from './formations.js'
+import { applyPlayerLabelOption, buildMarkersFromTemplate, getTemplatesForGameType } from './formations.js'
 
 const markers = [
   { id: 'offense-0', label: 'RT', team: 'offense' },
@@ -87,4 +87,13 @@ test('11v11 Offense and Defense categories exclude the Special Teams template gr
     assert.ok(templates.length > 0)
     assert.ok(templates.every((template) => template.formationFamily !== 'special_teams'))
   }
+})
+
+test('template markers retain their original labels when field labels are hidden', () => {
+  const template = getTemplatesForGameType('11v11', 'Run')[0]
+  const templateMarkers = buildMarkersFromTemplate(template)
+  const hiddenMarkers = applyPlayerLabelOption(templateMarkers, 'No labels')
+  assert.ok(templateMarkers.length > 0)
+  assert.deepEqual(hiddenMarkers.map((marker) => marker.originalLabel), templateMarkers.map((marker) => marker.label))
+  assert.ok(hiddenMarkers.every((marker) => marker.label === ''))
 })

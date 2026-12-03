@@ -92,6 +92,7 @@ jobs:
           mkdir -p release
           cp -R frontend/dist release/frontend
           (cd api && zip -q -r ../release/api.zip . -x 'local.settings.json' '__pycache__/*' '*.pyc' '.venv/*' 'venv/*')
+          zip -q -r release/api.zip Data
           node -e 'const fs = require("node:fs"); fs.writeFileSync("release/release.json", JSON.stringify({ environment: process.env.DEPLOY_TARGET, commit: process.env.GITHUB_SHA, apiBaseUrl: process.env.VITE_API_BASE_URL }, null, 2) + "\n")'
 
       - uses: actions/upload-artifact@v4
