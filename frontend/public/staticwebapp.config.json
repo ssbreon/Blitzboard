@@ -1,4 +1,34 @@
 {
+  "routes": [
+    {
+      "route": "/simulator/index.html",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+        "X-Frame-Options": "SAMEORIGIN"
+      }
+    },
+    {
+      "route": "/simulator/Build/simulator.data.gz",
+      "headers": {
+        "Content-Encoding": "gzip",
+        "Content-Type": "application/octet-stream"
+      }
+    },
+    {
+      "route": "/simulator/Build/simulator.framework.js.gz",
+      "headers": {
+        "Content-Encoding": "gzip",
+        "Content-Type": "application/javascript"
+      }
+    },
+    {
+      "route": "/simulator/Build/simulator.wasm.gz",
+      "headers": {
+        "Content-Encoding": "gzip",
+        "Content-Type": "application/wasm"
+      }
+    }
+  ],
   "globalHeaders": {
     "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",

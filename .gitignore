@@ -18,7 +18,9 @@ frontend/dist/
 frontend/dist-ssr/
 frontend/.vite/
 frontend/*.local
-frontend/public/simulator/
+frontend/public/simulator/*
+!frontend/public/simulator/index.html
+!frontend/public/simulator/simulator.js
 
 # OS/editor
 .DS_Store

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
+import { JSDOM } from 'jsdom'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -39,6 +40,68 @@ test('production policy forbids inline scripts, external scripts, plugins, and f
   assert.deepEqual(directives['base-uri'], ["'none'"])
   assert.deepEqual(directives['frame-ancestors'], ["'none'"])
   assert.equal(globalHeaders['X-Content-Type-Options'], 'nosniff')
+})
+
+test('simulator alone allows same-origin framing and WebAssembly', () => {
+  const { globalHeaders, routes } = JSON.parse(readFileSync(new URL('../../public/staticwebapp.config.json', import.meta.url), 'utf8'))
+  const simulator = routes.find(route => route.route === '/simulator/index.html')
+  assert.ok(simulator)
+  assert.equal(simulator.headers['X-Frame-Options'], 'SAMEORIGIN')
+  assert.equal(globalHeaders['X-Frame-Options'], 'DENY')
+  const expectedPolicy = globalHeaders['Content-Security-Policy']
+    .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
+    .replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+  assert.equal(simulator.headers['Content-Security-Policy'], expectedPolicy)
+})
+
+test('compressed simulator build files have encoding and content type headers', () => {
+  const { routes } = JSON.parse(readFileSync(new URL('../../public/staticwebapp.config.json', import.meta.url), 'utf8'))
+  for (const [file, contentType] of [
+    ['simulator.data.gz', 'application/octet-stream'],
+    ['simulator.framework.js.gz', 'application/javascript'],
+    ['simulator.wasm.gz', 'application/wasm'],
+  ]) {
+    const route = routes.find(item => item.route === `/simulator/Build/${file}`)
+    assert.ok(route, `Missing route for ${file}`)
+    assert.equal(route.headers['Content-Encoding'], 'gzip')
+    assert.equal(route.headers['Content-Type'], contentType)
+  }
+})
+
+test('simulator uses an external bridge and dispatches queued messages', async () => {
+  const html = readFileSync(new URL('../../public/simulator/index.html', import.meta.url), 'utf8')
+  const bridge = readFileSync(new URL('../../public/simulator/simulator.js', import.meta.url), 'utf8')
+  const dom = new JSDOM(html, { url: 'https://example.com/simulator/index.html', runScripts: 'outside-only' })
+  const { window } = dom
+  try {
+    const scripts = [...window.document.querySelectorAll('script')]
+    assert.equal(scripts.length, 1)
+    assert.equal(scripts[0].getAttribute('src'), 'simulator.js')
+    assert.equal(scripts[0].textContent.trim(), '')
+
+    const messages = []
+    const ready = []
+    let loader
+    window.document.body.appendChild = element => { loader = element; return element }
+    window.postMessage = (data, origin) => ready.push({ type: data.type, origin })
+    window.createUnityInstance = () => Promise.resolve({ SendMessage: (...args) => messages.push(args) })
+    window.eval(bridge)
+    assert.equal(loader.getAttribute('src'), 'Build/simulator.loader.js')
+    window.dispatchEvent(new window.MessageEvent('message', {
+      origin: window.location.origin,
+      data: { type: 'LoadPlay', payload: { playId: 'play-1' } },
+    }))
+    window.dispatchEvent(new window.MessageEvent('message', {
+      origin: 'https://other.example',
+      data: { type: 'PlaySimulation' },
+    }))
+    loader.onload()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(messages, [['SimulationBridge', 'LoadPlay', '{"playId":"play-1"}']])
+    assert.deepEqual(ready, [{ type: 'OnSimulatorReady', origin: window.location.origin }])
+  } finally {
+    window.close()
+  }
 })
 
 test('account management controls use effective permissions rather than role labels', async () => {
