@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BookOpen, Check, ChevronDown, ClipboardList, ExternalLink, GripVertical, PanelBottom, Plus, X } from 'lucide-react'
-import { appendSimulatorRule, appliedSimulatorRules, assignmentPanelPosition, assignmentPopoverPlayers, assignmentTeam, removeSimulatorRule, simulatorRulesForContext } from '../utils/playerAssignments'
+import { appendSimulatorRule, appliedSimulatorRules, assignmentMarkerLabel, assignmentPanelPosition, assignmentPopoverPlayers, assignmentTeam, removeSimulatorRule, simulatorRulesForContext } from '../utils/playerAssignments'
 
 function simulatorRulesPlaceholder(parentCategory, markerTeam) {
   if (parentCategory === 'Special Teams') {
@@ -213,7 +213,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
                 <div className="play-assignments-cheatsheet-bar">
                   <span>
                     <strong>{cheatSheet.unit === 'specialTeams' ? 'Special Teams' : cheatSheet.unit === 'defense' ? 'Defense' : 'Offense'}</strong>
-                    {selectedMarker ? ` · Add to ${selectedMarker.label || 'selected player'}` : ' · Select a player row'}
+                    {selectedMarker ? ` · Add to ${selectedMarker.label || selectedMarker.originalLabel || 'selected player'}` : ' · Select a player row'}
                   </span>
                   {cheatSheet.role && (
                     <button
@@ -290,6 +290,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
           <tbody>
             {rows.map((marker, index) => {
               const markerTeam = marker.team || 'offense'
+              const label = assignmentMarkerLabel(marker, index)
               const isPrimarySide = !activeTeam || markerTeam === activeTeam
               const prevMarkerTeam = index > 0 ? (rows[index - 1].team || 'offense') : null
               const showOpposingHeader = !isPrimarySide && (index === 0 || (activeTeam && prevMarkerTeam === activeTeam))
@@ -303,11 +304,11 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
                     </tr>
                   )}
                   <tr data-assignment-marker-id={marker.id} className={!isPrimarySide ? 'is-opposing-side' : undefined}>
-                    <th className={(undocked || open) && marker.id === selectedMarkerId ? 'is-selected' : undefined} scope="row" onClick={() => onSelectMarker(marker.id)}><label htmlFor={`${id}-${marker.id}`}>{marker.label || `Player ${index + 1}`}</label></th>
+                    <th className={(undocked || open) && marker.id === selectedMarkerId ? 'is-selected' : undefined} scope="row" onClick={() => onSelectMarker(marker.id)}><label htmlFor={`${id}-${marker.id}`}>{label}</label></th>
                     <td>
                       <textarea
                         id={`${id}-${marker.id}-alignment`}
-                        aria-label={`${marker.label || `Player ${index + 1}`} alignment rules`}
+                        aria-label={`${label} alignment rules`}
                         value={typeof marker.alignment === 'string' ? marker.alignment : ''}
                         rows={2}
                         maxLength={500}
@@ -330,7 +331,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
                     <td>
                       <textarea
                         id={`${id}-${marker.id}-simulator-rules`}
-                        aria-label={`${marker.label || `Player ${index + 1}`} simulator rules`}
+                        aria-label={`${label} simulator rules`}
                         placeholder={simulatorRulesPlaceholder(parentCategory, markerTeam)}
                         value={typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''}
                         rows={3}

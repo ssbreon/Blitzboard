@@ -1932,6 +1932,7 @@ export function buildMarkersFromTemplate(template) {
     markers.push({
       id: `offense-${index}`,
       label,
+      originalLabel: label,
       x: templateX(pos.x),
       y: 85 - pos.y,
       team: 'offense',
@@ -1939,9 +1940,11 @@ export function buildMarkersFromTemplate(template) {
     })
   })
   template.defense.forEach((pos, index) => {
+    const label = labels.defense[index] || 'D'
     markers.push({
       id: `defense-${index}`,
-      label: labels.defense[index] || 'D',
+      label,
+      originalLabel: label,
       x: templateX(pos.x),
       y: pos.y,
       team: 'defense',

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { appendSimulatorRule, appliedSimulatorRules, assignmentPanelPosition, assignmentPlayers, assignmentPopoverPlayers, assignmentPrintPages, assignmentTeam, parseSimulatorRules, removeSimulatorRule, simulatorRulesForContext, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from './playerAssignments.js'
+import { appendSimulatorRule, appliedSimulatorRules, assignmentMarkerLabel, assignmentPanelPosition, assignmentPlayers, assignmentPopoverPlayers, assignmentPrintPages, assignmentTeam, parseSimulatorRules, removeSimulatorRule, simulatorRulesForContext, updatePlayerAlignment, updatePlayerAssignment, updatePlayerSimulatorRules } from './playerAssignments.js'
 
 const markers = [
   { id: 'receiver', label: 'X', team: 'offense', x: 10, y: 50 },
@@ -12,6 +12,15 @@ const markers = [
   { id: 'corner-right', label: 'C', team: 'defense' },
   { id: 'legacy', label: 'Q' },
 ]
+
+test('assignment labels use the original position when the field label is hidden', () => {
+  const marker = { id: 'lineman', label: '', originalLabel: 'LT', team: 'offense', assignment: 'Block' }
+  assert.equal(assignmentMarkerLabel(marker, 0), 'LT')
+  assert.equal(assignmentMarkerLabel({ ...marker, label: 'T' }, 0), 'T')
+  assert.equal(assignmentMarkerLabel({ label: '' }, 1), 'Player 2')
+  assert.equal(assignmentPrintPages([marker], 'Offense', { width: 720, height: 960 })[0][0].label, 'LT')
+  assert.equal(simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: marker }).role, 'OL')
+})
 
 test('floating assignment panels stay within the viewport after dragging or resizing', () => {
   const panel = { width: 560, height: 480 }
@@ -399,6 +408,10 @@ test('designer renders primary side on top, disables opposing alignment/assignme
     assert.ok(offense.includes('>X</label>'))
     assert.ok(offense.includes('>Q</label>'))
     assert.ok(offense.includes('>C</label>'))
+    const hiddenLabel = render({ initialMarkers: [{ id: 'hidden', label: '', originalLabel: 'LT', team: 'offense' }] })
+    assert.ok(hiddenLabel.includes('>LT</label>'))
+    assert.ok(hiddenLabel.includes('aria-label="LT alignment rules"'))
+    assert.ok(hiddenLabel.includes('aria-label="LT simulator rules"'))
     assert.ok(offense.indexOf('>X</label>') < offense.indexOf('>C</label>'))
     assert.ok(offense.includes('Defense — Simulator Rules Only'))
     assert.equal((offense.match(/<textarea[^>]*disabled=""/g) || []).length, 4)

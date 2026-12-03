@@ -1,5 +1,9 @@
 import { PLAY_PERSPECTIVES } from './playGeometry.js'
 
+export function assignmentMarkerLabel(marker, index) {
+  return marker.label || marker.originalLabel || `Player ${index + 1}`
+}
+
 export function assignmentTeam(parentCategory, perspective) {
   if (parentCategory === 'Offense') return 'offense'
   if (parentCategory === 'Defense') return 'defense'
@@ -276,7 +280,7 @@ export function simulatorRulesForContext({ parentCategory, perspective, selected
   }
 
   const unitRules = SIMULATOR_RULE_CATALOG.filter((entry) => entry.unit === unit || entry.unit === 'shared')
-  const role = normalizePositionRole(selectedMarker?.label, unit)
+  const role = normalizePositionRole(selectedMarker?.label || selectedMarker?.originalLabel, unit)
   if (!filterByPosition || !role) return { unit, role, rules: unitRules }
 
   const matchingRoles = role === 'DB' && unit === 'defense'
@@ -352,7 +356,7 @@ export function assignmentPrintPages(markers, parentCategory, { width, height })
         remaining = linesPerPage
       }
       const count = Math.min(lines.length - offset, remaining - 1)
-      rows.push({ id: `${marker.id}-${offset}`, label: marker.label || `Player ${index + 1}`, text: lines.slice(offset, offset + count).join('\n'), continued: offset > 0 })
+      rows.push({ id: `${marker.id}-${offset}`, label: assignmentMarkerLabel(marker, index), text: lines.slice(offset, offset + count).join('\n'), continued: offset > 0 })
       offset += count
       remaining -= count + 1
     }
