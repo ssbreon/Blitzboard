@@ -5,6 +5,7 @@ import { DialogCloseButton } from './DialogCloseButton'
 import { PlayFieldView } from './PlayFieldView'
 import { defaultPlayPerspective } from '../utils/playGeometry'
 import { appendPrintContentPages, printContentOptions } from '../utils/printContent'
+import { defaultPrintOrientation, printFieldHeight } from '../utils/printLayout'
 
 const DPI = 96
 const PAGE_MARGIN_IN = 0.5
@@ -23,10 +24,6 @@ const ORIENTATIONS = [
 const PLAYS_PER_PAGE = [1, 2, 4]
 const DESIGNER_MARKER_SIZE = 28
 const PRINT_MARKER_SIZES = { 1: 17, 2: 13, 4: 10 }
-const PRINT_SHEET_GAP = 10
-const PRINT_GRID_GAP = 12
-const PRINT_FOOTER_HEIGHT = 18
-const PRINT_CELL_VERTICAL_INSETS = 18
 
 function sheetPixels(pageSize, orientation) {
   const width = (pageSize.width - PAGE_MARGIN_IN * 2) * DPI
@@ -69,21 +66,11 @@ function gridColumns(perPage, orientation) {
   return 2
 }
 
-function printFieldHeight(sheet, orientation, perPage, showTitle) {
-  if (orientation === 'landscape') return sheet.height * (perPage === 1 ? 2 / 3 : 1 / 2)
-
-  const footerSpace = PRINT_FOOTER_HEIGHT + PRINT_SHEET_GAP
-  const titleSpace = showTitle ? (perPage === 1 ? 32 : 24) : 0
-  if (perPage === 1) return sheet.height / 2 - footerSpace - titleSpace
-
-  return (sheet.height - footerSpace - PRINT_GRID_GAP - perPage * (titleSpace + PRINT_CELL_VERTICAL_INSETS)) / perPage
-}
-
 export function PrintPreviewDialog({ api, play, plays, collection, parentCollectionName, onClose, autoPrint = false, onAfterPrint }) {
   const items = play ? [play] : plays || []
   const [printedDate] = useState(() => new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date()))
   const [pageSizeId, setPageSizeId] = useState(PAGE_SIZES[0].id)
-  const [orientation, setOrientation] = useState('landscape')
+  const [orientation, setOrientation] = useState(() => defaultPrintOrientation(items))
   const [showTitle, setShowTitle] = useState(true)
   const [titlePage, setTitlePage] = useState(Boolean(collection))
   const [perPage, setPerPage] = useState(1)
@@ -112,7 +99,6 @@ export function PrintPreviewDialog({ api, play, plays, collection, parentCollect
   const sheet = sheetPixels(pageSize, orientation)
   const columns = gridColumns(perPage, orientation)
   const drawingSizeScale = PRINT_MARKER_SIZES[perPage] / DESIGNER_MARKER_SIZE
-  const fieldHeight = printFieldHeight(sheet, orientation, perPage, showTitle)
   const teamLogoUrl = titlePage && collection?.kind === 'playbook' && teamLogo?.collectionId === collection.id
     ? teamLogo.url
     : null
@@ -332,7 +318,7 @@ export function PrintPreviewDialog({ api, play, plays, collection, parentCollect
                         `plays-${index}`,
                         <div className={`print-grid per-page-${perPage}`} style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
                           {page.plays.map((item) => (
-                            <div key={item.id || item.name} className="print-cell" style={{ '--print-field-height': `${fieldHeight}px` }}>
+                            <div key={item.id || item.name} className="print-cell" style={{ '--print-field-height': `${printFieldHeight(sheet, orientation, perPage, showTitle, item)}px` }}>
                               {showTitle && <h1 className="print-sheet-title">{item.name}</h1>}
                               <PlayFieldView
                                 play={{ ...item, perspective: item.perspective || defaultPlayPerspective(collection?.category) }}

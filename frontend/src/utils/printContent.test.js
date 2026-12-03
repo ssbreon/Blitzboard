@@ -1,8 +1,38 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { appendPrintContentPages, printContentOptions } from './printContent.js'
+import { defaultPrintOrientation, printFieldHeight } from './printLayout.js'
+import { KICKING_PLAY_CATEGORIES } from './playGeometry.js'
 
 const sheet = { width: 720, height: 960 }
+
+test('elongated kicking fields default to portrait without changing standard or mixed selections', () => {
+  for (const category of KICKING_PLAY_CATEGORIES) {
+    assert.equal(defaultPrintOrientation([{ category }]), 'portrait')
+  }
+  for (const category of ['Offense', 'Defense', 'PAT/FG', 'PAT/FG Block']) {
+    assert.equal(defaultPrintOrientation([{ category }]), 'landscape')
+  }
+  assert.equal(defaultPrintOrientation([{ category: 'Kickoff' }, { category: 'Offense' }]), 'landscape')
+  assert.equal(defaultPrintOrientation([{ rowType: 'grouping' }, { category: 'Punt' }]), 'portrait')
+  assert.equal(defaultPrintOrientation([]), 'landscape')
+})
+
+test('single elongated fields use the available portrait height on each paper size', () => {
+  for (const height of [960, 1248, 1026.24]) {
+    for (const category of KICKING_PLAY_CATEGORIES) {
+      assert.equal(printFieldHeight({ ...sheet, height }, 'portrait', 1, true, { category }), height - 60)
+      assert.equal(printFieldHeight({ ...sheet, height }, 'portrait', 1, false, { category }), height - 28)
+    }
+  }
+})
+
+test('standard fields and multi-play layouts retain their height budgets', () => {
+  assert.equal(printFieldHeight(sheet, 'portrait', 1, true, { category: 'Offense' }), 420)
+  assert.equal(printFieldHeight(sheet, 'landscape', 1, true, { category: 'Kickoff' }), 640)
+  assert.equal(printFieldHeight(sheet, 'portrait', 2, true, { category: 'Kickoff' }), 418)
+  assert.equal(printFieldHeight(sheet, 'portrait', 4, true, { category: 'Kickoff' }), 188)
+})
 
 test('scouting reports expose tendency printing instead of player assignment printing', () => {
   const report = {

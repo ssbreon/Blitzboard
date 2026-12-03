@@ -5545,6 +5545,7 @@ html.is-drilling-through * {
   margin-inline: auto;
   border-left: 2px solid var(--navy);
   border-right: 2px solid var(--navy);
+  box-shadow: none;
 }
 
 .print-grid.per-page-2 .print-field .play-designer-text-annotation {
@@ -8210,6 +8211,10 @@ html.is-drilling-through * {
 
   .print-sheet {
     transform: none !important;
+    box-shadow: none;
+  }
+
+  .play-designer-field {
     box-shadow: none;
   }
 
