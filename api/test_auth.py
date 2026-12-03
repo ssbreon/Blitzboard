@@ -385,6 +385,7 @@ class EntraAuthenticationTests(unittest.TestCase):
         self.assertEqual(repeated["id"], workspace["id"])
         self.assertEqual(workspace["subscription"]["source"], "alpha")
         self.assertIsNone(workspace["subscription"]["periodEndsAt"])
+        self.assertEqual(workspace["suggestionLists"], policy.DEFAULT_SUGGESTION_LISTS)
 
         with patch.dict(os.environ, {"AUTH_MODE": "entra", "APP_ENVIRONMENT": "local", "DEV_AUTH_SECRET": "local-test-secret", "APP_PUBLIC_URL": "http://localhost:5173"}):
             invite = policy.queue_invitation(function_app.storage, owner, workspace, coach["email"], "coach")
@@ -1090,6 +1091,7 @@ class AuthenticationTests(unittest.TestCase):
                 self.assertEqual(workspace["limits"], expected_limits)
                 self.assertTrue(workspace["capabilities"]["edit"])
                 self.assertEqual(workspace["seatLimit"], 20 if plan == "team" else 1)
+                self.assertEqual(workspace["suggestionLists"], function_app.accounts.DEFAULT_SUGGESTION_LISTS)
                 period_end = workspace["subscription"]["periodEndsAt"]
                 repeated = response_json(call_api("GET", "me", user_id))
                 self.assertEqual(next(item for item in repeated["workspaces"] if item["id"] == workspace["id"])["subscription"]["periodEndsAt"], period_end)

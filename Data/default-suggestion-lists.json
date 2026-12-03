@@ -1,5 +1,10 @@
 {
-  "location": [],
+  "location": [
+    "Practice Field",
+    "Home Stadium",
+    "Weight Room",
+    "Locker Room"
+  ],
   "period": [
     "STRETCH",
     "DYNAMIC WARMUP",
