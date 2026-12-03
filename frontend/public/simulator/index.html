@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Blitzboard-Simulator</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1220; }
+      #unity-container { width: 100%; height: 100%; position: relative; }
+      #unity-canvas { width: 100%; height: 100%; display: block; }
+      #unity-loading-bar { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 220px; text-align: center; color: #e2e8f0; font-family: sans-serif; font-size: 13px; }
+      #unity-progress-bar-empty { width: 100%; height: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+      #unity-progress-bar-full { width: 0%; height: 100%; background: #38bdf8; }
+    </style>
+  </head>
+  <body>
+    <div id="unity-container">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+      <div id="unity-loading-bar">
+        <div>Loading 3D Simulator...</div>
+        <div id="unity-progress-bar-empty">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/simulator.loader.js";
+      var config = {
+        dataUrl: buildUrl + "/simulator.data.gz",
+        frameworkUrl: buildUrl + "/simulator.framework.js.gz",
+        codeUrl: buildUrl + "/simulator.wasm.gz",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "Blitzboard-Simulator",
+        productVersion: "1.0",
+      };
+
+      var unityInstanceRef = null;
+      var pendingMessages = [];
+
+      function dispatchToUnity(data) {
+        if (!data || typeof data !== "object" || !unityInstanceRef) return;
+        switch (data.type) {
+          case "LoadPlay":
+            unityInstanceRef.SendMessage("SimulationBridge", "LoadPlay", JSON.stringify(data.payload || {}));
+            break;
+          case "PlaySimulation":
+            unityInstanceRef.SendMessage("SimulationBridge", "PlaySimulation", "");
+            break;
+          case "PauseSimulation":
+            unityInstanceRef.SendMessage("SimulationBridge", "PauseSimulation", "");
+            break;
+          case "ResetSimulation":
+            unityInstanceRef.SendMessage("SimulationBridge", "ResetSimulation", "");
+            break;
+          case "SetPlaybackSpeed":
+            unityInstanceRef.SendMessage("SimulationBridge", "SetPlaybackSpeed", String(data.speed || 1));
+            break;
+          case "SeekTimeline":
+            unityInstanceRef.SendMessage("SimulationBridge", "SeekTimeline", String(data.time != null ? data.time : 0));
+            break;
+          case "RewindSimulation":
+            unityInstanceRef.SendMessage("SimulationBridge", "RewindSimulation", String(data.seconds != null ? data.seconds : 2));
+            break;
+          case "SetMarkerLabelsVisible":
+            unityInstanceRef.SendMessage("SimulationBridge", "SetMarkerLabelsVisible", data.visible === false ? "false" : "true");
+            break;
+        }
+      }
+
+      window.addEventListener("message", (event) => {
+        if (event.origin !== window.location.origin) return;
+        const data = event.data;
+        if (!data || typeof data !== "object") return;
+        if (!unityInstanceRef) {
+          pendingMessages.push(data);
+          return;
+        }
+        dispatchToUnity(data);
+      });
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          document.querySelector("#unity-progress-bar-full").style.width = (100 * progress) + "%";
+        }).then((unityInstance) => {
+          window.unityInstance = unityInstance;
+          unityInstanceRef = unityInstance;
+          while (pendingMessages.length > 0) {
+            dispatchToUnity(pendingMessages.shift());
+          }
+          document.querySelector("#unity-loading-bar").style.display = "none";
+          window.parent.postMessage({ type: "OnSimulatorReady", playId: "" }, window.location.origin);
+        }).catch((message) => {
+          alert(message);
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
