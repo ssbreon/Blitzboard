@@ -3235,6 +3235,7 @@ html.is-drilling-through * {
 }
 
 .account-team-panels > .account-team-panel {
+  display: none;
   grid-area: 1 / 1;
   min-height: 0;
   min-width: 0;
@@ -3242,6 +3243,7 @@ html.is-drilling-through * {
 }
 
 .account-team-panels > .account-team-panel.active {
+  display: flex;
   visibility: visible;
 }
 

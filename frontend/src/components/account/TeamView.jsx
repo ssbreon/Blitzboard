@@ -49,6 +49,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   const [inviteEmail, setInviteEmail] = useState('')
   const [invitationCopyFeedback, setInvitationCopyFeedback] = useState(null)
   const [manualInvite, setManualInvite] = useState(null)
+  const [memberToRemove, setMemberToRemove] = useState(null)
   const [deliveryMode, setDeliveryMode] = useState(null)
   const [teamTab, setTeamTab] = useState('workspace')
   const [logoFile, setLogoFile] = useState(null)
@@ -177,7 +178,6 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   }
 
   async function memberAction(member, action, role) {
-    if (action === 'remove' && !window.confirm(`Remove ${member.name} from ${workspace.name}?`)) return
     if (action === 'transfer' && !window.confirm(`Transfer ownership of ${workspace.name} to ${member.name}? You will remain an Owner until you demote yourself.`)) return
     if (action === 'role' && member.role === 'owner' && role === 'coach' && !window.confirm('Demote yourself to Coach? You will lose workspace management access.')) return
     setSaving(true)
@@ -189,6 +189,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
       setMembers((await api.members()).items)
       onWorkspaceUpdated(await api.workspace())
     } catch (failure) {
+      if (action === 'remove') throw failure
       setError(failure)
     } finally {
       setSaving(false)
@@ -276,7 +277,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
             rowActionLabel={(member) => `Staff actions for ${member.name}`}
             rowActions={(member) => [
               ...(canTransfer && member.role === 'coach' ? [{ key: 'transfer', label: 'Transfer', icon: ArrowRightLeft, onClick: (row) => memberAction(row, 'transfer') }] : []),
-              ...(canRemove && member.role !== 'owner' ? [{ key: 'remove', label: 'Remove', icon: Trash2, destructive: true, onClick: (row) => memberAction(row, 'remove') }] : []),
+              ...(canRemove && member.role !== 'owner' ? [{ key: 'remove', label: 'Remove', icon: Trash2, destructive: true, onClick: setMemberToRemove }] : []),
             ]}
           />}
         </section>
@@ -289,7 +290,6 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
           </form>
           {deliveryMode === 'capture' && <p className="account-team-summary">Captured locally</p>}
           {deliveryMode === 'manual' && <p className="account-team-summary">Manual delivery</p>}
-          {deliveryMode === 'resend' && <p className="account-team-summary">Email delivery</p>}
           {!loading && <div className="account-invitations account-team-data-grid-wrap"><DataGrid
             title="Invitations" getRowIcon={getInvitationRowIcon} rowType="Email invitation" compact className="account-team-data-grid" items={[...invitations].sort(compareInvitationSent)} busy={saving}
             columns={[
@@ -317,6 +317,12 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
       <button type="button" className="dialog-create primary-button" disabled={saving || Boolean(inviteEmail)} onClick={() => save()}>{saving ? 'Saving...' : 'Save'}</button>
     </div>
   </AccountDialog>
+    {memberToRemove && <DeleteConfirmationDialog
+      title="Remove coach?" confirmLabel="Remove Coach" pendingLabel="Removing..." overlayClassName="account-confirmation-overlay"
+      message={`Remove ${memberToRemove.name} from ${workspace.name}? They will lose access to this team.`}
+      errorMessage="We couldn't finish removing this coach. Please refresh the staff list before trying again."
+      onCancel={() => setMemberToRemove(null)} onConfirm={() => memberAction(memberToRemove, 'remove')}
+    />}
     {manualInvite && <DeleteConfirmationDialog
       title="Copy manual invitation link?" icon={Copy} confirmLabel="Copy Link" pendingLabel="Copying..."
       confirmClassName="dialog-create primary-button" overlayClassName="account-confirmation-overlay"

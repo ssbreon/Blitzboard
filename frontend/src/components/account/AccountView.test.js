@@ -31,7 +31,7 @@ test('account views retain drafts, register guards, and save their own changes',
   let guard
   let saved = 0
   const workspace = {
-    name: 'Alpha', kind: 'team', role: 'owner', permissions: ['workspace.settings', 'member.invite'],
+    name: 'Alpha', kind: 'team', role: 'owner', permissions: ['workspace.settings', 'member.invite', 'member.remove'],
     defaults: {}, suggestionLists: { location: ['Field'] }, scoutingTendencies: {},
     subscription: { kind: 'free', status: 'active' }, seatsUsed: 1, seatLimit: 5,
     limits: { plays: 10 }, usage: { plays: 3 },
@@ -49,11 +49,12 @@ test('account views retain drafts, register guards, and save their own changes',
 
   try {
     const { AccountViews } = await server.ssrLoadModule('/src/components/account/AccountView.jsx')
+    const { ErrorDialogProvider } = await server.ssrLoadModule('/src/components/ErrorDialog.jsx')
     async function render(view) {
-      await act(async () => root.render(createElement(AccountViews, {
+      await act(async () => root.render(createElement(ErrorDialogProvider, null, createElement(AccountViews, {
         key: view, view, user, workspace, api, onUserUpdated: () => {}, onWorkspaceUpdated: () => {},
         onGuardChange: (value) => { guard = value }, onSaved: () => { saved += 1 }, onDismiss: () => {},
-      })))
+      }))))
     }
     async function click(selector) {
       await act(async () => document.querySelector(selector).click())
@@ -98,11 +99,19 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.deepEqual(settings.suggestionLists.location, ['Field A', 'Field B'])
     assert.ok(Object.values(settings.scoutingTendencies).includes('Run tendencies'))
 
-    api.members = async () => ({ items: [
+    let staffItems = [
       { userId: 'owner', name: 'Owner', role: 'owner', dateJoined: '2026-12-06T02:03:04Z' },
       { userId: 'coach', name: 'Coach', role: 'coach', dateJoined: '2026-12-05T12:34:56Z' },
       { userId: 'legacy', name: 'Legacy', role: 'coach' },
-    ] })
+    ]
+    api.members = async () => ({ items: staffItems })
+    api.workspace = async () => workspace
+    let removalAttempts = 0
+    api.removeMember = async (id) => {
+      removalAttempts += 1
+      if (removalAttempts === 1) throw new Error('Removal failed')
+      staffItems = staffItems.filter((member) => member.userId !== id)
+    }
     await render('team')
     await click('#account-team-tab-staff')
     const staffTable = document.querySelector('#account-team-panel-staff table')
@@ -115,7 +124,26 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.equal(staffRows[0].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), expectedOwnerDate)
     assert.equal(staffRows[1].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), new Date('2026-12-05T12:34:56Z').toLocaleString(undefined, staffFormat))
     assert.equal(staffRows[2].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), '--')
+    async function openRemoveCoach() {
+      await click('[aria-label="Staff actions for Coach"]')
+      await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === 'Remove').click())
+    }
+    await openRemoveCoach()
+    assert.match(document.querySelector('.delete-confirmation-panel').textContent, /Remove Coach from Alpha\?/)
+    await click('.delete-confirmation-panel .dialog-cancel')
+    assert.equal(removalAttempts, 0)
+    await openRemoveCoach()
+    await click('.delete-confirmation-panel .dialog-delete')
+    assert.equal(removalAttempts, 1)
+    assert.ok(document.querySelector('.delete-confirmation-panel'))
+    assert.match(document.querySelector('.error-dialog-panel').textContent, /Removal failed/)
+    await click('.error-dialog-panel .dialog-create')
+    await click('.delete-confirmation-panel .dialog-delete')
+    assert.equal(removalAttempts, 2)
+    assert.equal(document.querySelector('.delete-confirmation-panel'), null)
+    assert.equal(document.querySelector('[aria-label="Staff actions for Coach"]'), null)
     await click('#account-team-tab-invitations')
+    assert.match(document.querySelector('#account-team-panel-invitations').textContent, /Manual delivery/)
     await setValue('.account-invite-form input', 'invite@example.com')
     assert.equal(guard.dirty, true)
     assert.equal(guard.canSave, false)
@@ -153,7 +181,7 @@ test('account views retain drafts, register guards, and save their own changes',
     api.workspace = async () => workspace
     await render('team')
     await click('#account-team-tab-invitations')
-    assert.match(document.querySelector('#account-team-panel-invitations').textContent, /Email delivery/)
+    assert.equal(document.querySelector('#account-team-panel-invitations .account-team-summary'), null)
     assert.doesNotMatch(document.querySelector('#account-team-panel-invitations').textContent, /Resend/)
     const table = document.querySelector('#account-team-panel-invitations table')
     const headers = [...table.querySelectorAll('thead th')].map((element) => element.textContent.trim())
