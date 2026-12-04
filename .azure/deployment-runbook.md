@@ -22,13 +22,14 @@ Add these environment variables:
 - `ENTRA_SPA_CLIENT_ID`, `ENTRA_TENANT_ID`, `ENTRA_AUTHORITY`, `ENTRA_API_SCOPE`: public SPA authentication configuration.
 - `APP_PUBLIC_URL`: exact HTTPS origin of that environment's frontend, without a trailing slash.
 - `RESEND_FROM_EMAIL`: sender address configured and verified in Resend.
-- `RESEND_API_KEY_SECRET_URI`, `EMAIL_OUTBOX_KEY_SECRET_URI`: version-pinned Azure Key Vault secret URIs. Keep the outbox key stable; changing its value makes existing encrypted messages unreadable.
 
-Add this environment secret:
+Add these environment secrets:
 
 - `SWA_DEPLOYMENT_TOKEN`: deployment token for that environment's Static Web App.
+- `RESEND_API_KEY`: Resend API key for that environment.
+- `EMAIL_OUTBOX_KEY`: valid Fernet key for that environment. Keep it stable; changing its value makes existing encrypted messages unreadable.
 
-The Function App must have a system-assigned managed identity with the **Key Vault Secrets User** role on the vault containing these secrets. Pin secret URIs to explicit versions so a new deployment does not silently rotate the encryption key. To rotate a secret, update its GitHub environment URI deliberately and redeploy; never replace the outbox key while encrypted messages must remain readable.
+Store separate Resend and outbox keys in the `dev` and `production` GitHub environments. The deployment workflow writes these encrypted GitHub secret values directly to the Function App settings; it does not require Azure Key Vault. To rotate the outbox key, coordinate the change deliberately and redeploy; never replace it while encrypted messages must remain readable.
 
 Configure a federated credential for each GitHub environment with subject `repo:<owner>/<repo>:environment:<environment-name>`. Grant the deployment identity only the required scoped roles: Website Contributor on the Function App and Storage Blob Data Contributor on its Flex deployment storage. Use the Static Web App's environment-specific deployment token for the frontend; do not create a long-lived Azure client secret.
 
@@ -42,7 +43,7 @@ Provision the Function App with the environment-specific settings before deployi
 - The Entra API validation settings: tenant ID, SPA client ID, API audience, scope, authority, and issuer.
 - `COSMOS_ENDPOINT`, `COSMOS_DATABASE=blitzboard-studio`, and `COSMOS_CONTAINER=playboard`; omit `COSMOS_KEY` and grant the Function App identity Cosmos DB data-plane access.
 - `CORS_ALLOWED_ORIGINS` as a comma-separated exact list containing that environment's Static Web App origin and any configured custom frontend origin. Configure the Function App platform CORS list to the same origins.
-- The deployment workflow sets `APP_PUBLIC_URL`, `INVITATION_DELIVERY_MODE=resend`, and `RESEND_FROM_EMAIL` from that environment's GitHub variables. It also configures `RESEND_API_KEY` and `EMAIL_OUTBOX_KEY` as version-pinned Key Vault references. Use a verified Resend sending domain. Invitations default to manual delivery outside local capture when the opt-in setting is absent.
+- The deployment workflow sets `APP_PUBLIC_URL`, `INVITATION_DELIVERY_MODE=resend`, and `RESEND_FROM_EMAIL` from that environment's GitHub variables. It writes `RESEND_API_KEY` and `EMAIL_OUTBOX_KEY` from that environment's GitHub secrets. Use a verified Resend sending domain. Invitations default to manual delivery outside local capture when the opt-in setting is absent.
 - Identity-based Functions host storage and Application Insights settings.
 
 The API package excludes `local.settings.json`, virtual environments, and bytecode. The frontend build hardcodes Entra mode and adds only the configured API origin to its CSP. Never provide `VITE_DEV_AUTH_SECRET` or any private credential to the frontend build.
