@@ -123,6 +123,45 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Configure Function App invitation email settings
+        env:
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_FUNCTION_APP: ${{ vars.AZURE_FUNCTION_APP }}
+          APP_PUBLIC_URL: ${{ vars.APP_PUBLIC_URL }}
+          RESEND_FROM_EMAIL: ${{ vars.RESEND_FROM_EMAIL }}
+          RESEND_API_KEY_SECRET_URI: ${{ vars.RESEND_API_KEY_SECRET_URI }}
+          EMAIL_OUTBOX_KEY_SECRET_URI: ${{ vars.EMAIL_OUTBOX_KEY_SECRET_URI }}
+        run: |
+          set -euo pipefail
+          for name in AZURE_SUBSCRIPTION_ID AZURE_RESOURCE_GROUP AZURE_FUNCTION_APP APP_PUBLIC_URL RESEND_FROM_EMAIL RESEND_API_KEY_SECRET_URI EMAIL_OUTBOX_KEY_SECRET_URI; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::$name is required in the $DEPLOY_TARGET GitHub environment"
+              exit 1
+            fi
+          done
+          if [[ ! "$APP_PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]]; then
+            echo '::error::APP_PUBLIC_URL must be an HTTPS origin without a path, query, or trailing slash'
+            exit 1
+          fi
+          for name in RESEND_API_KEY_SECRET_URI EMAIL_OUTBOX_KEY_SECRET_URI; do
+            if [[ ! "${!name}" =~ ^https://[^/]+/secrets/[^/]+/[[:xdigit:]]{32}$ ]]; then
+              echo "::error::$name must be a version-pinned Azure Key Vault secret URI"
+              exit 1
+            fi
+          done
+          az functionapp config appsettings set \
+            --subscription "$AZURE_SUBSCRIPTION_ID" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$AZURE_FUNCTION_APP" \
+            --settings \
+              "APP_PUBLIC_URL=$APP_PUBLIC_URL" \
+              "INVITATION_DELIVERY_MODE=resend" \
+              "RESEND_FROM_EMAIL=$RESEND_FROM_EMAIL" \
+              "RESEND_API_KEY=@Microsoft.KeyVault(SecretUri=$RESEND_API_KEY_SECRET_URI)" \
+              "EMAIL_OUTBOX_KEY=@Microsoft.KeyVault(SecretUri=$EMAIL_OUTBOX_KEY_SECRET_URI)" \
+            --output none
+
       - name: Deploy Static Web App
         uses: Azure/static-web-apps-deploy@v1
         with:

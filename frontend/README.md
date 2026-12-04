@@ -237,9 +237,10 @@ after one minute with the same link and message idempotency key. A deliberate
 resend after acceptance generates a new link and invalidates the old one. There is
 no automatic retry worker or delivery webhook. Resend's idempotency window is
 limited, so duplicate email is possible after uncertain delivery. Independent
-security review, a live end-to-end test of the new link-only acceptance,
-provider-specific coverage, and deployed-environment verification remain required
-before alpha use.
+security review, provider-specific coverage, and deployed-environment verification
+remain required before alpha use. The Owner has also confirmed successful local
+tests of the Resend invitation and Copy Manual Invitation Link flows using temporary
+frontend and API ports; repeat a smoke test on the standard local ports.
 
 ### Entra Social Sign-In Expansion
 
@@ -533,8 +534,8 @@ Do not expose the development frontend/API or development secret publicly.
 The encrypted local invitation outbox derives its capture key from the backend
 development secret. Rotating that secret makes old captured payloads unreadable;
 revoke/reissue pending test invitations. Production requires an explicit
-`EMAIL_OUTBOX_KEY`; the encrypted outbox supports Owner-only manual link retrieval,
-while automatic email delivery remains deferred. Local captured links are
+`EMAIL_OUTBOX_KEY`; automatic invitation email requires the explicit Resend delivery
+mode described above. Local captured links are
 available only to authenticated Team Owners and disappear after acceptance or
 revocation. To simulate the invited identity locally, use its
 email as `VITE_DEV_USER_ID` in a separate development configuration with the matching
