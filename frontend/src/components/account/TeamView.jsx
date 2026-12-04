@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRightLeft, Building2, Copy, Mail, Trash2, Upload, UserRound } from 'lucide-react'
+import { ArrowRightLeft, Building2, CircleAlert, CircleCheck, Clock, Copy, Mail, Minus, Trash2, Upload, UserRound } from 'lucide-react'
 import { DataGrid } from '../DataGrid'
+import { DeleteConfirmationDialog } from '../DeleteConfirmationDialog'
 import { AccountDialog } from './AccountDialog'
 import { AccountTabs } from './AccountTabs'
 
@@ -9,7 +10,36 @@ const TEAM_TABS = [
   { id: 'staff', label: 'Staff', icon: UserRound },
   { id: 'invitations', label: 'Invitations', icon: Mail },
 ]
-const date = (value, timeZone) => value ? new Date(value).toLocaleDateString(undefined, timeZone ? { timeZone } : undefined) : 'Not started'
+const localDateTime = (value, fallback = 'Not available') => Number.isFinite(Date.parse(value))
+  ? new Date(value).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  : fallback
+const invitationSentAt = (invite) => invite.lastSentAt || invite.createdAt
+const invitationSentTime = (invite) => {
+  const parsed = Date.parse(invitationSentAt(invite))
+  return Number.isFinite(parsed) ? parsed : Infinity
+}
+const compareInvitationSent = (first, second) => {
+  const firstTime = invitationSentTime(first)
+  const secondTime = invitationSentTime(second)
+  return firstTime === secondTime ? 0 : firstTime < secondTime ? -1 : 1
+}
+function invitationRowIcon(StatusIcon, status, label, detail) {
+  return function InvitationRowIcon() {
+    return <span className="account-invitation-row-icons">
+      <Mail size={17} strokeWidth={2} aria-hidden="true" />
+      <span className="account-invitation-delivery-icon" data-delivery-status={status} role="img" tabIndex={0} aria-label={label} title={detail}>
+        <StatusIcon size={15} strokeWidth={2} aria-hidden="true" />
+      </span>
+    </span>
+  }
+}
+const INVITATION_ROW_ICONS = {
+  sent: invitationRowIcon(CircleCheck, 'sent', 'Email sent', 'Sent to the email provider; delivery is not guaranteed'),
+  failed: invitationRowIcon(CircleAlert, 'failed', 'Email delivery failed', 'Email delivery failed'),
+  pending: invitationRowIcon(Clock, 'pending', 'Email delivery pending', 'Email delivery pending'),
+  unavailable: invitationRowIcon(Minus, 'unavailable', 'Delivery details not available', 'Delivery details are not available; this does not mean delivery failed'),
+}
+const getInvitationRowIcon = (invite) => INVITATION_ROW_ICONS[invite.deliveryStatus] || INVITATION_ROW_ICONS.unavailable
 
 export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChange, onDismiss, onSaved }) {
   const [form, setForm] = useState(() => ({ name: workspace.name }))
@@ -18,6 +48,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   const [invitations, setInvitations] = useState([])
   const [inviteEmail, setInviteEmail] = useState('')
   const [invitationCopyFeedback, setInvitationCopyFeedback] = useState(null)
+  const [manualInvite, setManualInvite] = useState(null)
   const [deliveryMode, setDeliveryMode] = useState(null)
   const [teamTab, setTeamTab] = useState('workspace')
   const [logoFile, setLogoFile] = useState(null)
@@ -188,16 +219,19 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   async function copyInvitation(invite) {
     setInvitationCopyFeedback(null)
     setError(null)
+    setSaving(true)
     try {
-      const url = invite.capturedUrl || (await api.invitationLink(invite.id)).url
+      const { url } = await api.manualInvitationLink(invite.id)
       await navigator.clipboard.writeText(url)
-      setInvitationCopyFeedback({ id: invite.id, message: 'Invitation link copied' })
+      setInvitationCopyFeedback({ id: invite.id, message: 'Link copied; expires within 1 hour' })
     } catch (failure) {
       setError({ ...failure, message: `Unable to copy the invitation link: ${failure.message}` })
+    } finally {
+      setSaving(false)
     }
   }
 
-  return <AccountDialog view="team" workspace={workspace} onDismiss={onDismiss} saving={saving} loading={loading} error={error} notice={notice} className="account-team-dialog">
+  return <><AccountDialog view="team" workspace={workspace} onDismiss={onDismiss} saving={saving} loading={loading} error={error} notice={notice} className="account-team-dialog">
     <AccountTabs tabs={TEAM_TABS.filter((tab) => tab.id !== 'invitations' || canInvite)} activeTab={teamTab} onChange={setTeamTab} idPrefix="account-team" label="Team sections" className="account-team-tabs" />
     <div className="account-team-panels">
       <div id="account-team-panel-workspace" className={`account-team-panel${teamTab === 'workspace' ? ' active' : ''}`} role="tabpanel" aria-labelledby="account-team-tab-workspace" aria-hidden={teamTab !== 'workspace'} inert={teamTab !== 'workspace'} tabIndex={teamTab === 'workspace' ? 0 : -1}>
@@ -224,7 +258,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
         </form>
       </div>
       <div id="account-team-panel-staff" className={`account-team-panel${teamTab === 'staff' ? ' active' : ''}`} role="tabpanel" aria-labelledby="account-team-tab-staff" aria-hidden={teamTab !== 'staff'} inert={teamTab !== 'staff'} tabIndex={teamTab === 'staff' ? 0 : -1}>
-        <section className="account-section" aria-label="Team staff">
+        <section className="account-section account-staff" aria-label="Team staff">
           <p className="account-team-summary">{workspace.seatsUsed} / {workspace.seatLimit} seats reserved or active</p>
           {!loading && <DataGrid
             title="Staff" rowIcon={UserRound} rowType="Staff member" compact className="account-team-data-grid"
@@ -237,6 +271,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
                   <option value="owner">Owner</option><option value="coach">Coach</option>
                 </select>
                 : <span className="account-role">{role}</span> },
+              { key: 'dateJoined', header: 'Date Joined', render: (value) => localDateTime(value, '--') },
             ]}
             rowActionLabel={(member) => `Staff actions for ${member.name}`}
             rowActions={(member) => [
@@ -254,8 +289,9 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
           </form>
           {deliveryMode === 'capture' && <p className="account-team-summary">Captured locally</p>}
           {deliveryMode === 'manual' && <p className="account-team-summary">Manual delivery</p>}
+          {deliveryMode === 'resend' && <p className="account-team-summary">Email delivery</p>}
           {!loading && <div className="account-invitations account-team-data-grid-wrap"><DataGrid
-            title="Invitations" rowIcon={Mail} rowType="Email invitation" compact className="account-team-data-grid" items={invitations} busy={saving}
+            title="Invitations" getRowIcon={getInvitationRowIcon} rowType="Email invitation" compact className="account-team-data-grid" items={[...invitations].sort(compareInvitationSent)} busy={saving}
             columns={[
               { key: 'email', header: 'Email', render: (email, invite) => <>
                 <span>{email}</span>
@@ -263,11 +299,12 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
               </> },
               { key: 'role', header: 'Role', render: (role) => <span className="account-role">{role}</span> },
               { key: 'status', header: 'Status', render: (status) => <span className="account-invitation-status" data-status={status}>{status}</span> },
-              { key: 'expiresAt', header: 'Expires', render: (expiresAt) => date(expiresAt, user.preferences?.timezone) },
+              { key: 'lastSentAt', header: 'Sent', render: (_sentAt, invite) => localDateTime(invitationSentAt(invite)) },
+              { key: 'expiresAt', header: 'Expires', render: (expiresAt) => localDateTime(expiresAt, 'Not started') },
             ]}
             rowActionLabel={(invite) => `Invitation actions for ${invite.email}`}
             rowActions={(invite) => [
-              { key: 'copy', label: 'Copy Invitation Link', icon: Copy, disabled: invite.status !== 'pending' || (deliveryMode === 'capture' && !invite.capturedUrl), onClick: copyInvitation },
+              { key: 'copy', label: 'Copy Manual Invitation Link', icon: Copy, disabled: !canInvite || invite.status !== 'pending', onClick: setManualInvite },
               { key: 'resend', label: 'Resend Invitation', icon: Mail, disabled: !canInvite || invite.status !== 'pending', onClick: (row) => inviteAction('resend', row) },
               { key: 'revoke', label: 'Revoke Invitation', icon: Trash2, destructive: true, disabled: !canInvite || invite.status !== 'pending', onClick: (row) => inviteAction('revoke', row) },
             ]}
@@ -280,4 +317,12 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
       <button type="button" className="dialog-create primary-button" disabled={saving || Boolean(inviteEmail)} onClick={() => save()}>{saving ? 'Saving...' : 'Save'}</button>
     </div>
   </AccountDialog>
+    {manualInvite && <DeleteConfirmationDialog
+      title="Copy manual invitation link?" icon={Copy} confirmLabel="Copy Link" pendingLabel="Copying..."
+      confirmClassName="dialog-create primary-button" overlayClassName="account-confirmation-overlay"
+      message="The link expires within 1 hour and replaces any previous manual link. Anyone with the link may be able to join using the invited email address. Share it securely."
+      errorMessage="We couldn't copy the invitation link. Please try again."
+      onCancel={() => setManualInvite(null)} onConfirm={() => copyInvitation(manualInvite)}
+    />}
+  </>
 }

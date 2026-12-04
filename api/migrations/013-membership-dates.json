@@ -1,0 +1,12 @@
+{
+  "version": 13,
+  "provider": "azure-cosmos-nosql",
+  "description": "Records Team membership acceptance and ownership dates for the Staff view.",
+  "entityType": "memberships",
+  "fields": {
+    "joinedAt": "Optional UTC timestamp when the membership was created or an invitation was accepted",
+    "ownerSince": "Optional UTC timestamp when the current Owner acquired ownership"
+  },
+  "legacyCompatibility": "Existing memberships remain valid without these fields; unknown dates are not inferred or automatically backfilled.",
+  "lifecycle": "Ownership transfer records ownerSince without changing joinedAt. Demotion clears ownerSince; the original joinedAt is retained."
+}

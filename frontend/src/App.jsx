@@ -2382,17 +2382,32 @@ function AppContent() {
     }
   }
 
-  async function acceptInvite() {
+  async function requestInviteCode() {
     setSavingLeave(true)
     setError(null)
     try {
-      const workspace = await api.acceptInvitation(inviteToken)
+      await api.requestInvitationCode(inviteToken)
+      return true
+    } catch (failure) {
+      setError(failure)
+      return false
+    } finally {
+      setSavingLeave(false)
+    }
+  }
+
+  async function acceptInvite(code) {
+    setSavingLeave(true)
+    setError(null)
+    try {
+      const workspace = await api.acceptInvitation(inviteToken, code)
       setUser(await api.me())
       setInviteToken(null)
       clearPendingInvitation()
       history.replaceState(null, '', location.pathname + location.search)
       await loadWorkspace(workspace.id)
     } catch (failure) {
+      if (failure.code === 'INVITATION_CODE_REQUIRED') return 'code-required'
       setError(failure)
     } finally {
       setSavingLeave(false)
@@ -2407,7 +2422,7 @@ function AppContent() {
   }
 
   return <>
-    {signedOut ? <StartupPage development={isDevelopmentAuth} cloudAuth={isEntraAuth} invitation={Boolean(inviteToken)} onSignIn={handleSignIn} busy={signingIn} /> : inviteToken && user ? <><AppBar user={null} /><TeamInvitationDialog user={user} saving={savingLeave} onAccept={acceptInvite} onCancel={cancelInvite} /></> : isEntraAuth && user && !user.workspaces?.length ? <><AppBar user={null} /><main className="auth-state"><h1>Blitzboard alpha is invite-only</h1><p>Ask a Team Owner for an invitation to join a workspace.</p><button type="button" className="dialog-cancel" onClick={handleSignOut}><LogOut size={16} aria-hidden="true" />Sign Out</button></main></> : entry && user ? <WorkspaceApp key={entry.workspace.id} authUser={user} workspace={entry.workspace} api={entry.api}
+    {signedOut ? <StartupPage development={isDevelopmentAuth} cloudAuth={isEntraAuth} invitation={Boolean(inviteToken)} onSignIn={handleSignIn} busy={signingIn} /> : inviteToken && user ? <><AppBar user={null} /><TeamInvitationDialog user={user} saving={savingLeave} onAccept={acceptInvite} onCancel={cancelInvite} onRequestCode={requestInviteCode} /></> : isEntraAuth && user && !user.workspaces?.length ? <><AppBar user={null} /><main className="auth-state"><h1>Blitzboard alpha is invite-only</h1><p>Ask a Team Owner for an invitation to join a workspace.</p><button type="button" className="dialog-cancel" onClick={handleSignOut}><LogOut size={16} aria-hidden="true" />Sign Out</button></main></> : entry && user ? <WorkspaceApp key={entry.workspace.id} authUser={user} workspace={entry.workspace} api={entry.api}
       onWorkspaceChange={(id) => { if (id !== entry.workspace.id) requestLeave(() => loadWorkspace(id), 'Switch subscription') }}
       onUserUpdated={setUser} onWorkspaceUpdated={updateWorkspace} onGuardChange={(value) => { guard.current = value }}
       onSignOut={handleSignOut}

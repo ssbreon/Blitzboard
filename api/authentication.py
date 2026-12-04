@@ -118,9 +118,7 @@ class EntraAuthenticator:
             "userId": "entra-" + hashlib.sha256(identity_key.encode()).hexdigest(),
             "name": name if isinstance(name, str) and name.strip() else "Coach",
             "email": email if isinstance(email, str) else "",
-            "emailVerified": isinstance(email, str) and (
-                claims.get("email_verified") is True or claims.get("xms_edov") is True
-            ),
+            "emailVerified": isinstance(email, str) and claims.get("email_verified") is True,
             "externalIdentity": external_identity,
             "roles": [],
         }

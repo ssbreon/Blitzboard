@@ -42,7 +42,10 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
     <section className="startup-welcome" aria-labelledby="startup-title">
       <div>
         <h1 id="startup-title">{invitation ? 'Join your team on Blitzboard Studio' : firstVisit ? 'Welcome to Blitzboard Studio' : 'Blitzboard Studio'}</h1>
-        <p>{invitation ? 'You have a team invitation. Sign in or create an account using the email address that received the invitation.' : 'Design football plays, build playbooks, plan practices and games, and keep your coaching staff on the same page.'}</p>
+        <p id={invitation ? 'startup-invitation-help' : undefined}>{invitation ? cloudAuth
+          ? <><strong>First time using Blitzboard?</strong> On the next screen, select <strong>"Create one"</strong> and use the email address that received your invitation. Already have an account? Sign in with that email. Then confirm your invitation to join the team.</>
+          : 'Sign in using the email address that received your invitation, then confirm your invitation to join the team.'
+          : 'Design football plays, build playbooks, plan practices and games, and keep your coaching staff on the same page.'}</p>
       </div>
       <div className="startup-sign-in">
         <button type="button" className="dialog-create" disabled={busy || clearing} aria-describedby={invitation ? 'startup-invitation-help' : undefined} onClick={() => continueToSignIn(invitation || cloudAuth ? null : plan)}>
@@ -50,12 +53,12 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
         </button>
       </div>
     </section>
-    {(invitation || !cloudAuth) && <section className="startup-membership" aria-labelledby="startup-membership-title">
+    {!invitation && !cloudAuth && <section className="startup-membership" aria-labelledby="startup-membership-title">
       <div className="startup-membership-heading">
-        <h2 id="startup-membership-title">{invitation ? 'Accept your invitation' : development ? 'Choose a coaching account' : 'Choose your subscription'}</h2>
-        {invitation ? <p id="startup-invitation-help">After signing in, confirm your invitation to join the team. No subscription purchase is needed.</p> : !cloudAuth && <p>USD. Taxes included in paid plans.</p>}
+        <h2 id="startup-membership-title">{development ? 'Choose a coaching account' : 'Choose your subscription'}</h2>
+        <p>USD. Taxes included in paid plans.</p>
       </div>
-      {!cloudAuth && !invitation && <fieldset className="startup-plans" disabled={busy || clearing}>
+      <fieldset className="startup-plans" disabled={busy || clearing}>
         <legend className="sr-only">Subscription tier</legend>
         {PLANS.map((item) => <label key={item.id} className={`startup-plan${plan === item.id ? ' is-selected' : ''}`}>
           <div className="startup-plan-heading">
@@ -69,7 +72,7 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
           <ul>{item.limits.map((limit) => <li key={limit}><Check size={15} aria-hidden="true" />{limit}</li>)}</ul>
           <p className="startup-plan-detail">{item.detail}</p>
         </label>)}
-      </fieldset>}
+      </fieldset>
     </section>}
     <footer className="startup-copyright">
       <button type="button" className="startup-clear-cache" disabled={busy || clearing} onClick={handleClearSiteCache}>{clearing ? 'Clearing site cache...' : 'Clear site cache'}</button>

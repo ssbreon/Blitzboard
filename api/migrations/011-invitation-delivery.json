@@ -1,0 +1,14 @@
+{
+  "version": 11,
+  "provider": "azure-cosmos-nosql",
+  "description": "Tracks opt-in Resend delivery for encrypted invitation outbox messages.",
+  "entityType": "outbox",
+  "fields": {
+    "status": "captured, pending, sent, or failed; sent means accepted by the provider, not delivered to the inbox",
+    "lastAttemptAt": "Optional timestamp of the most recent delivery attempt",
+    "privateDelivery": "True only for a newly created email-delivery invitation whose link is not exposed through Owner retrieval",
+    "payload": "Encrypted invitation details including the recipient and link",
+    "id": "Stable message ID used as the Resend idempotency key when retrying"
+  },
+  "legacyCompatibility": "Existing captured and pending messages remain valid. Automatic delivery is opt-in; no background retry worker is provided."
+}

@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
 
-export function DeleteConfirmationDialog({ message, onCancel, onConfirm }) {
+export function DeleteConfirmationDialog({ message, onCancel, onConfirm, title = 'Delete item?', confirmLabel = 'Delete', pendingLabel = 'Deleting...', icon: Icon = Trash2, confirmClassName = 'dialog-delete', overlayClassName = '', errorMessage = "We couldn't finish deleting the selected items. Please check the list before trying again." }) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState(null)
   const [progress, setProgress] = useState(null)
@@ -34,24 +34,24 @@ export function DeleteConfirmationDialog({ message, onCancel, onConfirm }) {
   }
 
   return (
-    <div className="dialog-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleting) onCancel() }}>
+    <div className={`dialog-overlay${overlayClassName ? ` ${overlayClassName}` : ''}`} onMouseDown={(event) => { if (event.target === event.currentTarget && !deleting) onCancel() }}>
       <section className="dialog-panel delete-confirmation-panel" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirmation-title" aria-describedby="delete-confirmation-message">
-        <h2 id="delete-confirmation-title"><Trash2 size={22} aria-hidden="true" />Delete item?</h2>
+        <h2 id="delete-confirmation-title"><Icon size={22} aria-hidden="true" />{title}</h2>
         <DialogCloseButton onClick={onCancel} disabled={deleting} />
         <p id="delete-confirmation-message">{message}</p>
-        <ErrorDialog error={error} message="We couldn't finish deleting the selected items. Please check the list before trying again." />
+        <ErrorDialog error={error} message={errorMessage} />
         <div className="dialog-actions">
           <button type="button" className="dialog-cancel secondary-button" autoFocus disabled={deleting} onClick={onCancel}>Cancel</button>
           <button
             type="button"
-            className="dialog-delete"
+            className={confirmClassName}
             disabled={deleting}
             onClick={confirmDelete}
             aria-label={deleting && progress?.total > 1 ? `Deleting ${progress.completed} of ${progress.total} items` : undefined}
           >
             {deleting && progress?.total > 1 && <span className="dialog-delete-progress" style={{ width: `${Math.min(100, (progress.completed / progress.total) * 100)}%` }} aria-hidden="true" />}
             <span className="dialog-delete-label">
-              {deleting && progress?.total > 1 ? `Deleting ${progress.completed} of ${progress.total}...` : deleting ? 'Deleting...' : 'Delete'}
+              {deleting && progress?.total > 1 ? `Deleting ${progress.completed} of ${progress.total}...` : deleting ? pendingLabel : confirmLabel}
             </span>
           </button>
         </div>

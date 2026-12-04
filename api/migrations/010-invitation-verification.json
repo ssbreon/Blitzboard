@@ -1,0 +1,20 @@
+{
+  "version": 10,
+  "provider": "azure-cosmos-nosql",
+  "description": "Stores invitation recipient-verification challenges without plaintext codes.",
+  "entityType": "invitationChallenges",
+  "partitionKey": "invitationChallenges",
+  "fields": {
+    "id": "Invitation ID",
+    "userId": "Authenticated recipient's internal user ID",
+    "tokenHash": "Hash binding the challenge to the current invitation token",
+    "codeHash": "HMAC binding the verification code to the invitation and authenticated user",
+    "sentAt": "Time the most recent challenge was created",
+    "expiresAt": "Verification deadline, ten minutes after creation",
+    "windowStart": "Start of the hourly send-rate window",
+    "sendCount": "Number of requests in the current window",
+    "attempts": "Number of code verification attempts",
+    "delivered": "Whether the email provider accepted the send request"
+  },
+  "lifecycle": "Expired challenges cannot be used. Accepted, revoked, or replaced challenges are deleted; expired records require periodic cleanup, which is not yet automated."
+}

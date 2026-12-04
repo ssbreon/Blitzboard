@@ -48,12 +48,14 @@ Startup checks: `node --test --test-force-exit src/components/StartupPage.test.j
 
 ### Local External ID Configuration
 
-The customer tenant is Blitzboard Customers, not the original Workforce directory.
+The customer tenant is the external tenant now displayed as Blitzboard Studio,
+formerly Blitzboard Customers, not the original Workforce directory.
 The Web registration has one SPA callback, `http://localhost:5173/`, uses PKCE
 instead of implicit tokens, and requests the API's delegated `access_as_user`
 scope plus the OpenID Connect `email` scope. Admin consent is granted on the Web
 registration. The email one-time-passcode user flow is associated with the Web
-app, not the API.
+app, not the API. A separate password test flow has also been configured in the
+same external tenant; it has not replaced the existing flow.
 
 Frontend public settings in `.env.local`:
 
@@ -91,6 +93,58 @@ development content in `blitzboard-studio` unchanged. `BILLING_MODE=paddle` here
 only disables mock billing/fixture access; checkout is not connected and no
 payments are initiated.
 
+### Entra Password Sign-In And Recovery
+
+Entra External ID owns password signup, sign-in, and self-service password reset.
+Blitzboard continues to use its existing MSAL redirect, PKCE, API scope, and token
+validation; it does not collect, store, or reset passwords. Email OTP during
+password recovery verifies the recovery request and lets the user set a new
+password; it is not documented here as a passwordless sign-in alternative.
+
+On December 3, 2026, a local test using `Blitzboard-Password-Test` and the
+`Blitzboard Web - Password Test` SPA completed signup, password sign-in, email-code
+password reset, and sign-in with the new password. The resulting signed-in user
+reached the expected invite-only screen without workspace access. This test used
+the existing external tenant and Local Dev API registration, a separate local API
+process and Cosmos emulator database, and a separate SPA registration. It did not
+verify invitation acceptance or Object ID stability across sign-ins. Production
+configuration and rollout remain unverified.
+
+Before changing the existing user flow or registration, test with a separate
+non-production external tenant and separate SPA/API registrations. In the Entra
+admin center:
+
+1. Switch to the non-production external tenant. Under **External Identities >
+	User flows**, create a sign-up/sign-in flow with **Email Accounts > Email with
+	password**. Associate the test SPA registration with the flow. An application
+	can have only one user flow, so do not reassign the existing Web registration.
+2. Under **Authentication methods > Policies > Email OTP**, enable the method
+	for the test users for self-service password reset. Check **Company Branding >
+	Default sign-in > Sign-in form** and show the self-service password reset link.
+	Follow Microsoft's [password reset setup](https://learn.microsoft.com/en-us/entra/external-id/customers/how-to-enable-password-reset-customers)
+	and verify any tenant-specific prerequisites before changing policy.
+3. Configure the isolated SPA and API registrations for the existing redirect,
+	delegated API scope, issuer, audience, tenant, and SPA-client validation.
+	Use separate local settings and a separate test database. Never commit secrets
+	or copy production data into the test environment.
+4. With a fresh test identity, sign up through Blitzboard, verify email on Entra's
+	page, set a password, sign out, sign in with the password, and exercise
+	**Forgot password?** using the email code and a new password. Confirm profile
+	loading and stable Entra Object ID across successful sign-ins. Do not share
+	passwords, codes, tokens, or raw claim dumps.
+5. Test invitation acceptance and unauthorized access separately. A successful
+	password signup does not itself prove that the API receives a verified-recipient
+	claim. Do not onboard alpha users until invitation verification is reviewed and
+	tested. The API no longer treats `xms_edov` as verified email: Microsoft defines
+	it as email-domain-owner verification, not mailbox ownership. The invitation
+	flow and its alpha tradeoffs must be reviewed and tested before onboarding users.
+
+Changing a user-flow sign-in method affects new users; existing OTP users may
+continue with their original sign-in method. Do not delete, recreate, or merge
+existing accounts without an explicit migration plan: workspace membership is
+bound to the trusted Entra Object ID, not email. After isolated tests pass,
+review the rollout and rollback plan before changing any shared tenant.
+
 ### Invite-Only Local Alpha
 
 In Entra mode, a successful sign-in creates/updates only the caller's profile.
@@ -116,21 +170,23 @@ for users to elevate themselves.
 
 Restart the local API after the bootstrap. The Owner signs in or reloads, opens
 the Team view, and invites a Coach by the Coach's email. With local Entra capture
-enabled, the invitation is encrypted in the local outbox and the Owner can copy
-the generated link from the Invitations tab for manual delivery. The Coach signs
-up/signs in with that same email and accepts the invite. Acceptance requires a
-matching email plus `email_verified: true` or `xms_edov: true` from the signed API
-token. The invitation is single-use, expires after seven days, and reserves one
-of twenty seats. Do not copy captured invite links into chat.
+enabled, the invitation is encrypted in the local outbox. The Owner can choose
+**Copy Manual Invitation Link** for a separate, short-lived link without relying on
+Resend. The Coach signs up/signs in with the invited email. Newly created private
+invitations sent through Resend can also be accepted from the emailed link without
+another code. Every invitation is single-use, expires after seven days, and reserves
+one of twenty seats. Do not copy invite links into chat.
 
 This CLI is a local alpha bootstrap only; a restricted production Owner bootstrap
-is still required before launch. Production alpha invitations use manual delivery:
-configure a trusted HTTPS `APP_PUBLIC_URL` and a secret `EMAIL_OUTBOX_KEY`. The
-Owner's Copy Invitation Link action fetches the URL for one pending invitation
-through `GET /api/workspace/invitations/{id}/link`; the invitation list never
-contains production URLs, and Coaches cannot retrieve them. Deliver copied links
-only through a trusted channel. No email is sent automatically; an email provider
-integration remains deferred. The API's Owner/Coach permission enum remains the
+is still required before launch. Invitation-link delivery defaults to local capture
+in local Entra mode and manual delivery elsewhere. Set `INVITATION_DELIVERY_MODE`
+to `resend` to opt in to automatic delivery; no email is sent merely because a
+Resend key exists. Configure a trusted `APP_PUBLIC_URL` origin and a stable secret
+`EMAIL_OUTBOX_KEY`. Production origins must use HTTPS. An Owner can generate a
+manual fallback through `POST /api/workspace/invitations/{id}/manual-link`; private
+Resend links cannot be retrieved by Owners or exposed through capture, even after
+a mode switch. Coaches cannot generate links. Deliver copied links only through a
+trusted channel. The API's Owner/Coach permission enum remains the
 source of authorization: both roles manage Team content; only Owner manages
 workspace and membership.
 
@@ -141,13 +197,49 @@ Entra email claims are not automatically treated as verified. The API registrati
 scope requested by the client. The API's Token configuration page may link to API
 permissions when `email` is added; configure the OpenID Connect `email` permission
 there as prompted. The Web client sends `email` alongside its API scope for both
-interactive and silent token requests. Invitation acceptance requires a trusted
-explicit `email_verified: true` or `xms_edov: true` token claim and an email match;
-an email address by itself is insufficient. Verify the real External ID access
-token before relying on invites.
-A verified-recipient challenge is still needed if the tenant doesn't emit an
-appropriate explicit verification claim. Local Entra invitation capture is
-available only to an Owner in the local alpha setup described above.
+interactive and silent token requests. `xms_edov` is not proof of mailbox
+ownership, and `email_verified` alone does not bypass the fallback challenge.
+Local Entra invitation capture is available only to an Owner in the local alpha
+setup described above.
+
+The API permits link-only acceptance when a newly created private invitation was
+accepted by Resend, its encrypted message matches the current token and recipient,
+and the signed-in email matches the invitation. An Owner-generated manual fallback
+also permits link-only acceptance, including during a Resend outage. It expires after
+one hour or when the invitation expires, whichever is earlier. Generating another
+manual link invalidates the previous manual link, but does not expose or replace the
+emailed link. Accepting either link or revoking the invitation invalidates both.
+A deliberate invitation resend that replaces the invitation also invalidates the
+manual link. Legacy captured, manual, failed, or otherwise unconfirmed original
+links still require a separate six-digit verification code. The dialog offers the
+code step when required. The API sends the code to the stored
+recipient using Resend; it is bound to the invitation token and signed-in identity.
+Codes expire after ten minutes, have at most five attempts,
+and requests are limited to one per minute and five per hour per invitation.
+Only a keyed hash is stored; the Owner's invitation link does not reveal the code.
+For local testing, configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and a separate
+valid Fernet `EMAIL_OUTBOX_KEY` in server-side environment settings. The sender
+must use a verified Resend domain. Keep keys out of source control, frontend
+settings, screenshots, and chat. Missing configuration or delivery failure leaves
+the fallback challenge blocked. Resend acceptance is not proof of actual delivery.
+The alpha link-only flow relies on possession of the emailed or Owner-shared bearer
+link and a matching Entra email claim; the claim may be mutable or unverified.
+A forwarded or stolen link could be redeemed by someone with a matching email
+claim before it expires. On December 3,
+2026, a local browser test using
+the password-test Entra account and an isolated Cosmos emulator database completed
+Resend delivery, code entry, and joining the test Team after manual link delivery.
+The challenge also has unit and API tests. Automatic invitation delivery stores
+an encrypted outbox message before contacting Resend. The Owner's list reports
+`Sent`, `Delivery failed`, or `Pending`; `Sent` means provider acceptance and does
+not guarantee inbox delivery. A failed or pending send can be retried by the Owner
+after one minute with the same link and message idempotency key. A deliberate
+resend after acceptance generates a new link and invalidates the old one. There is
+no automatic retry worker or delivery webhook. Resend's idempotency window is
+limited, so duplicate email is possible after uncertain delivery. Independent
+security review, a live end-to-end test of the new link-only acceptance,
+provider-specific coverage, and deployed-environment verification remain required
+before alpha use.
 
 ### Entra Social Sign-In Expansion
 
@@ -164,22 +256,23 @@ and token-format claims. Stable internal identities derive from issuer, tenant,
 and Object ID, never email. Social sign-in does not create a personal workspace,
 grant alpha access, or replace workspace membership and invitation checks.
 
-Before a social provider can accept an invitation, the API token must expose a
-matching email plus a trusted explicit `email_verified: true` or `xms_edov: true`
-claim, or an approved verified-recipient rule must be implemented and tested.
-Providers without a usable verification claim remain login-only candidates or
-must stay disabled for workspace invitations. Provider setup must not place
-client secrets, credentials, or provider private keys in browser settings or
-source code.
+Before a social provider can accept an invitation, a security-reviewed mechanism
+must verify the recipient and bind that verification to the signed-in identity.
+The API does not accept `xms_edov`, which describes domain-owner verification,
+not mailbox ownership. Providers without a verified-recipient
+mechanism must not be used for workspace invitations. Provider setup must not
+place client secrets, credentials, or provider private keys in browser settings
+or source code.
 
 Verify every enabled provider through the Blitzboard app in a non-production
 tenant: complete sign-in, confirm API-backed profile access, sign out and back
 in to check identity stability, then accept an invitation addressed to the
-verified email. The API tests cover `email_verified: true` and `xms_edov: true`
-independently; also check missing, false, malformed, and mismatched-email cases.
+invited email. API tests confirm that neither `email_verified: true` nor
+`xms_edov: true` alone bypasses the fallback challenge; also check missing,
+false, malformed, and mismatched-email cases.
 Entra is the broker, so the app verifies its token contract and recipient match,
 not an upstream provider label supplied by the browser. Do not enable invitations
-for a provider whose resulting Entra token lacks a trusted verification claim.
+without an approved and tested verified-recipient mechanism.
 
 Start the emulators, Functions at port 7071 using the workspace virtual environment,
 and Vite at port 5173. Vite fails if that port is occupied instead of silently
@@ -224,7 +317,7 @@ Entra setup does not provision Azure application infrastructure or authorize dep
 - Scouting tendency controls and alignments in the play designer, account-level
 	suggestion lists, and improved responsive toolbar/context-menu behavior.
 - Team logos in the private team-logos Blob container, including print title-page use.
-- Encrypted email capture only: no invitations are sent to real recipients.
+- Encrypted invitation-link capture; verification codes use Resend when configured.
 - Annual local Owner fixtures, read-only lifecycle checks, usage/caps and billing summary.
 - Free-plan upgrade banner with current limits and Individual/Team upgrade benefits.
 - Legacy playbooks stay in Individual; they are not moved to the local Team.
@@ -266,6 +359,11 @@ remove the last Owner. Invitations assign Coach only. Admin and unknown membersh
 roles fail closed, including older Admin invitations. Existing Admin records are
 not automatically migrated: review them and explicitly assign Coach through an
 authorized Owner before that membership can access content again.
+
+The Team Staff view displays a Coach's invitation-acceptance time or the time an
+Owner acquired ownership, in the device's local timezone. Memberships created
+before these timestamps were recorded show `--` when no reliable date is stored;
+existing records are not automatically backfilled.
 
 These permission checks are also used with Entra authentication. Payment-free,
 server-approved alpha access remains a separate implementation step.
@@ -521,9 +619,11 @@ The chosen providers and product rules remain the implementation contract:
 	portal and credit isolation, immediate prorated interval previews/changes and
 	confirmed refunds. Billing actions currently return `BILLING_NOT_CONNECTED`; mock
 	Annual status is not a Paddle subscription, receipt, or payment.
-- **Resend:** verified domain, sending keys, quota-aware dispatcher, signed delivery
-	webhooks, suppression/retry/dead-letter handling. The current outbox captures
-	encrypted messages only; it does not implement network delivery or scheduled reminders.
+- **Resend:** verification-code sending has passed a local live-delivery test.
+	Opt-in automatic invitation-link delivery is implemented and unit-tested, but
+	still needs a real delivery test. Automatic retry, quota-aware dispatch, signed
+	delivery webhooks, suppression/dead-letter handling, and scheduled reminders
+	remain unimplemented.
 - **Lifecycle operations:** production ownership-transfer/account-deletion flows,
 	persisted provider failure/refund transitions, retention warning jobs and verified
 	deletion/backup/legal retention. The current API enforces computed read-only and

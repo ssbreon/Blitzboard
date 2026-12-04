@@ -6,10 +6,14 @@ import { act, createElement } from 'react'
 import { createServer } from 'vite'
 
 test('account views retain drafts, register guards, and save their own changes', async () => {
+  const originalTimezone = process.env.TZ
+  process.env.TZ = 'America/New_York'
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator })
   const { createRoot } = await import('react-dom/client')
   const server = await createServer({
     root: fileURLToPath(new URL('../../../', import.meta.url)),
@@ -94,7 +98,23 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.deepEqual(settings.suggestionLists.location, ['Field A', 'Field B'])
     assert.ok(Object.values(settings.scoutingTendencies).includes('Run tendencies'))
 
+    api.members = async () => ({ items: [
+      { userId: 'owner', name: 'Owner', role: 'owner', dateJoined: '2026-12-06T02:03:04Z' },
+      { userId: 'coach', name: 'Coach', role: 'coach', dateJoined: '2026-12-05T12:34:56Z' },
+      { userId: 'legacy', name: 'Legacy', role: 'coach' },
+    ] })
     await render('team')
+    await click('#account-team-tab-staff')
+    const staffTable = document.querySelector('#account-team-panel-staff table')
+    const staffHeaders = [...staffTable.querySelectorAll('thead th')].map((element) => element.textContent.trim())
+    assert.equal(staffHeaders.indexOf('Date Joined'), staffHeaders.indexOf('Role') + 1)
+    const staffRows = [...staffTable.querySelectorAll('tbody tr')]
+    const staffFormat = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }
+    const expectedOwnerDate = new Date('2026-12-06T02:03:04Z').toLocaleString(undefined, staffFormat)
+    assert.notEqual(expectedOwnerDate, new Date('2026-12-06T02:03:04Z').toLocaleString(undefined, { ...staffFormat, timeZone: 'UTC' }))
+    assert.equal(staffRows[0].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), expectedOwnerDate)
+    assert.equal(staffRows[1].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), new Date('2026-12-05T12:34:56Z').toLocaleString(undefined, staffFormat))
+    assert.equal(staffRows[2].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), '--')
     await click('#account-team-tab-invitations')
     await setValue('.account-invite-form input', 'invite@example.com')
     assert.equal(guard.dirty, true)
@@ -119,6 +139,69 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.match(document.querySelector('#account-billing-panel-usage').textContent, /3 \/ 10/)
     assert.equal(guard.dirty, false)
     assert.equal(saved, 3)
+
+    user.preferences.timezone = 'UTC'
+    let invitationItems = [
+      { id: 'failed', email: 'coach@example.com', role: 'coach', status: 'pending', deliveryStatus: 'failed', createdAt: '2026-12-01T10:00:00Z', lastSentAt: '2026-12-05T12:34:56Z', expiresAt: '2026-12-06T02:03:04Z' },
+      { id: 'sent', email: 'other@example.com', role: 'coach', status: 'pending', deliveryStatus: 'sent', createdAt: '2026-12-04T10:00:00Z', lastSentAt: '2026-12-03T08:09:10Z' },
+      { id: 'legacy', email: 'legacy@example.com', role: 'coach', status: 'accepted', createdAt: '2026-12-04T06:07:08Z' },
+      { id: 'pending', email: 'pending@example.com', role: 'coach', status: 'pending', deliveryStatus: 'pending', createdAt: '2026-12-04T07:07:08Z' },
+      { id: 'missing', email: 'missing@example.com', role: 'coach', status: 'revoked' },
+    ]
+    api.invitations = async () => ({ deliveryMode: 'resend', items: invitationItems })
+    api.resendInvitation = async (id) => { invitationItems = invitationItems.map((invite) => invite.id === id ? { ...invite, lastSentAt: '2026-12-06T01:02:03Z' } : invite) }
+    api.workspace = async () => workspace
+    await render('team')
+    await click('#account-team-tab-invitations')
+    assert.match(document.querySelector('#account-team-panel-invitations').textContent, /Email delivery/)
+    assert.doesNotMatch(document.querySelector('#account-team-panel-invitations').textContent, /Resend/)
+    const table = document.querySelector('#account-team-panel-invitations table')
+    const headers = [...table.querySelectorAll('thead th')].map((element) => element.textContent.trim())
+    assert.equal(headers.filter((header) => header === 'Email').length, 1)
+    assert.ok(!headers.includes('Delivery'))
+    assert.equal(headers.indexOf('Sent') + 1, headers.indexOf('Expires'))
+    const rows = [...table.querySelectorAll('tbody tr')]
+    assert.deepEqual(rows.map((row) => row.querySelector('.data-grid-type-cell + td').textContent.trim()), ['other@example.com', 'legacy@example.com', 'pending@example.com', 'coach@example.com', 'missing@example.com'])
+    const deliveryIcons = rows.map((row) => row.querySelector('.account-invitation-delivery-icon'))
+    assert.deepEqual(deliveryIcons.map((icon) => icon.dataset.deliveryStatus), ['sent', 'unavailable', 'pending', 'failed', 'unavailable'])
+    assert.ok(rows.every((row) => row.querySelector('.account-invitation-row-icons > .lucide-mail')))
+    assert.ok(deliveryIcons.every((icon) => icon.getAttribute('role') === 'img' && icon.tabIndex === 0))
+    assert.match(deliveryIcons[0].title, /delivery is not guaranteed/)
+    assert.equal(deliveryIcons[1].getAttribute('aria-label'), 'Delivery details not available')
+    assert.match(deliveryIcons[1].title, /does not mean delivery failed/)
+    assert.equal(deliveryIcons[2].getAttribute('aria-label'), 'Email delivery pending')
+    assert.equal(deliveryIcons[3].getAttribute('aria-label'), 'Email delivery failed')
+    const format = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }
+    const expectedSent = new Date('2026-12-05T12:34:56Z').toLocaleString(undefined, format)
+    assert.notEqual(expectedSent, new Date('2026-12-05T12:34:56Z').toLocaleString(undefined, { ...format, timeZone: 'UTC' }))
+    assert.ok(rows[3].textContent.includes(expectedSent))
+    const expectedExpiry = new Date('2026-12-06T02:03:04Z').toLocaleString(undefined, format)
+    assert.notEqual(expectedExpiry, new Date('2026-12-06T02:03:04Z').toLocaleString(undefined, { ...format, timeZone: 'UTC' }))
+    assert.equal(rows[3].querySelectorAll('td')[headers.indexOf('Expires')].textContent.trim(), expectedExpiry)
+    assert.ok(rows[4].textContent.includes('Not available'))
+    let copiedUrl
+    let requestedInvite
+    Object.defineProperty(dom.window.navigator, 'clipboard', { configurable: true, value: { writeText: async (url) => { copiedUrl = url } } })
+    api.manualInvitationLink = async (id) => { requestedInvite = id; return { url: 'https://example.test/#invite=manual-token' } }
+    await click('[aria-label="Invitation actions for coach@example.com"]')
+    const copyAction = [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Copy Manual Invitation Link'))
+    assert.ok(copyAction)
+    await act(async () => copyAction.click())
+    assert.ok(document.querySelector('[role="alertdialog"]'))
+    assert.equal(requestedInvite, undefined)
+    await click('[role="alertdialog"] .dialog-cancel')
+    assert.equal(document.querySelector('[role="alertdialog"]'), null)
+    assert.equal(requestedInvite, undefined)
+    await click('[aria-label="Invitation actions for coach@example.com"]')
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Copy Manual Invitation Link')).click())
+    await click('[role="alertdialog"] .dialog-create')
+    assert.equal(requestedInvite, 'failed')
+    assert.equal(copiedUrl, 'https://example.test/#invite=manual-token')
+    assert.match(document.querySelector('#account-team-panel-invitations').textContent, /expires within 1 hour/)
+    await click('[aria-label="Invitation actions for other@example.com"]')
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Resend Invitation')).click())
+    const reordered = [...table.querySelectorAll('tbody tr')]
+    assert.deepEqual(reordered.map((row) => row.querySelector('.data-grid-type-cell + td').textContent.trim().split('Link copied')[0]), ['legacy@example.com', 'pending@example.com', 'coach@example.com', 'other@example.com', 'missing@example.com'])
   } finally {
     await act(async () => root.unmount())
     await server.close()
@@ -128,5 +211,9 @@ test('account views retain drafts, register guards, and save their own changes',
     delete globalThis.window
     delete globalThis.document
     delete globalThis.IS_REACT_ACT_ENVIRONMENT
+    if (originalTimezone === undefined) delete process.env.TZ
+    else process.env.TZ = originalTimezone
+    if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator)
+    else delete globalThis.navigator
   }
 })

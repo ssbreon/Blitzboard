@@ -2,9 +2,12 @@ import calendar
 import copy
 import base64
 import hashlib
+import hmac
 import json
+import logging
 import os
 import secrets
+import resend
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
 from enum import Enum
@@ -12,6 +15,8 @@ from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import parse_qs, quote, urlparse
 from uuid import uuid4
+
+logger = logging.getLogger(__name__)
 
 
 class Permission(Enum):
@@ -260,7 +265,8 @@ def _ensure_user_records(storage, identity):
             "createdAt": timestamp().isoformat(),
         })
     if storage.get("memberships", membership_id(user_id, workspace_id)) is None:
-        storage.save("memberships", {"id": membership_id(user_id, workspace_id), "userId": user_id, "workspaceId": workspace_id, "role": "owner"})
+        joined_at = timestamp().isoformat()
+        storage.save("memberships", {"id": membership_id(user_id, workspace_id), "userId": user_id, "workspaceId": workspace_id, "role": "owner", "joinedAt": joined_at, "ownerSince": joined_at})
     if fixture or demo_plan == "team":
         team_id = "local-team-" + hashlib.sha256(user_id.encode()).hexdigest()[:24]
         if storage.get("workspaces", team_id) is None:
@@ -269,7 +275,8 @@ def _ensure_user_records(storage, identity):
                 "defaults": {}, "suggestionLists": copy.deepcopy(DEFAULT_SUGGESTION_LISTS),
                 "subscription": new_subscription("team", True), "createdAt": timestamp().isoformat(),
             })
-            storage.save("memberships", {"id": membership_id(user_id, team_id), "userId": user_id, "workspaceId": team_id, "role": "owner"})
+            joined_at = timestamp().isoformat()
+            storage.save("memberships", {"id": membership_id(user_id, team_id), "userId": user_id, "workspaceId": team_id, "role": "owner", "joinedAt": joined_at, "ownerSince": joined_at})
     return profile
 
 
@@ -315,8 +322,9 @@ def _create_alpha_owner(storage, user_id, workspace_name):
         member_id = membership_id(user_id, workspace_id)
         member = storage.get("memberships", member_id)
         if member is None:
+            joined_at = timestamp().isoformat()
             storage.save("memberships", {
-                "id": member_id, "userId": user_id, "workspaceId": workspace_id, "role": "owner",
+                "id": member_id, "userId": user_id, "workspaceId": workspace_id, "role": "owner", "joinedAt": joined_at, "ownerSince": joined_at,
             })
         elif member.get("workspaceId") != workspace_id or member.get("role") != "owner":
             raise AccountError("ALPHA_BOOTSTRAP_CONFLICT", "The initial Owner membership is inconsistent", 409)
@@ -583,31 +591,123 @@ def outbox_cipher():
     return Fernet(key.encode())
 
 
-def queue_invitation(storage, identity, workspace, email, role, existing=None):
-    cipher = outbox_cipher()
+def send_transactional_email(email, subject, text, idempotency_key, category_name):
+    api_key = os.getenv("RESEND_API_KEY", "").strip()
+    sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
+    if not api_key or not sender:
+        raise AccountError("EMAIL_NOT_CONFIGURED", "Verification email is not configured", 503)
+    resend.api_key = api_key
+    try:
+        resend.Emails.send({
+            "from": sender,
+            "to": [email],
+            "subject": subject,
+            "text": text,
+        }, {"idempotency_key": idempotency_key})
+    except resend.exceptions.ResendError as error:
+        status = error.code if isinstance(error.code, int) and 100 <= error.code <= 599 else "unknown"
+        category = "network" if error.error_type == "HttpClientError" else "provider"
+        logger.warning("%s email failed: category=%s status=%s", category_name, category, status)
+        raise AccountError("EMAIL_DELIVERY_FAILED", "Unable to send the verification email. Please try again later", 503) from None
+    except (ValueError, RuntimeError) as error:
+        logger.warning("%s email failed: category=%s status=unknown", category_name, "network" if isinstance(error, RuntimeError) else "request")
+        raise AccountError("EMAIL_DELIVERY_FAILED", "Unable to send the verification email. Please try again later", 503) from None
+
+
+def send_invitation_verification(email, code, request_id):
+    send_transactional_email(
+        email, "Your Blitzboard invitation verification code",
+        f"Your Blitzboard verification code is {code}. It expires in 10 minutes. If you did not request it, ignore this email.",
+        "invitation-verification/" + request_id, "Verification",
+    )
+
+
+def send_invitation_email(payload, request_id):
+    text = (f"You have been invited to join {payload['teamName']} on Blitzboard Studio as a Coach.\n\n"
+            f"Accept the invitation: {payload['acceptUrl']}\n\n"
+            "Sign in with the invited email address to join. "
+            "If you did not expect this invitation, you can ignore this email.")
+    send_transactional_email(payload["to"], "Your Blitzboard team invitation", text, "invitation/" + request_id, "Invitation")
+
+
+def invitation_delivery_mode():
+    configured = os.getenv("INVITATION_DELIVERY_MODE", "").strip().lower()
+    if not configured:
+        return "capture" if local_invite_capture() else "manual"
+    if configured not in {"capture", "manual", "resend"} or (configured == "capture" and not local_invite_capture()):
+        raise AccountError("EMAIL_NOT_CONFIGURED", "Invitation delivery mode is invalid", 503)
+    return configured
+
+
+def deliver_invitation(storage, invite, message):
+    from cryptography.fernet import InvalidToken
+    try:
+        payload = json.loads(outbox_cipher().decrypt(message["payload"].encode()))
+        url = payload.get("acceptUrl") if isinstance(payload, dict) else None
+        recipient = payload.get("to") if isinstance(payload, dict) else None
+        tokens = parse_qs(urlparse(url).fragment).get("invite", []) if isinstance(url, str) else []
+        if (len(tokens) != 1 or not isinstance(recipient, str)
+                or recipient.casefold() != invite["email"].casefold()
+                or not secrets.compare_digest(hashlib.sha256(tokens[0].encode()).hexdigest(), invite["tokenHash"])):
+            raise ValueError("Invalid invitation message")
+        send_invitation_email(payload, message["id"])
+        message["status"] = "sent"
+    except (InvalidToken, ValueError, KeyError, TypeError, AttributeError, AccountError):
+        message["status"] = "failed"
+    message["lastAttemptAt"] = timestamp().isoformat()
+    storage.save("outbox", message)
+    return message["status"]
+
+
+def invitation_origin():
     capture = local_invite_capture()
     origin = os.getenv("APP_PUBLIC_URL", "http://localhost:5173" if capture else "")
-    parsed = urlparse(origin)
-    if not parsed.netloc or (parsed.scheme != "https" and not (capture and parsed.hostname in {"localhost", "127.0.0.1"})):
+    try:
+        parsed = urlparse(origin)
+        valid_origin = (bool(parsed.hostname) and bool(parsed.netloc) and parsed.port != 0
+                        and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
+                        and parsed.path in {"", "/"} and not any(character.isspace() for character in origin)
+                        and (parsed.scheme == "https" or (capture and parsed.scheme == "http"
+                             and parsed.hostname in {"localhost", "127.0.0.1"})))
+    except ValueError:
+        valid_origin = False
+    if not valid_origin:
         raise AccountError("EMAIL_NOT_CONFIGURED", "A trusted application URL is required", 503)
+    return origin.rstrip("/")
+
+
+def queue_invitation(storage, identity, workspace, email, role, existing=None):
+    cipher = outbox_cipher()
+    delivery_mode = invitation_delivery_mode()
+    origin = invitation_origin()
     current = timestamp()
     token = secrets.token_urlsafe(32)
     invite = {"id": existing["id"] if existing else str(uuid4()), "workspaceId": workspace["id"],
               "email": email, "role": role, "status": "pending", "invitedBy": identity["userId"],
               "createdAt": existing["createdAt"] if existing else current.isoformat(), "lastSentAt": current.isoformat(),
               "expiresAt": (current + timedelta(days=7)).isoformat(), "tokenHash": hashlib.sha256(token.encode()).hexdigest()}
+    if existing and existing.get("_etag"):
+        invite["_etag"] = existing["_etag"]
     payload = {"to": email, "subject": f"Invitation to {workspace['name']}", "teamName": workspace["name"],
                "inviterName": identity["name"], "role": role, "expiresAt": invite["expiresAt"],
-               "acceptUrl": origin.rstrip("/") + "/#invite=" + quote(token)}
+               "acceptUrl": origin + "/#invite=" + quote(token)}
+    storage.save("invitations", invite)
     if existing:
         for message in storage.list("outbox"):
             if message.get("invitationId") == existing["id"]:
                 storage.delete("outbox", message["id"])
-    storage.save("invitations", invite)
-    storage.save("outbox", {"id": str(uuid4()), "workspaceId": workspace["id"], "invitationId": invite["id"],
-                           "status": "captured" if capture else "pending",
-                           "createdAt": current.isoformat(), "payload": cipher.encrypt(json.dumps(payload).encode()).decode()})
-    return {key: value for key, value in invite.items() if key != "tokenHash"}
+        if storage.get("invitationChallenges", existing["id"]):
+            storage.delete("invitationChallenges", existing["id"])
+    message = {"id": str(uuid4()), "workspaceId": workspace["id"], "invitationId": invite["id"],
+               "status": "captured" if delivery_mode == "capture" else "pending",
+               "privateDelivery": delivery_mode == "resend",
+               "createdAt": current.isoformat(), "payload": cipher.encrypt(json.dumps(payload).encode()).decode()}
+    storage.save("outbox", message)
+    delivery_status = deliver_invitation(storage, invite, message) if delivery_mode == "resend" else message["status"]
+    result = {key: value for key, value in invite.items() if key != "tokenHash"}
+    if delivery_mode == "resend":
+        result["deliveryStatus"] = delivery_status
+    return result
 
 
 def invitation_link(storage, workspace, invite):
@@ -618,6 +718,8 @@ def invitation_link(storage, workspace, invite):
                     and entry.get("workspaceId") == workspace["id"]), None)
     if not message:
         raise AccountError("INVITATION_LINK_UNAVAILABLE", "Invitation link is unavailable", 503)
+    if message.get("privateDelivery") is True:
+        raise AccountError("INVITATION_LINK_UNAVAILABLE", "Invitation link is unavailable for email delivery", 403)
     from cryptography.fernet import InvalidToken
     try:
         payload = json.loads(outbox_cipher().decrypt(message["payload"].encode()))
@@ -636,22 +738,118 @@ def invitation_link(storage, workspace, invite):
     return {"url": url}, 200
 
 
-def accept_invitation(storage, identity, payload):
-    token = payload.get("token")
+def invitation_for_token(storage, token):
     if not isinstance(token, str) or not 20 <= len(token) <= 200:
         raise AccountError("INVALID_INVITATION", "Invitation link is invalid", 400)
     digest = hashlib.sha256(token.encode()).hexdigest()
-    invite = next((item for item in storage.list("invitations") if secrets.compare_digest(item.get("tokenHash", ""), digest)), None)
+    invite = next((item for item in storage.list("invitations")
+                   if secrets.compare_digest(item.get("tokenHash", ""), digest)
+                   or secrets.compare_digest(item.get("manualTokenHash", ""), digest)), None)
     if not invite:
         raise AccountError("INVALID_INVITATION", "Invitation link is invalid or has been replaced", 400)
+    return invite, digest
+
+
+def verification_digest(invite_id, user_id, token_digest, code):
+    key = os.getenv("EMAIL_OUTBOX_KEY", "")
+    if not key:
+        raise AccountError("EMAIL_NOT_CONFIGURED", "Verification email is not configured", 503)
+    outbox_cipher()
+    message = json.dumps([invite_id, user_id, token_digest, code], separators=(",", ":")).encode()
+    return hmac.new(key.encode(), message, hashlib.sha256).hexdigest()
+
+
+def invitation_was_emailed(storage, invite, digest):
+    message = next((entry for entry in storage.list("outbox")
+                    if entry.get("invitationId") == invite["id"]
+                    and entry.get("workspaceId") == invite["workspaceId"]
+                    and entry.get("status") == "sent" and entry.get("privateDelivery") is True), None)
+    if not message or invitation_delivery_mode() != "resend":
+        return False
+    from cryptography.fernet import InvalidToken
+    try:
+        payload = json.loads(outbox_cipher().decrypt(message["payload"].encode()))
+        url = payload.get("acceptUrl") if isinstance(payload, dict) else None
+        recipient = payload.get("to") if isinstance(payload, dict) else None
+        tokens = parse_qs(urlparse(url).fragment).get("invite", []) if isinstance(url, str) else []
+        return (len(tokens) == 1 and isinstance(recipient, str)
+                and recipient.casefold() == invite["email"].casefold()
+                and secrets.compare_digest(hashlib.sha256(tokens[0].encode()).hexdigest(), digest))
+    except (InvalidToken, ValueError, KeyError, TypeError, AttributeError, AccountError):
+        return False
+
+
+def send_invitation_code(storage, identity, payload):
+    invite, digest = invitation_for_token(storage, payload.get("token"))
     with storage.guard(invite["workspaceId"]):
         invite = storage.get("invitations", invite["id"])
-        if not secrets.compare_digest(invite.get("tokenHash", ""), digest) or invite["status"] != "pending" or timestamp() >= parse_date(invite["expiresAt"]):
+        if not invite or not secrets.compare_digest(invite.get("tokenHash", ""), digest) or invite["status"] != "pending" or timestamp() >= parse_date(invite["expiresAt"]):
             raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
         if invite.get("role") != "coach":
             raise AccountError("INVALID_INVITATION", "Invitation role is not supported", 400)
-        if not identity.get("emailVerified") or identity.get("email", "").casefold() != invite["email"].casefold():
-            raise AccountError("INVITED_EMAIL_REQUIRED", "Sign in with the verified email address that received this invitation", 403)
+        workspace = storage.get("workspaces", invite["workspaceId"])
+        if not workspace or (os.getenv("AUTH_MODE", "").lower() == "entra" and workspace.get("alphaEnabled") is not True):
+            raise AccountError("ALPHA_ACCESS_REQUIRED", "This invitation is not for an approved alpha workspace", 403)
+        if not can_edit(workspace):
+            raise AccountError("SUBSCRIPTION_READ_ONLY", "The Team subscription must be active to accept invitations", 403)
+        if identity.get("email", "").casefold() != invite["email"].casefold():
+            raise AccountError("INVITED_EMAIL_REQUIRED", "Sign in with the email address that received this invitation", 403)
+        previous = storage.get("invitationChallenges", invite["id"])
+        current = timestamp()
+        if previous and current - parse_date(previous["sentAt"]) < timedelta(seconds=60):
+            raise AccountError("VERIFICATION_THROTTLED", "Wait one minute before requesting another code", 429)
+        window_start = parse_date(previous["windowStart"]) if previous and previous.get("windowStart") else current
+        if current - window_start >= timedelta(hours=1):
+            window_start = current
+            send_count = 0
+        else:
+            send_count = previous.get("sendCount", 0) if previous else 0
+        if send_count >= 5:
+            raise AccountError("VERIFICATION_THROTTLED", "Too many verification requests; try again later", 429)
+        code = f"{secrets.randbelow(1000000):06d}"
+        challenge = {"id": invite["id"], "userId": identity["userId"], "tokenHash": digest,
+                     "codeHash": verification_digest(invite["id"], identity["userId"], digest, code),
+                     "sentAt": current.isoformat(), "expiresAt": (current + timedelta(minutes=10)).isoformat(),
+                     "windowStart": window_start.isoformat(), "sendCount": send_count + 1,
+                     "attempts": 0, "delivered": False}
+        if previous and previous.get("_etag"):
+            challenge["_etag"] = previous["_etag"]
+        storage.save("invitationChallenges", challenge)
+        send_invitation_verification(invite["email"], code, str(uuid4()))
+        challenge["delivered"] = True
+        storage.save("invitationChallenges", challenge)
+    return {"sent": True}, 200
+
+
+def accept_invitation(storage, identity, payload):
+    invite, digest = invitation_for_token(storage, payload.get("token"))
+    with storage.guard(invite["workspaceId"]):
+        invite = storage.get("invitations", invite["id"])
+        manual = bool(invite and secrets.compare_digest(invite.get("manualTokenHash", ""), digest))
+        emailed = bool(invite and secrets.compare_digest(invite.get("tokenHash", ""), digest))
+        manual_expiry = parse_date(invite.get("manualExpiresAt")) if manual else None
+        if (not invite or not (manual or emailed) or invite["status"] != "pending"
+            or timestamp() >= parse_date(invite["expiresAt"])
+            or (manual and (not manual_expiry or timestamp() >= manual_expiry))):
+            raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
+        if invite.get("role") != "coach":
+            raise AccountError("INVALID_INVITATION", "Invitation role is not supported", 400)
+        if identity.get("email", "").casefold() != invite["email"].casefold():
+            raise AccountError("INVITED_EMAIL_REQUIRED", "Sign in with the email address that received this invitation", 403)
+        requires_code = (os.getenv("AUTH_MODE", "").lower() == "entra" or not identity.get("emailVerified"))
+        if requires_code and not manual and not invitation_was_emailed(storage, invite, digest):
+            challenge = storage.get("invitationChallenges", invite["id"])
+            code = payload.get("code")
+            if (not challenge or not challenge.get("delivered") or challenge.get("userId") != identity["userId"]
+                    or not secrets.compare_digest(challenge.get("tokenHash", ""), digest)
+                    or timestamp() >= parse_date(challenge["expiresAt"]) or challenge.get("attempts", 0) >= 5):
+                raise AccountError("INVITATION_CODE_REQUIRED", "Request a verification code for the invited email address", 403)
+            if not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit():
+                raise AccountError("VERIFICATION_CODE_REQUIRED", "Enter the six-digit verification code", 400)
+            challenge["attempts"] += 1
+            storage.save("invitationChallenges", challenge)
+            if not secrets.compare_digest(challenge["codeHash"], verification_digest(invite["id"], identity["userId"], digest, code)):
+                raise AccountError("VERIFICATION_CODE_INVALID", "Verification code is invalid or expired", 403)
         workspace = storage.get("workspaces", invite["workspaceId"])
         entra_mode = os.getenv("AUTH_MODE", "").lower() == "entra"
         if not workspace or (entra_mode and workspace.get("alphaEnabled") is not True):
@@ -666,12 +864,17 @@ def accept_invitation(storage, identity, payload):
         active_count = sum(member["workspaceId"] == workspace["id"] for member in storage.list("memberships"))
         if active_count >= TEAM_SEAT_LIMIT:
             raise AccountError("SEAT_LIMIT_REACHED", "This Team has no available seats", 409)
+        joined_at = timestamp().isoformat()
         storage.save("memberships", {"id": membership_id(identity["userId"], workspace["id"]),
-                                     "userId": identity["userId"], "workspaceId": workspace["id"], "role": invite["role"]})
+                         "userId": identity["userId"], "workspaceId": workspace["id"], "role": invite["role"], "joinedAt": joined_at})
         invite["status"] = "accepted"
-        invite["acceptedAt"] = timestamp().isoformat()
+        invite["acceptedAt"] = joined_at
         invite["tokenHash"] = ""
+        invite.pop("manualTokenHash", None)
+        invite.pop("manualExpiresAt", None)
         storage.save("invitations", invite)
+        if storage.get("invitationChallenges", invite["id"]):
+            storage.delete("invitationChallenges", invite["id"])
         for message in storage.list("outbox"):
             if message.get("invitationId") == invite["id"]:
                 storage.delete("outbox", message["id"])
@@ -683,28 +886,46 @@ def account_route(storage, identity, workspace, role, path, method, payload):
     profile = copy.deepcopy(storage.get("profiles", user_id))
     if path == ["invitations", "accept"] and method == "POST":
         return accept_invitation(storage, identity, payload)
+    if path == ["invitations", "verification"] and method == "POST":
+        return send_invitation_code(storage, identity, payload)
     if path[:2] == ["workspace", "invitations"]:
         if workspace["kind"] != "team" or not has_permission(role, Permission.MEMBER_INVITE):
             raise AccountError("FORBIDDEN", "You may not manage this workspace's invitations", 403)
         if len(path) == 2 and method == "GET":
             items = []
+            delivery_mode = invitation_delivery_mode()
             for invite in storage.list("invitations"):
                 if invite["workspaceId"] != workspace["id"]:
                     continue
-                item = {key: value for key, value in invite.items() if key != "tokenHash"}
+                item = {key: value for key, value in invite.items() if key not in {"tokenHash", "manualTokenHash"}}
                 if item["status"] == "pending" and timestamp() >= parse_date(item["expiresAt"]):
                     item["status"] = "expired"
-                if local_invite_capture() and item["status"] == "pending":
-                    message = next((entry for entry in storage.list("outbox") if entry.get("invitationId") == invite["id"]), None)
-                    if message:
+                message = next((entry for entry in storage.list("outbox") if entry.get("invitationId") == invite["id"]), None)
+                if delivery_mode == "resend" and message:
+                    item["deliveryStatus"] = message.get("status", "unknown")
+                if delivery_mode == "capture" and item["status"] == "pending":
+                    if message and message.get("privateDelivery") is not True:
                         from cryptography.fernet import InvalidToken
                         try:
                             item["capturedUrl"] = json.loads(outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
                         except InvalidToken:
                             item["captureUnavailable"] = True
                 items.append(item)
-            return {"items": items, "deliveryMode": "capture" if local_invite_capture() else "manual"}, 200
+            return {"items": items, "deliveryMode": delivery_mode}, 200
         require_permission(workspace, role, Permission.MEMBER_INVITE)
+        if len(path) == 4 and path[3] == "manual-link" and method == "POST":
+            invite = storage.get("invitations", path[2])
+            if not invite or invite["workspaceId"] != workspace["id"]:
+                raise AccountError("NOT_FOUND", "Invitation was not found", 404)
+            current = timestamp()
+            if invite.get("status") != "pending" or current >= parse_date(invite.get("expiresAt")):
+                raise AccountError("INVITATION_CLOSED", "Invitation link is no longer available", 409)
+            origin = invitation_origin()
+            token = secrets.token_urlsafe(32)
+            invite["manualTokenHash"] = hashlib.sha256(token.encode()).hexdigest()
+            invite["manualExpiresAt"] = min(current + timedelta(hours=1), parse_date(invite["expiresAt"])).isoformat()
+            storage.save("invitations", invite)
+            return {"url": origin + "/#invite=" + quote(token), "expiresAt": invite["manualExpiresAt"]}, 200
         if len(path) == 2 and method == "POST":
             email = payload.get("email", "")
             if not isinstance(email, str) or len(email) > 254:
@@ -738,7 +959,11 @@ def account_route(storage, identity, workspace, role, path, method, payload):
                 if invite["status"] != "pending":
                     raise AccountError("INVITATION_CLOSED", "Invitation is no longer pending", 409)
                 invite.update({"status": "revoked", "tokenHash": ""})
+                invite.pop("manualTokenHash", None)
+                invite.pop("manualExpiresAt", None)
                 storage.save("invitations", invite)
+                if storage.get("invitationChallenges", invite["id"]):
+                    storage.delete("invitationChallenges", invite["id"])
                 for message in storage.list("outbox"):
                     if message.get("invitationId") == invite["id"]:
                         storage.delete("outbox", message["id"])
@@ -751,6 +976,14 @@ def account_route(storage, identity, workspace, role, path, method, payload):
                 raise AccountError("RESEND_THROTTLED", "Wait one minute before resending", 429)
             if timestamp() >= parse_date(invite["expiresAt"]) and len(pending_invites(storage, workspace["id"])) + sum(member["workspaceId"] == workspace["id"] for member in storage.list("memberships")) >= TEAM_SEAT_LIMIT:
                 raise AccountError("SEAT_LIMIT_REACHED", "This Team has no available seats", 409)
+            if invitation_delivery_mode() == "resend" and timestamp() < parse_date(invite["expiresAt"]):
+                message = next((entry for entry in storage.list("outbox")
+                                if entry.get("invitationId") == invite["id"] and entry.get("workspaceId") == workspace["id"]), None)
+                if message and message.get("status") in {"pending", "failed"}:
+                    invite["lastSentAt"] = timestamp().isoformat()
+                    storage.save("invitations", invite)
+                    status = deliver_invitation(storage, invite, message)
+                    return {**{key: value for key, value in invite.items() if key not in {"tokenHash", "manualTokenHash"}}, "deliveryStatus": status}, 200
             return queue_invitation(storage, identity, workspace, invite["email"], invite["role"], invite), 200
     if path == ["me"]:
         if method == "GET":
@@ -809,6 +1042,7 @@ def account_route(storage, identity, workspace, role, path, method, payload):
         if target["role"] != "coach":
             raise AccountError("FORBIDDEN", "Only a supported Coach membership may receive ownership", 403)
         target["role"] = "owner"
+        target["ownerSince"] = timestamp().isoformat()
         storage.save("memberships", target)
         return {"userId": target_user_id, "role": "owner"}, 200
     if path == ["workspace", "members"] and method == "GET":
@@ -817,7 +1051,8 @@ def account_route(storage, identity, workspace, role, path, method, payload):
             if member["workspaceId"] == workspace["id"]:
                 member_profile = storage.get("profiles", member["userId"]) or {}
                 members.append({"userId": member["userId"], "name": member_profile.get("name", "Coach"),
-                                "coachingTitle": member_profile.get("coachingTitle", ""), "role": member["role"]})
+                                "coachingTitle": member_profile.get("coachingTitle", ""), "role": member["role"],
+                                "dateJoined": member.get("ownerSince") if member["role"] == "owner" else member.get("joinedAt")})
         return {"items": members}, 200
     if len(path) == 3 and path[:2] == ["workspace", "members"]:
         require_permission(workspace, role, Permission.WORKSPACE_TRANSFER_OWNERSHIP if method == "PATCH" else Permission.MEMBER_REMOVE)
@@ -837,6 +1072,7 @@ def account_route(storage, identity, workspace, role, path, method, payload):
             if target_role != "coach":
                 raise AccountError("VALIDATION_ERROR", "Role must be Coach")
             member["role"] = target_role
+            member.pop("ownerSince", None)
             storage.save("memberships", member)
             return {"userId": member["userId"], "role": member["role"]}, 200
         if method == "DELETE":

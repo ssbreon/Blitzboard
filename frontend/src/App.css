@@ -2662,7 +2662,8 @@ html.is-drilling-through * {
   z-index: 120;
 }
 
-.leave-confirmation-overlay {
+.leave-confirmation-overlay,
+.account-confirmation-overlay {
   z-index: 140;
 }
 
@@ -2759,8 +2760,8 @@ html.is-drilling-through * {
 }
 
 .account-team-dialog {
-  flex: 0 1 680px;
-  width: min(680px, calc(100vw - 32px));
+  flex: 0 1 820px;
+  width: min(820px, calc(100vw - 32px));
   height: min(720px, calc(100vh - 32px));
   box-sizing: border-box;
 }
@@ -3062,7 +3063,16 @@ html.is-drilling-through * {
 .account-invitation-copy-feedback { display: block; width: fit-content; margin-top: 4px; padding: 4px 8px; border-radius: 4px; font-size: 13px; color: #176b39; background: #eaf8ee; white-space: normal; }
 .account-invitation-copy-feedback.failed { color: #a32121; background: #fff0f0; }
 .account-invitations .data-grid-table { font-size: 13px; }
+.account-invitations .data-grid-table th:nth-child(2) { width: 25%; }
 .account-invitations .data-grid-type-cell + td { min-width: 150px; max-width: 240px; white-space: normal; overflow-wrap: anywhere; }
+.account-invitations .data-grid-table .data-grid-type-header,
+.account-invitations .data-grid-table .data-grid-type-cell { width: 58px; min-width: 58px; }
+.account-invitation-row-icons { display: inline-flex; align-items: center; gap: 4px; }
+.account-invitations .data-grid-table .data-grid-type-cell svg { margin: 0; }
+.account-invitation-delivery-icon { display: inline-flex; color: var(--text); }
+.account-invitation-delivery-icon[data-delivery-status='sent'] { color: #176b39; }
+.account-invitation-delivery-icon[data-delivery-status='failed'] { color: #a32121; }
+.account-invitation-delivery-icon[data-delivery-status='pending'] { color: #805900; }
 .account-invitation-status {
   --status-background: #f1f3f5;
   --status-border: #59636e;
@@ -3245,6 +3255,22 @@ html.is-drilling-through * {
   min-height: 0;
 }
 
+.account-team-dialog .account-team-data-grid .data-grid-table {
+  table-layout: fixed;
+}
+
+.account-team-dialog .account-team-data-grid .data-grid-table th,
+.account-team-dialog .account-team-data-grid .data-grid-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.account-team-dialog .account-team-data-grid .data-grid-actions-header,
+.account-team-dialog .account-team-data-grid .data-grid-actions-cell {
+  width: 48px;
+  box-sizing: border-box;
+}
+
 .account-team-dialog .account-team-data-grid .data-grid-table-wrap {
   flex: 1;
   min-height: 0;
@@ -3254,6 +3280,96 @@ html.is-drilling-through * {
   border-bottom: 0;
   border-radius: 0;
   background: var(--gray-gutter);
+}
+
+@media (max-width: 640px) {
+  .account-team-dialog .account-team-data-grid .data-grid-table,
+  .account-team-dialog .account-team-data-grid .data-grid-table tbody,
+  .account-team-dialog .account-team-data-grid .data-grid-table tbody tr {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table tbody tr {
+    position: relative;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table tbody td:not(.data-grid-type-cell, .data-grid-actions-cell, .data-grid-empty) {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+    max-width: none;
+    padding: 3px 4px;
+    border: 0;
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table tbody td::before {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table .data-grid-type-cell {
+    display: none;
+  }
+
+  .account-team-dialog .account-invitations .data-grid-table .data-grid-type-cell {
+    display: block;
+    position: absolute;
+    top: 10px;
+    right: 48px;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table .data-grid-actions-cell {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    padding: 0;
+    border: 0;
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table tbody td:nth-child(2) {
+    padding-right: 40px;
+  }
+
+  .account-team-dialog .account-invitations .data-grid-table tbody td:nth-child(2) {
+    padding-right: 80px;
+  }
+
+  .account-team-dialog .account-team-data-grid .account-invitation-status {
+    justify-self: start;
+  }
+
+  .account-team-dialog .account-team-data-grid .data-grid-table .account-invitation-copy-feedback {
+    grid-column: 2;
+  }
+
+  .account-invitations .data-grid-table tbody td:nth-child(2)::before { content: 'Email'; }
+  .account-invitations .data-grid-table tbody td:nth-child(3)::before { content: 'Role'; }
+  .account-invitations .data-grid-table tbody td:nth-child(4)::before { content: 'Status'; }
+  .account-invitations .data-grid-table tbody td:nth-child(5)::before { content: 'Sent'; }
+  .account-invitations .data-grid-table tbody td:nth-child(6)::before { content: 'Expires'; }
+  .account-staff .data-grid-table tbody td:nth-child(2)::before { content: 'Name'; }
+  .account-staff .data-grid-table tbody td:nth-child(3)::before { content: 'Title'; }
+  .account-staff .data-grid-table tbody td:nth-child(4)::before { content: 'Role'; }
+  .account-staff .data-grid-table tbody td:nth-child(5)::before { content: 'Date Joined'; }
 }
 
 .account-count {

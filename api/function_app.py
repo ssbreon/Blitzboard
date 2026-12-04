@@ -101,7 +101,7 @@ def schedule_range(req):
 
 class Storage:
     def __init__(self):
-        self.memory = {entity: {} for entity in (*CONTENT_TYPES, "profiles", "workspaces", "memberships", "invitations", "outbox", "searchRateLimits")}
+        self.memory = {entity: {} for entity in (*CONTENT_TYPES, "profiles", "workspaces", "memberships", "invitations", "outbox", "invitationChallenges", "searchRateLimits")}
         self.usage = {}
         self.lock = threading.RLock()
         self.container = None

@@ -1,0 +1,12 @@
+{
+  "version": 12,
+  "provider": "azure-cosmos-nosql",
+  "description": "Allows an Owner to generate a short-lived manual fallback link for a pending invitation.",
+  "entityType": "invitations",
+  "fields": {
+    "manualTokenHash": "Optional SHA-256 hash of the current Owner-generated manual invitation token; the token itself is not stored",
+    "manualExpiresAt": "Optional manual-link expiration, at most one hour after generation and no later than the invitation expiration"
+  },
+  "legacyCompatibility": "Existing invitations remain valid without these optional fields.",
+  "lifecycle": "Generating a new manual link replaces the prior manual token. Acceptance or revocation invalidates all invitation tokens; replacement of the invitation invalidates the manual token."
+}
