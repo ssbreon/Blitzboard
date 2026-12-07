@@ -125,6 +125,7 @@ const ACTION_TO_TRIGGER = {
   LEFT_STANCE: 'PRE_SNAP',
   RIGHT_STANCE: 'PRE_SNAP',
   IDLE_STANCE: 'PRE_SNAP',
+  FG_HOLDER_STANCE: 'PRE_SNAP',
 }
 
 /**
@@ -169,6 +170,7 @@ export const SIMULATOR_RULE_CATALOG = [
   { unit: 'shared', category: 'Pre-Snap', roles: ['WR', 'RB', 'TE', 'CB', 'S'], rule: 'PRE_SNAP__LEFT_STANCE', description: 'Left-foot-forward split stance' },
   { unit: 'shared', category: 'Pre-Snap', roles: ['WR', 'RB', 'TE', 'CB', 'S'], rule: 'PRE_SNAP__RIGHT_STANCE', description: 'Right-foot-forward split stance' },
   { unit: 'shared', category: 'Pre-Snap', roles: [], excludeRoles: ['OL', 'WR', 'TE'], rule: 'PRE_SNAP__IDLE_STANCE', description: 'Upright standard idle stance' },
+  { unit: 'shared', category: 'Pre-Snap', roles: ['H'], patFgOnly: true, rule: 'PRE_SNAP__FG_HOLDER_STANCE', description: 'Kneeling field goal / PAT holder stance (turned 90° left)' },
   // --- Offense: Snap ---
   { unit: 'offense', category: 'Snap', roles: ['OL', 'C', 'LS'], rule: 'OFF_SNAP__SNAP_BALL', description: 'Snap the football to the RECEIVE_SNAP player' },
   { unit: 'offense', category: 'Snap', roles: ['QB', 'P', 'H'], rule: 'OFF_SNAP__RECEIVE_SNAP', description: 'Receive the snap before starting next phase' },
@@ -229,9 +231,11 @@ export const SIMULATOR_RULE_CATALOG = [
   { unit: 'specialTeams', category: 'Special Teams', roles: ['K'], rule: 'ST_KICK__KICKOFF|TRAJECTORY=HIGH', description: 'Kickoff approach & high-arcing deep kick' },
   { unit: 'specialTeams', category: 'Special Teams', roles: ['K'], rule: 'ST_KICK__KICKOFF|TRAJECTORY=LOW', description: 'Kickoff approach & low line-drive / onside kick' },
   { unit: 'specialTeams', category: 'Special Teams', roles: ['K'], rule: 'ST_KICK__KICK_FIELD_GOAL', description: 'Approach & kick field goal / PAT (or kickoff)' },
-  { unit: 'specialTeams', category: 'Special Teams', roles: ['P'], rule: 'ST_KICK__PUNT', description: 'Two-step punt approach & kick' },
+  { unit: 'specialTeams', category: 'Special Teams', roles: ['P'], rule: 'ST_KICK__PUNT|HANGTIME=4', description: 'Receive snap, punt high arc along coverage path (HANGTIME in seconds)' },
   { unit: 'specialTeams', category: 'Special Teams', roles: ['R', 'R1', 'R2', 'KR', 'PR', 'RB', 'FB', 'WR'], rule: 'ST_RETURN__RETURN_KICK', description: 'Track kick landing spot, catch kickoff, and return upfield' },
+  { unit: 'specialTeams', category: 'Special Teams', roles: ['OL', 'C', 'G', 'T', 'TE', 'FB', 'LU', 'RU', 'PP', 'X', 'Z', 'WR'], rule: 'ST_BLOCK__BLOCK_AND_RELEASE|SECONDS=1.5', description: 'Protect for SECONDS, then release downfield into coverage' },
   { unit: 'specialTeams', category: 'Special Teams', roles: ['OL', 'C', 'G', 'T', 'TE', 'FB'], rule: 'ST_BLOCK__PASS_BLOCK', description: 'Protection wall pass-set' },
+  { unit: 'specialTeams', category: 'Special Teams', roles: ['OL', 'C', 'G', 'T', 'TE', 'FB', 'PP', 'LU', 'RU'], rule: 'ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE', description: 'Follow drawn path, then protection wall pass-set' },
   // --- Shared ---
   { unit: 'shared', category: 'Shared', roles: [], rule: 'FALLBACK__FOLLOW_DRAWN_PATH', description: 'Follow PlayDesigner drawn route/path' },
 ]
@@ -271,9 +275,10 @@ function normalizePositionRole(label, unit) {
 
 const KICKOFF_CATEGORIES = new Set(['Kickoff', 'Onside Kick', 'Kickoff Return', 'Hands Team'])
 const PAT_FG_CATEGORIES = new Set(['PAT/FG', 'PAT/FG Block'])
+const PUNT_CATEGORIES = new Set(['Punt', 'Punt Return'])
 
 function filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPosition }) {
-  const isShared = (entry) => entry.unit === 'shared'
+  const isShared = (entry) => entry.unit === 'shared' && (!entry.patFgOnly || PAT_FG_CATEGORIES.has(category))
   const isSnapOrKick = (entry, allowedRules) => allowedRules.includes(entry.rule)
 
   if (KICKOFF_CATEGORIES.has(category)) {
@@ -283,6 +288,7 @@ function filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPositio
         entry.rule === 'ST_RETURN__RETURN_KICK'
         || entry.unit === 'offense' && entry.category === 'Blocking'
         || entry.rule === 'ST_BLOCK__PASS_BLOCK'
+        || entry.rule === 'ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE'
         || isShared(entry)
       ))
       if (!filterByPosition || !role) return returnPool
@@ -325,7 +331,7 @@ function filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPositio
     }
 
     // PAT/FG kicking team: snap, hold, kick field goal, plus Offense blocking assignments.
-    const patAllowed = ['ST_SNAP__SNAP_BALL', 'ST_SNAP__RECEIVE_SNAP', 'ST_KICK__KICK_FIELD_GOAL', 'ST_BLOCK__PASS_BLOCK']
+    const patAllowed = ['ST_SNAP__SNAP_BALL', 'ST_SNAP__RECEIVE_SNAP', 'ST_KICK__KICK_FIELD_GOAL', 'ST_BLOCK__PASS_BLOCK', 'ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE']
     const patPool = SIMULATOR_RULE_CATALOG.filter((entry) => (
       isSnapOrKick(entry, patAllowed)
       || (entry.unit === 'offense' && entry.category === 'Blocking')
@@ -336,7 +342,7 @@ function filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPositio
       return patPool.filter((entry) => entry.rule === 'ST_KICK__KICK_FIELD_GOAL' || entry.category === 'Pre-Snap' || entry.category === 'Shared')
     }
     if (role === 'H') {
-      return patPool.filter((entry) => entry.rule === 'ST_SNAP__RECEIVE_SNAP' || entry.category === 'Pre-Snap' || entry.category === 'Shared')
+      return patPool.filter((entry) => entry.rule === 'ST_SNAP__RECEIVE_SNAP' || entry.rule === 'PRE_SNAP__FG_HOLDER_STANCE' || entry.category === 'Pre-Snap' || entry.category === 'Shared')
     }
     if (role === 'C' || role === 'LS') {
       return patPool.filter((entry) => entry.rule === 'ST_SNAP__SNAP_BALL' || entry.rule === 'ST_BLOCK__PASS_BLOCK' || entry.unit === 'offense' && entry.roles.includes('C') || entry.rule === 'PRE_SNAP__LINEMAN_STANCE' || entry.category === 'Shared')
@@ -346,6 +352,120 @@ function filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPositio
       if (entry.rule === 'ST_KICK__KICK_FIELD_GOAL' || entry.rule === 'ST_SNAP__RECEIVE_SNAP' || entry.rule === 'ST_SNAP__SNAP_BALL') return false
       if (entry.excludeRoles?.some((excluded) => matchingRoles.includes(excluded))) return false
       return entry.roles.length === 0 || matchingRoles.some((matchingRole) => entry.roles.includes(matchingRole))
+    })
+  }
+
+  if (PUNT_CATEGORIES.has(category)) {
+    const puntBlockedOffenseActions = new Set([
+      'OFF_BLOCK__PASS_BLOCK',
+      'OFF_BLOCK__SLIDE_PROTECT_RIGHT',
+      'OFF_BLOCK__SLIDE_PROTECT_LEFT',
+      'OFF_BLOCK__DOWN_BLOCK_RIGHT',
+      'OFF_BLOCK__DOWN_BLOCK_LEFT',
+      'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+      'OFF_BLOCK__ZONE_BLOCK_LEFT',
+    ])
+
+    if (markerTeam === 'defense') {
+      // Punt Return team: returners catch/return, rushers rush punter (DEF_VS_PASS__*),
+      // gunners/jammers hold up or drop, and everyone can block post-catch.
+      const returnRushRules = new Set([
+        'DEF_VS_PASS__PASS_RUSH_SPEED',
+        'DEF_VS_PASS__RUSH_CONTAIN',
+        'DEF_VS_PASS__MAN_COVERAGE_PRESS',
+        'DEF_VS_PASS__MAN_COVERAGE_TRAIL|MAN=Z',
+        'DEF_VS_PASS__UNDERNEATH_PASS_DROP|PATH=DRAWN',
+        'DEF_VS_PASS__HOOK_CURL_ZONE|PATH=DRAWN',
+        'DEF_VS_PASS__FLAT_ZONE|SIDE=FIELD',
+      ])
+      const returnBlockRules = new Set([
+        'OFF_BLOCK__ISO_BLOCK',
+        'OFF_BLOCK__KICKOUT_BLOCK_RIGHT',
+        'OFF_BLOCK__KICKOUT_BLOCK_LEFT',
+        'OFF_BLOCK__STALK_BLOCK',
+        'OFF_BLOCK__ZONE_BLOCK_RIGHT',
+        'OFF_BLOCK__ZONE_BLOCK_LEFT',
+      ])
+      const puntReturnPool = SIMULATOR_RULE_CATALOG.filter((entry) => (
+        entry.rule === 'ST_RETURN__RETURN_KICK'
+        || returnRushRules.has(entry.rule)
+        || returnBlockRules.has(entry.rule)
+        || isShared(entry)
+      ))
+      if (!filterByPosition || !role) return puntReturnPool
+      if (['R', 'R1', 'R2', 'PR', 'KR'].includes(role)) {
+        return puntReturnPool.filter((entry) => (
+          entry.rule === 'ST_RETURN__RETURN_KICK'
+          || entry.rule === 'PRE_SNAP__ATHLETIC_STANCE'
+          || entry.rule === 'PRE_SNAP__IDLE_STANCE'
+          || entry.unit === 'shared' && entry.category === 'Shared'
+        ))
+      }
+      if (['E', 'T', 'DE', 'DT', 'NT', 'NG', 'DL'].includes(role)) {
+        return puntReturnPool.filter((entry) => (
+          entry.rule === 'DEF_VS_PASS__PASS_RUSH_SPEED'
+          || entry.rule === 'DEF_VS_PASS__RUSH_CONTAIN'
+          || returnBlockRules.has(entry.rule) && entry.rule !== 'OFF_BLOCK__STALK_BLOCK'
+          || entry.rule === 'PRE_SNAP__LINEMAN_STANCE'
+          || entry.rule === 'PRE_SNAP__ATHLETIC_STANCE'
+          || entry.unit === 'shared' && entry.category === 'Shared'
+        ))
+      }
+      if (['B', 'LB', 'MLB', 'SLB', 'WLB', 'OLB', 'ILB', 'SAM', 'MIKE', 'WILL', 'JACK'].includes(role)) {
+        return puntReturnPool.filter((entry) => (
+          entry.rule === 'DEF_VS_PASS__PASS_RUSH_SPEED'
+          || entry.rule === 'DEF_VS_PASS__RUSH_CONTAIN'
+          || entry.rule === 'DEF_VS_PASS__UNDERNEATH_PASS_DROP|PATH=DRAWN'
+          || entry.rule === 'DEF_VS_PASS__HOOK_CURL_ZONE|PATH=DRAWN'
+          || returnBlockRules.has(entry.rule) && entry.rule !== 'OFF_BLOCK__STALK_BLOCK'
+          || entry.rule === 'PRE_SNAP__ATHLETIC_STANCE'
+          || entry.unit === 'shared' && entry.category === 'Shared'
+        ))
+      }
+      // DBs / Safeties (C, CB, SS, FS)
+      return puntReturnPool.filter((entry) => (
+        (role === 'SS' || role === 'S' || role === 'FS' ? true : entry.rule !== 'ST_RETURN__RETURN_KICK')
+        && !['DEF_VS_PASS__PASS_RUSH_SPEED', 'DEF_VS_PASS__RUSH_CONTAIN', 'PRE_SNAP__LINEMAN_STANCE'].includes(entry.rule)
+      ))
+    }
+
+    // Punt team: snap, punt, block-and-release / pass protect, then turn into Defense (DEF_BLOCK_DESTRUCT__* & DEF_VS_RUN__*) to tackle downfield.
+    const puntSpecialRules = new Set([
+      'ST_SNAP__SNAP_BALL',
+      'ST_SNAP__RECEIVE_SNAP',
+      'ST_KICK__PUNT|HANGTIME=4',
+      'ST_BLOCK__BLOCK_AND_RELEASE|SECONDS=1.5',
+      'ST_BLOCK__PASS_BLOCK',
+      'ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE',
+    ])
+    const puntPool = SIMULATOR_RULE_CATALOG.filter((entry) => (
+      puntSpecialRules.has(entry.rule)
+      || puntBlockedOffenseActions.has(entry.rule)
+      || (entry.unit === 'defense' && (entry.category === 'Block Destruct' || entry.category === 'Vs Run'))
+      || isShared(entry)
+    ))
+    if (!filterByPosition || !role) return puntPool
+    if (role === 'P') {
+      return puntPool.filter((entry) => (
+        entry.rule === 'ST_SNAP__RECEIVE_SNAP'
+        || entry.rule === 'ST_KICK__PUNT|HANGTIME=4'
+        || entry.unit === 'defense' && entry.category === 'Vs Run'
+        || ['PRE_SNAP__ATHLETIC_STANCE', 'PRE_SNAP__IDLE_STANCE', 'FALLBACK__FOLLOW_DRAWN_PATH'].includes(entry.rule)
+      ))
+    }
+    if (role === 'C' || role === 'LS') {
+      return puntPool.filter((entry) => (
+        entry.rule !== 'ST_SNAP__RECEIVE_SNAP'
+        && entry.rule !== 'ST_KICK__PUNT|HANGTIME=4'
+        && !['PRE_SNAP__LEFT_STANCE', 'PRE_SNAP__RIGHT_STANCE', 'PRE_SNAP__ATHLETIC_STANCE', 'PRE_SNAP__IDLE_STANCE'].includes(entry.rule)
+      ))
+    }
+    const isLine = ['OL', 'G', 'T', 'LT', 'LG', 'RG', 'RT'].includes(role)
+    return puntPool.filter((entry) => {
+      if (['ST_SNAP__SNAP_BALL', 'ST_SNAP__RECEIVE_SNAP', 'ST_KICK__PUNT|HANGTIME=4'].includes(entry.rule)) return false
+      if (isLine && ['PRE_SNAP__LEFT_STANCE', 'PRE_SNAP__RIGHT_STANCE', 'PRE_SNAP__ATHLETIC_STANCE', 'PRE_SNAP__IDLE_STANCE'].includes(entry.rule)) return false
+      if (!isLine && entry.rule === 'PRE_SNAP__LINEMAN_STANCE') return false
+      return true
     })
   }
 
@@ -381,7 +501,7 @@ export function simulatorRulesForContext({ parentCategory, category, perspective
     }
   }
 
-  const unitRules = SIMULATOR_RULE_CATALOG.filter((entry) => entry.unit === unit || entry.unit === 'shared')
+  const unitRules = SIMULATOR_RULE_CATALOG.filter((entry) => !entry.patFgOnly && (entry.unit === unit || entry.unit === 'shared'))
   if (!filterByPosition || !role) return { unit, role, rules: unitRules }
 
   const matchingRoles = role === 'DB' && unit === 'defense'

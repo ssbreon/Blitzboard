@@ -100,7 +100,9 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
     'KICK_FIELD_GOAL',
     'ST_KICK__KICKOFF|trajectory=high',
     'ST_KICK__KICKOFF|trajectory=low',
+    'ST_KICK__PUNT|hangtime=4',
     'ST_RETURN_KICK',
+    'PRE_SNAP__FG_HOLDER_STANCE',
   ].join('\n')), [
     { trigger: 'OFF_SNAP', action: 'SNAP_BALL', params: {}, raw: 'SNAP_BALL' },
     { trigger: 'OFF_BLOCK', action: 'ZONE_BLOCK_RIGHT', params: {}, raw: 'OFF_BLOCK__ZONE_BLOCK_RIGHT' },
@@ -115,7 +117,9 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
     { trigger: 'ST_KICK', action: 'KICK_FIELD_GOAL', params: {}, raw: 'KICK_FIELD_GOAL' },
     { trigger: 'ST_KICK', action: 'KICKOFF', params: { TRAJECTORY: 'high' }, raw: 'ST_KICK__KICKOFF|trajectory=high' },
     { trigger: 'ST_KICK', action: 'KICKOFF', params: { TRAJECTORY: 'low' }, raw: 'ST_KICK__KICKOFF|trajectory=low' },
+    { trigger: 'ST_KICK', action: 'PUNT', params: { HANGTIME: '4' }, raw: 'ST_KICK__PUNT|hangtime=4' },
     { trigger: 'ST_RETURN', action: 'RETURN_KICK', params: {}, raw: 'ST_RETURN_KICK' },
+    { trigger: 'PRE_SNAP', action: 'FG_HOLDER_STANCE', params: {}, raw: 'PRE_SNAP__FG_HOLDER_STANCE' },
   ])
   assert.deepEqual(parseSimulatorRules('CUSTOM_NOTE'), [
     { trigger: 'CUSTOM', action: 'CUSTOM_NOTE', params: {}, raw: 'CUSTOM_NOTE' },
@@ -151,7 +155,7 @@ test('simulatorRulesForContext filters by unit and player position and appendSim
   const punter = simulatorRulesForContext({ parentCategory: 'Special Teams', selectedMarker: { label: 'P' } })
   assert.equal(punter.unit, 'specialTeams')
   assert.equal(punter.role, 'P')
-  assert.ok(punter.rules.some((r) => r.rule === 'ST_KICK__PUNT'))
+  assert.ok(punter.rules.some((r) => r.rule === 'ST_KICK__PUNT|HANGTIME=4'))
   assert.ok(punter.rules.some((r) => r.rule === 'PRE_SNAP__ATHLETIC_STANCE'))
 
   const first = appendSimulatorRule('', 'OFF_SNAP__RECEIVE_SNAP')
@@ -389,6 +393,7 @@ test('special teams cheat sheets split Kickoff/Onside/Return/Hands Team and PAT/
       selectedMarker: { label: 'H', team: 'offense' },
     }).rules.map((r) => r.rule)
     assert.ok(holderRules.includes('ST_SNAP__RECEIVE_SNAP'), category)
+    assert.ok(holderRules.includes('PRE_SNAP__FG_HOLDER_STANCE'), category)
 
     const fgKickerRules = simulatorRulesForContext({
       parentCategory: 'Special Teams',
@@ -413,6 +418,50 @@ test('special teams cheat sheets split Kickoff/Onside/Return/Hands Team and PAT/
     assert.ok(blockRushRules.includes('DEF_VS_PASS__PASS_RUSH_SPEED'), category)
     assert.ok(blockRushRules.includes('DEF_BLOCK_DESTRUCT__BOX'), category)
   }
+
+  for (const category of ['Punt', 'Punt Return']) {
+    const punterRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'P', team: 'offense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(punterRules.includes('ST_SNAP__RECEIVE_SNAP'), category)
+    assert.ok(punterRules.includes('ST_KICK__PUNT|HANGTIME=4'), category)
+    assert.ok(!punterRules.some((r) => r.includes('KICKOFF') || r.includes('KICK_FIELD_GOAL')), category)
+
+    const puntCoverRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'LT', team: 'offense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(puntCoverRules.includes('ST_BLOCK__BLOCK_AND_RELEASE|SECONDS=1.5'), category)
+    assert.ok(puntCoverRules.includes('ST_BLOCK__PASS_BLOCK'), category)
+    assert.ok(puntCoverRules.includes('ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE'), category)
+    assert.ok(puntCoverRules.includes('DEF_BLOCK_DESTRUCT__SPILL'), category)
+    assert.ok(puntCoverRules.includes('DEF_VS_RUN__FIT_INSIDE_OUT_TACKLE'), category)
+    assert.ok(!puntCoverRules.some((r) => r.includes('KICKOFF') || r.includes('KICK_FIELD_GOAL')), category)
+
+    const puntRusherRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'E', team: 'defense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(puntRusherRules.includes('DEF_VS_PASS__PASS_RUSH_SPEED'), category)
+    assert.ok(puntRusherRules.includes('OFF_BLOCK__ISO_BLOCK'), category)
+    assert.ok(!puntRusherRules.some((r) => r.includes('KICKOFF') || r.includes('KICK_FIELD_GOAL')), category)
+
+    const puntReturnerRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'R', team: 'defense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(puntReturnerRules.includes('ST_RETURN__RETURN_KICK'), category)
+    assert.ok(!puntReturnerRules.some((r) => r.includes('KICKOFF') || r.includes('KICK_FIELD_GOAL')), category)
+  }
+
+  assert.ok(!simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'RB' }, filterByPosition: false }).rules.some((r) => r.rule === 'PRE_SNAP__FG_HOLDER_STANCE'))
+  assert.ok(!simulatorRulesForContext({ parentCategory: 'Special Teams', category: 'Punt', selectedMarker: { label: 'P' }, filterByPosition: false }).rules.some((r) => r.rule === 'PRE_SNAP__FG_HOLDER_STANCE'))
+  assert.ok(!simulatorRulesForContext({ parentCategory: 'Special Teams', category: 'Kickoff', selectedMarker: { label: 'K' }, filterByPosition: false }).rules.some((r) => r.rule === 'PRE_SNAP__FG_HOLDER_STANCE'))
 })
 
 test('applied simulator rules recognize edited parameters and distinguish catalog variants', () => {
@@ -431,6 +480,12 @@ test('applied simulator rules recognize edited parameters and distinguish catalo
   const linemanRules = simulatorRulesForContext({ parentCategory: 'Offense', selectedMarker: { label: 'OL' } }).rules
   assert.ok(!appliedSimulatorRules('OFF_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE', linemanRules).has('OFF_BLOCK__PASS_BLOCK'))
   assert.equal(appliedSimulatorRules('', entries).size, 0)
+
+  const stRules = simulatorRulesForContext({ parentCategory: 'Special Teams', category: 'Punt', selectedMarker: { label: 'PP', team: 'offense' } }).rules
+  const stApplied = appliedSimulatorRules('ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE', stRules)
+  assert.ok(stApplied.has('ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE'))
+  assert.ok(!stApplied.has('ST_BLOCK__PASS_BLOCK'))
+  assert.equal(removeSimulatorRule('ST_BLOCK__PASS_BLOCK\nST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE', 'ST_BLOCK__PASS_BLOCK|AFTER_PATH=TRUE'), 'ST_BLOCK__PASS_BLOCK\n')
 })
 
 test('removing an applied rule preserves comments, other rules and pass-block variants', () => {

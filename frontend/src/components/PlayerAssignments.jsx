@@ -15,7 +15,12 @@ function simulatorRulesPlaceholder(parentCategory, category, markerTeam) {
         ? 'DEF_VS_PASS__PASS_RUSH_SPEED\nDEF_VS_PASS__RUSH_CONTAIN\nDEF_BLOCK_DESTRUCT__BOX'
         : 'ST_SNAP__SNAP_BALL\nST_SNAP__RECEIVE_SNAP\nST_KICK__KICK_FIELD_GOAL'
     }
-    return 'ST_SNAP__SNAP_BALL\nST_KICK__PUNT\nST_BLOCK__PASS_BLOCK'
+    if (['Punt', 'Punt Return'].includes(category)) {
+      return markerTeam === 'defense'
+        ? 'ST_RETURN__RETURN_KICK\nDEF_VS_PASS__PASS_RUSH_SPEED\nOFF_BLOCK__ISO_BLOCK'
+        : 'ST_SNAP__SNAP_BALL\nST_BLOCK__BLOCK_AND_RELEASE|SECONDS=1.5\nDEF_VS_RUN__FIT_INSIDE_OUT_TACKLE'
+    }
+    return 'ST_SNAP__SNAP_BALL\nST_KICK__PUNT|HANGTIME=4\nST_BLOCK__PASS_BLOCK'
   }
   const effectiveTeam = markerTeam || (parentCategory === 'Defense' ? 'defense' : 'offense')
   if (effectiveTeam === 'offense') {
