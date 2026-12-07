@@ -1818,21 +1818,64 @@ html.is-drilling-through * {
 }
 
 .about-dialog {
-  width: min(420px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
 }
 
 .about-dialog-content {
-  padding: 4px 0;
+  display: grid;
+  gap: 18px;
+  padding: 6px 0 2px;
   text-align: center;
 
   p {
     margin: 0;
     line-height: 1.55;
   }
+}
 
-  p + p {
-    margin-top: 16px;
+.about-product {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+
+  > .about-blitzboard-mark {
+    width: 44px;
+    height: 44px;
   }
+}
+
+.about-product-name {
+  max-width: 330px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.about-version {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.about-mission {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--form-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(10, 25, 47, 0.08);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.about-company {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .about-support {

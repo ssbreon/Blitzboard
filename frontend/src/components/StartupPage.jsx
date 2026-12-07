@@ -1,6 +1,6 @@
 /*
  * Blitzboard Studio
- * Copyright (c) 2027 Happy Valley Digital LLC
+ * Copyright (c) 2027 Seventh Star Technologies LLC
  * All Rights Reserved
  */
 import { useEffect, useRef, useState } from 'react'
@@ -151,7 +151,7 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
       </fieldset>
     </section>}
     <footer className="startup-copyright">
-      <div>© 2027 Happy Valley Digital LLC. All Rights Reserved.</div>
+      <div>© 2027 Seventh Star Technologies LLC. All Rights Reserved.</div>
     </footer>
     {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
   </main>

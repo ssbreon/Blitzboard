@@ -1,6 +1,6 @@
 /*
  * Blitzboard Studio
- * Copyright (c) 2027 Happy Valley Digital LLC
+ * Copyright (c) 2027 Seventh Star Technologies LLC
  * All Rights Reserved
  */
 import { useEffect } from 'react'
@@ -21,14 +21,20 @@ export function AboutDialog({ onClose }) {
       <h2 id="about-dialog-title"><Info size={22} aria-hidden="true" />Blitzboard Studio</h2>
       <DialogCloseButton onClick={onClose} />
       <div className="about-dialog-content">
-        <p>Version 1.0</p>
-        <p>© 2027 Happy Valley Digital LLC</p>
-        <p>Football Coaching, Playbook,<br />Scouting and Game Planning Software</p>
+        <div className="about-product">
+          <img className="about-blitzboard-mark" src="/blitzboard-mark.svg" alt="" aria-hidden="true" />
+          <p className="about-product-name">Football Coaching, Playbook,<br />Scouting and Game Planning Software</p>
+          <p className="about-version">Version 1.0</p>
+        </div>
+        <div className="about-mission">
+          <p>Named for the stars used for navigation, our mission is to build software that helps organizations find direction and make better decisions.</p>
+          <p className="about-company">© 2027 Seventh Star Technologies LLC</p>
+        </div>
       </div>
       <section className="about-support" aria-labelledby="about-support-title">
         <h3 id="about-support-title">Contact Technical Support</h3>
         <p>For help with Blitzboard Studio, email our technical support team.</p>
-        <a href="mailto:breontechllc@hotmail.com">breontechllc@hotmail.com</a>
+        <a href="mailto:support@blitzboardstudio.com">support@blitzboardstudio.com</a>
       </section>
       <footer className="dialog-actions">
         <button type="button" className="dialog-create primary-button" onClick={onClose}>Close</button>
