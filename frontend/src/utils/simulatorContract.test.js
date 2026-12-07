@@ -108,3 +108,59 @@ test('buildSimulationPayload exports chained dtb drawings attached via blockId u
     },
   ])
 })
+
+test('buildSimulationPayload exports category, field.lengthYards, and coverage path anchored to motion', () => {
+  const payload = buildSimulationPayload({
+    record: { id: 'play-ko', name: 'Deep Kickoff', parentCategory: 'Special Teams', category: 'Kickoff' },
+    perspective: 'Offense on bottom',
+    losPercent: 81.25,
+    fieldLengthYards: 80,
+    markers: [
+      {
+        id: 'k-1',
+        label: 'K',
+        team: 'offense',
+        x: 50,
+        y: 87.5,
+        simulatorRules: 'ST_KICK__KICKOFF|TRAJECTORY=HIGH',
+      },
+    ],
+    drawings: {
+      motion: [
+        {
+          id: 'mot-1',
+          anchorId: 'k-1',
+          points: [{ dx: 0, dy: -6.25 }],
+        },
+      ],
+      coverage: [
+        {
+          id: 'cov-1',
+          motionId: 'mot-1',
+          points: [{ dx: -15, dy: -68.75 }],
+        },
+      ],
+    },
+  })
+
+  assert.equal(payload.category, 'Kickoff')
+  assert.equal(payload.field.lengthYards, 80)
+  assert.deepEqual(payload.players[0].drawnPaths, [
+    {
+      id: 'mot-1',
+      type: 'motion',
+      points: [
+        { xPercent: 50, yPercent: 87.5 },
+        { xPercent: 50, yPercent: 81.25 },
+      ],
+    },
+    {
+      id: 'cov-1',
+      type: 'coverage',
+      points: [
+        { xPercent: 50, yPercent: 81.25 },
+        { xPercent: 35, yPercent: 12.5 },
+      ],
+    },
+  ])
+})

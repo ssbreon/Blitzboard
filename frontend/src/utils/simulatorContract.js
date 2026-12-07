@@ -27,8 +27,10 @@ function resolveDrawingRootAnchorId(drawing, drawings, seen = new Set()) {
  */
 export function buildSimulationPayload({
   record = {},
+  category,
   perspective = '',
   losPercent = 60,
+  fieldLengthYards,
   markers = [],
   drawings = {},
 }) {
@@ -61,10 +63,12 @@ export function buildSimulationPayload({
     playId: record.id || '',
     playName: record.name || '',
     parentCategory: record.parentCategory || '',
+    category: category ?? record.category ?? '',
     perspective,
     losPercent,
     field: {
       widthYards: 53.33,
+      ...(Number.isFinite(fieldLengthYards) && fieldLengthYards > 0 ? { lengthYards: fieldLengthYards } : {}),
     },
     players: (markers || []).map((marker) => {
       const simulatorRulesRaw = typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''

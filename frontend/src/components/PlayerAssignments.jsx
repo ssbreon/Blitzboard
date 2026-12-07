@@ -3,8 +3,18 @@ import { createPortal } from 'react-dom'
 import { BookOpen, Check, ChevronDown, ClipboardList, ExternalLink, GripVertical, PanelBottom, Plus, X } from 'lucide-react'
 import { appendSimulatorRule, appliedSimulatorRules, assignmentMarkerLabel, assignmentPanelPosition, assignmentPopoverPlayers, assignmentTeam, removeSimulatorRule, simulatorRulesForContext } from '../utils/playerAssignments'
 
-function simulatorRulesPlaceholder(parentCategory, markerTeam) {
+function simulatorRulesPlaceholder(parentCategory, category, markerTeam) {
   if (parentCategory === 'Special Teams') {
+    if (['Kickoff', 'Onside Kick', 'Kickoff Return', 'Hands Team'].includes(category)) {
+      return markerTeam === 'defense'
+        ? 'ST_RETURN__RETURN_KICK\nOFF_BLOCK__ISO_BLOCK\nOFF_BLOCK__KICKOUT_BLOCK_RIGHT'
+        : 'ST_KICK__KICKOFF|TRAJECTORY=HIGH\nDEF_BLOCK_DESTRUCT__SPILL\nDEF_VS_RUN__FIT_INSIDE_OUT_TACKLE'
+    }
+    if (['PAT/FG', 'PAT/FG Block'].includes(category)) {
+      return markerTeam === 'defense'
+        ? 'DEF_VS_PASS__PASS_RUSH_SPEED\nDEF_VS_PASS__RUSH_CONTAIN\nDEF_BLOCK_DESTRUCT__BOX'
+        : 'ST_SNAP__SNAP_BALL\nST_SNAP__RECEIVE_SNAP\nST_KICK__KICK_FIELD_GOAL'
+    }
     return 'ST_SNAP__SNAP_BALL\nST_KICK__PUNT\nST_BLOCK__PASS_BLOCK'
   }
   const effectiveTeam = markerTeam || (parentCategory === 'Defense' ? 'defense' : 'offense')
@@ -14,7 +24,7 @@ function simulatorRulesPlaceholder(parentCategory, markerTeam) {
   return 'DEF_READ_RUN_PASS__READ_STEP_FOOTWORK\nDEF_VS_RUN__FIT_INSIDE_OUT_TACKLE\nDEF_VS_PASS__UNDERNEATH_PASS_DROP'
 }
 
-export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open, markers, selectedMarkerId, parentCategory, perspective, readOnly, saving, undocked, onUndockedChange, onOpenChange, onSelectMarker, onChange, onAlignmentChange, onSimulatorRulesChange }) {
+export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open, markers, selectedMarkerId, parentCategory, category, perspective, readOnly, saving, undocked, onUndockedChange, onOpenChange, onSelectMarker, onChange, onAlignmentChange, onSimulatorRulesChange }) {
   const [position, setPosition] = useState({ x: 12, y: 12 })
   const [popoverPosition, setPopoverPosition] = useState({ left: 12, top: 12, pointerX: 32, pointerSide: 'bottom' })
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false)
@@ -37,7 +47,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
   const activeTeam = assignmentTeam(parentCategory, perspective)
   const rows = assignmentPopoverPlayers(markers, parentCategory, perspective)
   const selectedMarker = rows.find((marker) => marker.id === selectedMarkerId) || rows[0] || null
-  const cheatSheet = simulatorRulesForContext({ parentCategory, perspective, selectedMarker, filterByPosition })
+  const cheatSheet = simulatorRulesForContext({ parentCategory, category, perspective, selectedMarker, filterByPosition })
   const appliedRules = appliedSimulatorRules(selectedMarker?.simulatorRules, cheatSheet.rules)
 
   useLayoutEffect(() => {
@@ -332,7 +342,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
                       <textarea
                         id={`${id}-${marker.id}-simulator-rules`}
                         aria-label={`${label} simulator rules`}
-                        placeholder={simulatorRulesPlaceholder(parentCategory, markerTeam)}
+                        placeholder={simulatorRulesPlaceholder(parentCategory, category, markerTeam)}
                         value={typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''}
                         rows={3}
                         maxLength={2000}

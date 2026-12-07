@@ -98,6 +98,9 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
     'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5',
     'LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2',
     'KICK_FIELD_GOAL',
+    'ST_KICK__KICKOFF|trajectory=high',
+    'ST_KICK__KICKOFF|trajectory=low',
+    'ST_RETURN_KICK',
   ].join('\n')), [
     { trigger: 'OFF_SNAP', action: 'SNAP_BALL', params: {}, raw: 'SNAP_BALL' },
     { trigger: 'OFF_BLOCK', action: 'ZONE_BLOCK_RIGHT', params: {}, raw: 'OFF_BLOCK__ZONE_BLOCK_RIGHT' },
@@ -110,6 +113,9 @@ test('simulator rules follow marker IDs and parse trigger/action/params directiv
     { trigger: 'OFF_QB_READ', action: 'TIMED_PASS', params: { TARGET: 'Z', SECONDS: '1.5' }, raw: 'OFF_QB_READ__TIMED_PASS|TARGET=Z|SECONDS=1.5' },
     { trigger: 'OFF_QB_READ', action: 'LOOK_FOR_PASS_AFTER_SECONDS', params: { SECONDS: '1.2' }, raw: 'LOOK_FOR_PASS_AFTER_SECONDS|SECONDS=1.2' },
     { trigger: 'ST_KICK', action: 'KICK_FIELD_GOAL', params: {}, raw: 'KICK_FIELD_GOAL' },
+    { trigger: 'ST_KICK', action: 'KICKOFF', params: { TRAJECTORY: 'high' }, raw: 'ST_KICK__KICKOFF|trajectory=high' },
+    { trigger: 'ST_KICK', action: 'KICKOFF', params: { TRAJECTORY: 'low' }, raw: 'ST_KICK__KICKOFF|trajectory=low' },
+    { trigger: 'ST_RETURN', action: 'RETURN_KICK', params: {}, raw: 'ST_RETURN_KICK' },
   ])
   assert.deepEqual(parseSimulatorRules('CUSTOM_NOTE'), [
     { trigger: 'CUSTOM', action: 'CUSTOM_NOTE', params: {}, raw: 'CUSTOM_NOTE' },
@@ -336,6 +342,77 @@ test('offensive cheat sheet groups C into OL, filters OL/WR/QB rules, and combin
     assert.ok(!teRuleSet.has('PRE_SNAP__IDLE_STANCE'), `${label} should exclude PRE_SNAP__IDLE_STANCE`)
   }
   assert.equal(simulatorRulesForContext({ parentCategory: 'Special Teams', selectedMarker: { label: 'H' } }).role, 'H')
+})
+
+test('special teams cheat sheets split Kickoff/Onside/Return/Hands Team and PAT/FG roles properly', () => {
+  for (const category of ['Kickoff', 'Onside Kick', 'Kickoff Return', 'Hands Team']) {
+    const kickerRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'K', team: 'offense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(kickerRules.includes('ST_KICK__KICKOFF|TRAJECTORY=HIGH'), category)
+    assert.ok(kickerRules.includes('ST_KICK__KICKOFF|TRAJECTORY=LOW'), category)
+    assert.ok(kickerRules.includes('ST_KICK__KICK_FIELD_GOAL'), category)
+
+    const coverageRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'L3', team: 'offense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(coverageRules.includes('DEF_BLOCK_DESTRUCT__SPILL'), category)
+    assert.ok(coverageRules.includes('DEF_VS_RUN__FIT_INSIDE_OUT_TACKLE'), category)
+    assert.ok(!coverageRules.includes('ST_KICK__KICKOFF|TRAJECTORY=HIGH'), category)
+
+    const returnerRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'R1', team: 'defense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(returnerRules.includes('ST_RETURN__RETURN_KICK'), category)
+    assert.ok(returnerRules.includes('OFF_BLOCK__ISO_BLOCK'), category)
+
+    const returnBlockerRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'T', team: 'defense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(returnBlockerRules.includes('PRE_SNAP__ATHLETIC_STANCE'), category)
+    assert.ok(returnBlockerRules.includes('ST_RETURN__RETURN_KICK'), category)
+    assert.ok(returnBlockerRules.includes('OFF_BLOCK__ZONE_BLOCK_RIGHT'), category)
+  }
+
+  for (const category of ['PAT/FG', 'PAT/FG Block']) {
+    const holderRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'H', team: 'offense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(holderRules.includes('ST_SNAP__RECEIVE_SNAP'), category)
+
+    const fgKickerRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'K', team: 'offense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(fgKickerRules.includes('ST_KICK__KICK_FIELD_GOAL'), category)
+
+    const fgLineRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'LG', team: 'offense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(fgLineRules.includes('ST_BLOCK__PASS_BLOCK'), category)
+    assert.ok(fgLineRules.includes('OFF_BLOCK__DOWN_BLOCK_RIGHT'), category)
+
+    const blockRushRules = simulatorRulesForContext({
+      parentCategory: 'Special Teams',
+      category,
+      selectedMarker: { label: 'E', team: 'defense' },
+    }).rules.map((r) => r.rule)
+    assert.ok(blockRushRules.includes('DEF_VS_PASS__PASS_RUSH_SPEED'), category)
+    assert.ok(blockRushRules.includes('DEF_BLOCK_DESTRUCT__BOX'), category)
+  }
 })
 
 test('applied simulator rules recognize edited parameters and distinguish catalog variants', () => {

@@ -2840,8 +2840,10 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           open={simulatorOpen}
           onClose={() => setSimulatorOpen(false)}
           record={record}
+          category={category}
           perspective={perspective}
           losPercent={losPercent}
+          fieldLengthYards={fieldWindow.yards}
           markers={markers}
           drawings={drawings}
         />
@@ -2857,6 +2859,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           selectedMarkerId={selectedId}
           onSelectMarker={selectAssignmentMarker}
           parentCategory={record.parentCategory}
+          category={category}
           perspective={perspective}
           readOnly={readOnly}
           saving={saving}

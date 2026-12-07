@@ -12,7 +12,7 @@ const PLAYBACK_SPEEDS = [0.5, 1, 1.5]
  * Communicates with the embedded Unity build over `window.postMessage` and also
  * lets coaches copy or download the v1.0 play JSON for Unity Editor testing.
  */
-export function SimulatorViewer({ open, onClose, record, perspective, losPercent, markers, drawings }) {
+export function SimulatorViewer({ open, onClose, record, category, perspective, losPercent, fieldLengthYards, markers, drawings }) {
   const iframeRef = useRef(null)
   const optionsMenuRef = useRef(null)
   const isScrubbingRef = useRef(false)
@@ -27,8 +27,8 @@ export function SimulatorViewer({ open, onClose, record, perspective, losPercent
   const [optionsMenuOpen, setOptionsMenuOpen] = useState(false)
 
   const payload = useMemo(
-    () => buildSimulationPayload({ record, perspective, losPercent, markers, drawings }),
-    [record, perspective, losPercent, markers, drawings],
+    () => buildSimulationPayload({ record, category, perspective, losPercent, fieldLengthYards, markers, drawings }),
+    [record, category, perspective, losPercent, fieldLengthYards, markers, drawings],
   )
   const payloadJson = useMemo(() => JSON.stringify(payload, null, 2), [payload])
 

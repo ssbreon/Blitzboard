@@ -92,7 +92,10 @@ const ACTION_TO_TRIGGER = {
   LOOK_FOR_PASS_AFTER_CUT: 'OFF_QB_READ',
   // Special Teams
   KICK_FIELD_GOAL: 'ST_KICK',
+  KICKOFF: 'ST_KICK',
   PUNT: 'ST_KICK',
+  RETURN_KICK: 'ST_RETURN',
+  ST_RETURN_KICK: 'ST_RETURN',
   // Defense
   READ_STEP_FOOTWORK: 'DEF_READ_RUN_PASS',
   POWER_STEP_FOOTWORK: 'DEF_READ_RUN_PASS',
@@ -139,10 +142,11 @@ export function parseSimulatorRules(raw) {
     .map((line) => {
       const [head, ...paramParts] = line.split('|')
       const separatorIndex = head.indexOf('__')
-      const action = (separatorIndex > 0 ? head.slice(separatorIndex + 2) : head).trim().toUpperCase()
+      const rawAction = (separatorIndex > 0 ? head.slice(separatorIndex + 2) : head).trim().toUpperCase()
+      const action = rawAction === 'ST_RETURN_KICK' ? 'RETURN_KICK' : rawAction
       let trigger = separatorIndex > 0
         ? head.slice(0, separatorIndex).trim().toUpperCase()
-        : (ACTION_TO_TRIGGER[action] || 'CUSTOM')
+        : (ACTION_TO_TRIGGER[rawAction] || ACTION_TO_TRIGGER[action] || 'CUSTOM')
       trigger = LEGACY_TRIGGER_ALIASES[trigger] || trigger
 
       const params = {}
@@ -222,8 +226,11 @@ export const SIMULATOR_RULE_CATALOG = [
   // --- Special Teams ---
   { unit: 'specialTeams', category: 'Special Teams', roles: ['C', 'LS'], rule: 'ST_SNAP__SNAP_BALL', description: 'Long snap to punter or holder' },
   { unit: 'specialTeams', category: 'Special Teams', roles: ['P', 'H'], rule: 'ST_SNAP__RECEIVE_SNAP', description: 'Catch long snap for punt or hold' },
-  { unit: 'specialTeams', category: 'Special Teams', roles: ['K'], rule: 'ST_KICK__KICK_FIELD_GOAL', description: 'Approach & kick field goal / PAT' },
+  { unit: 'specialTeams', category: 'Special Teams', roles: ['K'], rule: 'ST_KICK__KICKOFF|TRAJECTORY=HIGH', description: 'Kickoff approach & high-arcing deep kick' },
+  { unit: 'specialTeams', category: 'Special Teams', roles: ['K'], rule: 'ST_KICK__KICKOFF|TRAJECTORY=LOW', description: 'Kickoff approach & low line-drive / onside kick' },
+  { unit: 'specialTeams', category: 'Special Teams', roles: ['K'], rule: 'ST_KICK__KICK_FIELD_GOAL', description: 'Approach & kick field goal / PAT (or kickoff)' },
   { unit: 'specialTeams', category: 'Special Teams', roles: ['P'], rule: 'ST_KICK__PUNT', description: 'Two-step punt approach & kick' },
+  { unit: 'specialTeams', category: 'Special Teams', roles: ['R', 'R1', 'R2', 'KR', 'PR', 'RB', 'FB', 'WR'], rule: 'ST_RETURN__RETURN_KICK', description: 'Track kick landing spot, catch kickoff, and return upfield' },
   { unit: 'specialTeams', category: 'Special Teams', roles: ['OL', 'C', 'G', 'T', 'TE', 'FB'], rule: 'ST_BLOCK__PASS_BLOCK', description: 'Protection wall pass-set' },
   // --- Shared ---
   { unit: 'shared', category: 'Shared', roles: [], rule: 'FALLBACK__FOLLOW_DRAWN_PATH', description: 'Follow PlayDesigner drawn route/path' },
@@ -262,11 +269,94 @@ function normalizePositionRole(label, unit) {
   return upper
 }
 
+const KICKOFF_CATEGORIES = new Set(['Kickoff', 'Onside Kick', 'Kickoff Return', 'Hands Team'])
+const PAT_FG_CATEGORIES = new Set(['PAT/FG', 'PAT/FG Block'])
+
+function filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPosition }) {
+  const isShared = (entry) => entry.unit === 'shared'
+  const isSnapOrKick = (entry, allowedRules) => allowedRules.includes(entry.rule)
+
+  if (KICKOFF_CATEGORIES.has(category)) {
+    if (markerTeam === 'defense') {
+      // Return team turns into Offense after the kick: return rule + blocking assignments.
+      const returnPool = SIMULATOR_RULE_CATALOG.filter((entry) => (
+        entry.rule === 'ST_RETURN__RETURN_KICK'
+        || entry.unit === 'offense' && entry.category === 'Blocking'
+        || entry.rule === 'ST_BLOCK__PASS_BLOCK'
+        || isShared(entry)
+      ))
+      if (!filterByPosition || !role) return returnPool
+      const isReturnSpecialist = ['R', 'R1', 'R2', 'KR', 'PR', 'RB', 'FB', 'WR'].includes(role)
+      if (isReturnSpecialist) return returnPool
+      return returnPool.filter((entry) => entry.rule !== 'PRE_SNAP__LINEMAN_STANCE')
+    }
+
+    // Kicking team: K gets ST_KICK__KICKOFF* / ST_KICK__KICK_FIELD_GOAL, all coverage players get Defense assignments.
+    const kickingAllowed = ['ST_KICK__KICKOFF|TRAJECTORY=HIGH', 'ST_KICK__KICKOFF|TRAJECTORY=LOW', 'ST_KICK__KICK_FIELD_GOAL']
+    const kickingPool = SIMULATOR_RULE_CATALOG.filter((entry) => (
+      isSnapOrKick(entry, kickingAllowed)
+      || entry.unit === 'defense'
+      || isShared(entry)
+    ))
+    if (!filterByPosition || !role) return kickingPool
+    if (role === 'K') {
+      return kickingPool.filter((entry) => (
+        isSnapOrKick(entry, kickingAllowed)
+        || entry.category === 'Vs Run'
+        || entry.category === 'Pre-Snap' && !entry.excludeRoles?.includes('K')
+        || entry.unit === 'shared'
+      ))
+    }
+    return kickingPool.filter((entry) => !isSnapOrKick(entry, kickingAllowed))
+  }
+
+  if (PAT_FG_CATEGORIES.has(category)) {
+    if (markerTeam === 'defense') {
+      // PAT/FG Block side: defensive rush, block destruct, run/tackle assignments.
+      const blockDefensePool = SIMULATOR_RULE_CATALOG.filter((entry) => entry.unit === 'defense' || isShared(entry))
+      if (!filterByPosition || !role) return blockDefensePool
+      const mappedRole = role === 'B' ? 'LB' : ['E', 'T', 'NT', 'NG', 'DE', 'DT', 'DL'].includes(role) ? 'DL' : ['C', 'CB', 'FS', 'SS', 'S', 'DB'].includes(role) ? 'DB' : role
+      const matchingRoles = mappedRole === 'DB' ? ['CB', 'S'] : [mappedRole]
+      const matches = blockDefensePool.filter((entry) => {
+        if (entry.excludeRoles?.some((excluded) => matchingRoles.includes(excluded))) return false
+        return entry.roles.length === 0 || matchingRoles.some((matchingRole) => entry.roles.includes(matchingRole))
+      })
+      return matches.length > 0 ? matches : blockDefensePool
+    }
+
+    // PAT/FG kicking team: snap, hold, kick field goal, plus Offense blocking assignments.
+    const patAllowed = ['ST_SNAP__SNAP_BALL', 'ST_SNAP__RECEIVE_SNAP', 'ST_KICK__KICK_FIELD_GOAL', 'ST_BLOCK__PASS_BLOCK']
+    const patPool = SIMULATOR_RULE_CATALOG.filter((entry) => (
+      isSnapOrKick(entry, patAllowed)
+      || (entry.unit === 'offense' && entry.category === 'Blocking')
+      || isShared(entry)
+    ))
+    if (!filterByPosition || !role) return patPool
+    if (role === 'K') {
+      return patPool.filter((entry) => entry.rule === 'ST_KICK__KICK_FIELD_GOAL' || entry.category === 'Pre-Snap' || entry.category === 'Shared')
+    }
+    if (role === 'H') {
+      return patPool.filter((entry) => entry.rule === 'ST_SNAP__RECEIVE_SNAP' || entry.category === 'Pre-Snap' || entry.category === 'Shared')
+    }
+    if (role === 'C' || role === 'LS') {
+      return patPool.filter((entry) => entry.rule === 'ST_SNAP__SNAP_BALL' || entry.rule === 'ST_BLOCK__PASS_BLOCK' || entry.unit === 'offense' && entry.roles.includes('C') || entry.rule === 'PRE_SNAP__LINEMAN_STANCE' || entry.category === 'Shared')
+    }
+    const matchingRoles = role === 'TE' ? ['TE', 'OL', 'WR'] : role === 'F' ? ['FB', 'RB'] : [role]
+    return patPool.filter((entry) => {
+      if (entry.rule === 'ST_KICK__KICK_FIELD_GOAL' || entry.rule === 'ST_SNAP__RECEIVE_SNAP' || entry.rule === 'ST_SNAP__SNAP_BALL') return false
+      if (entry.excludeRoles?.some((excluded) => matchingRoles.includes(excluded))) return false
+      return entry.roles.length === 0 || matchingRoles.some((matchingRole) => entry.roles.includes(matchingRole))
+    })
+  }
+
+  return null
+}
+
 /**
  * Returns Simulator Rule cheat-sheet entries filtered by unit (Offense / Defense / Special Teams)
  * and optionally narrowed to rules relevant to the selected player's position label.
  */
-export function simulatorRulesForContext({ parentCategory, perspective, selectedMarker, filterByPosition = true } = {}) {
+export function simulatorRulesForContext({ parentCategory, category, perspective, selectedMarker, filterByPosition = true } = {}) {
   let unit = 'offense'
   if (parentCategory === 'Special Teams') {
     unit = 'specialTeams'
@@ -279,8 +369,19 @@ export function simulatorRulesForContext({ parentCategory, perspective, selected
     unit = inferredTeam === 'defense' ? 'defense' : 'offense'
   }
 
-  const unitRules = SIMULATOR_RULE_CATALOG.filter((entry) => entry.unit === unit || entry.unit === 'shared')
   const role = normalizePositionRole(selectedMarker?.label || selectedMarker?.originalLabel, unit)
+
+  if (unit === 'specialTeams' && category) {
+    const markerTeam = selectedMarker?.team === 'defense' || selectedMarker?.team === 'offense'
+      ? selectedMarker.team
+      : (assignmentTeam(parentCategory, perspective) || 'offense')
+    const specialTeamsRules = filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPosition })
+    if (specialTeamsRules) {
+      return { unit, role, rules: specialTeamsRules }
+    }
+  }
+
+  const unitRules = SIMULATOR_RULE_CATALOG.filter((entry) => entry.unit === unit || entry.unit === 'shared')
   if (!filterByPosition || !role) return { unit, role, rules: unitRules }
 
   const matchingRoles = role === 'DB' && unit === 'defense'
