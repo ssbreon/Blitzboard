@@ -42,9 +42,8 @@ button:active:not(:disabled):not(:is(.menu-item, .menu-item-radio)) {
 }
 
 .startup-copyright {
-  display: grid;
-  grid-template-columns: minmax(110px, 1fr) minmax(0, auto) minmax(110px, 1fr);
-  align-items: end;
+  display: flex;
+  justify-content: center;
   margin-top: auto;
   padding: 18px 5%;
   color: var(--text);
@@ -52,22 +51,8 @@ button:active:not(:disabled):not(:is(.menu-item, .menu-item-radio)) {
   text-align: center;
 }
 
-.startup-clear-cache {
-  justify-self: start;
-  padding: 2px 4px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-:where(button.startup-clear-cache:not(:disabled)) { box-shadow: none; }
-.startup-clear-cache:disabled { cursor: default; }
-
 .startup-brand {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -81,11 +66,14 @@ button:active:not(:disabled):not(:is(.menu-item, .menu-item-radio)) {
 .startup-brand > img { width: 38px; height: 38px; }
 .startup-brand > span > span { font-weight: 400; }
 .startup-brand .startup-environment {
-  margin-left: auto;
+  margin-left: 0;
   font-size: 12px;
   font-weight: 500;
   color: #d3e2ef;
 }
+.startup-menu-control { position: relative; flex-shrink: 0; margin-left: auto; }
+.startup-menu-control > .hamburger-button { border-color: var(--navy-light); background: var(--navy-light); color: #fff; }
+.startup-menu-dropdown { min-width: 220px; max-width: calc(100vw - 32px); }
 
 .startup-welcome {
   display: flex;
@@ -100,6 +88,19 @@ button:active:not(:disabled):not(:is(.menu-item, .menu-item-radio)) {
 .startup-welcome > div { max-width: 760px; }
 .startup-welcome h1 { margin: 0 0 14px; color: #fff; font-size: 32px; letter-spacing: 0; line-height: 1.2; }
 .startup-welcome p { max-width: 650px; font-size: 16px; line-height: 1.6; }
+.startup-showcase { display: flex; flex: 1; flex-direction: column; padding: 28px 5% 22px; background: var(--input-bg); }
+.startup-showcase-inner { width: 100%; max-width: 1080px; margin: auto; }
+.startup-showcase h2 { margin: 0 0 18px; font-size: 20px; letter-spacing: 0; }
+.startup-showcase-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.startup-showcase-item { min-width: 0; overflow: hidden; border: 1px solid var(--form-border); border-radius: 5px; background: var(--form-bg); }
+.startup-showcase-item > img { display: block; width: 100%; aspect-ratio: 2.25 / 1; object-fit: cover; }
+.startup-showcase-item:nth-child(2) > img { object-position: center 28%; }
+.startup-showcase-copy { padding: 13px 15px 15px; }
+.startup-showcase-copy h3 { margin: 0 0 5px; font-size: 17px; }
+.startup-showcase-copy p { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; }
+.startup-pricing-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; color: var(--navy-light); font-size: 14px; font-weight: 650; text-decoration: none; }
+.startup-pricing-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.startup-pricing-link:focus-visible { outline: 2px solid var(--navy-light); outline-offset: 4px; }
 .startup-membership { max-width: 1080px; margin: 0 auto; padding: 30px 24px; }
 .startup-membership-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
 .startup-membership-heading h2 { font-size: 22px; letter-spacing: 0; }
@@ -123,11 +124,15 @@ button:active:not(:disabled):not(:is(.menu-item, .menu-item-radio)) {
 .startup-sign-in { display: flex; justify-content: flex-end; flex-shrink: 0; }
 .startup-sign-in button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px; }
 @media (max-width: 650px) {
-  .startup-copyright { grid-template-columns: max-content minmax(0, 1fr); gap: 12px; }
   .startup-brand { flex-wrap: wrap; font-size: 19px; }
-  .startup-brand .startup-environment { width: 100%; margin-left: 50px; }
+  .startup-brand .startup-environment { width: auto; margin-left: 0; }
   .startup-welcome { flex-direction: column; align-items: stretch; padding: 28px 20px; }
   .startup-welcome h1 { font-size: 26px; }
+  .startup-showcase { padding: 24px 20px 20px; }
+  .startup-showcase-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .startup-showcase-item { display: grid; grid-template-columns: minmax(110px, 35%) minmax(0, 1fr); align-items: stretch; }
+  .startup-showcase-item > img { height: 100%; min-height: 100px; aspect-ratio: auto; }
+  .startup-showcase-copy { align-self: center; padding: 12px; }
   .startup-membership { padding: 24px 20px; }
   .startup-plans { grid-template-columns: minmax(0, 1fr); }
   .startup-plan { padding: 20px; }
