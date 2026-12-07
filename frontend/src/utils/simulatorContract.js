@@ -1,5 +1,5 @@
 import { parseSimulatorRules } from './playerAssignments.js'
-import { drawingAnchor as resolveDrawingAnchor, flattenDrawings } from './playGeometry.js'
+import { drawingAnchor as resolveDrawingAnchor, fieldZoneForCategory, flattenDrawings } from './playGeometry.js'
 
 export const SIMULATOR_SCHEMA_VERSION = '1.0'
 
@@ -28,8 +28,10 @@ function resolveDrawingRootAnchorId(drawing, drawings, seen = new Set()) {
 export function buildSimulationPayload({
   record = {},
   category,
+  fieldZone,
   perspective = '',
   losPercent = 60,
+  losYards,
   fieldLengthYards,
   markers = [],
   drawings = {},
@@ -58,17 +60,22 @@ export function buildSimulationPayload({
     pathsByMarkerId.set(ownerAnchorId, list)
   }
 
+  const resolvedCategory = category ?? record.category ?? ''
+  const resolvedFieldZone = fieldZoneForCategory(resolvedCategory, fieldZone ?? record.fieldZone)
+
   return {
     schemaVersion: SIMULATOR_SCHEMA_VERSION,
     playId: record.id || '',
     playName: record.name || '',
     parentCategory: record.parentCategory || '',
-    category: category ?? record.category ?? '',
+    category: resolvedCategory,
+    fieldZone: resolvedFieldZone,
     perspective,
     losPercent,
     field: {
       widthYards: 53.33,
       ...(Number.isFinite(fieldLengthYards) && fieldLengthYards > 0 ? { lengthYards: fieldLengthYards } : {}),
+      ...(Number.isFinite(losYards) ? { losYards } : {}),
     },
     players: (markers || []).map((marker) => {
       const simulatorRulesRaw = typeof marker.simulatorRules === 'string' ? marker.simulatorRules : ''

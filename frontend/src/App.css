@@ -8607,6 +8607,10 @@ html.is-drilling-through * {
   gap: 8px;
 }
 
+.simulator-viewer-playback .primary-button {
+  min-width: 90px;
+}
+
 .simulator-viewer-title h2 {
   display: flex;
   align-items: center;

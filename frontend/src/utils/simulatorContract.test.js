@@ -164,3 +164,26 @@ test('buildSimulationPayload exports category, field.lengthYards, and coverage p
     },
   ])
 })
+
+test('buildSimulationPayload exports fieldZone and field.losYards and enforces Gold Zone for PAT/FG', () => {
+  const redZonePayload = buildSimulationPayload({
+    record: { id: 'play-rz', name: 'Red Zone Fade', parentCategory: 'Offense', category: 'Pass', fieldZone: 'Red Zone' },
+    perspective: 'Offense on bottom',
+    losPercent: 71.43,
+    losYards: 15,
+    fieldLengthYards: 35,
+  })
+  assert.equal(redZonePayload.fieldZone, 'Red Zone')
+  assert.equal(redZonePayload.field.losYards, 15)
+  assert.equal(redZonePayload.field.lengthYards, 35)
+
+  const fgPayload = buildSimulationPayload({
+    record: { id: 'play-fg', name: 'FG Right', parentCategory: 'Special Teams', category: 'PAT/FG', fieldZone: 'Green Zone' },
+    perspective: 'Offense on bottom',
+    losPercent: 57.14,
+    losYards: 5,
+    fieldLengthYards: 35,
+  })
+  assert.equal(fgPayload.fieldZone, 'Gold Zone')
+  assert.equal(fgPayload.field.losYards, 5)
+})

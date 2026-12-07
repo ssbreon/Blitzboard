@@ -2841,8 +2841,10 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           onClose={() => setSimulatorOpen(false)}
           record={record}
           category={category}
+          fieldZone={fieldZoneForCategory(category, fieldZone)}
           perspective={perspective}
           losPercent={losPercent}
+          losYards={fieldWindow.los}
           fieldLengthYards={fieldWindow.yards}
           markers={markers}
           drawings={drawings}
