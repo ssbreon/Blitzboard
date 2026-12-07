@@ -149,6 +149,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const [assignmentsOpen, setAssignmentsOpen] = useState(false)
   const [assignmentsUndocked, setAssignmentsUndocked] = useState(false)
   const [simulatorOpen, setSimulatorOpen] = useState(false)
+  const [simulatorTitle, setSimulatorTitle] = useState('')
   const assignmentsRef = useRef(null)
   const assignmentsAnchorRef = useRef(null)
   const [scoutingTendenciesOpen, setScoutingTendenciesOpen] = useState(false)
@@ -1921,6 +1922,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                         className="menu-item"
                         onClick={() => {
                           setMenuOpen(false)
+                          setSimulatorTitle(activeSlideId ? activeSlideTitle || activeSlide?.title || 'Adjustment' : name || 'Untitled Play')
                           setSimulatorOpen(true)
                         }}
                         disabled={saving || Boolean(removingSlideId)}
@@ -2712,6 +2714,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                     title="Simulate 3D"
                     onClick={() => {
                       if (activeSlideId) activateSlide(null)
+                      setSimulatorTitle(name || 'Untitled Play')
                       setSimulatorOpen(true)
                     }}
                     disabled={saving || Boolean(removingSlideId)}
@@ -2757,6 +2760,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
                       title={`Simulate 3D ${title}`}
                       onClick={() => {
                         if (!isActive) activateSlide(slide.id)
+                        setSimulatorTitle(title)
                         setSimulatorOpen(true)
                       }}
                       disabled={saving || Boolean(removingSlideId)}
@@ -2839,6 +2843,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
         <SimulatorViewer
           open={simulatorOpen}
           onClose={() => setSimulatorOpen(false)}
+          subjectName={simulatorTitle}
           record={record}
           category={category}
           fieldZone={fieldZoneForCategory(category, fieldZone)}

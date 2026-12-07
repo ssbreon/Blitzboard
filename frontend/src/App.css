@@ -1017,6 +1017,7 @@ html.is-drilling-through * {
   justify-content: center;
   text-align: right;
   font-size: 11px;
+  font-weight: 700;
   line-height: 1.15;
   color: var(--text);
   opacity: 0.72;
@@ -5861,7 +5862,11 @@ html.is-drilling-through * {
 
 .slideshow-heading h1 {
   margin: 0;
+  font-family: Oswald, sans-serif;
   font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
   overflow-wrap: anywhere;
   color: inherit;
 }
@@ -5893,6 +5898,9 @@ html.is-drilling-through * {
   padding: 6px 12px;
   background: var(--secondary-button);
   color: var(--text-h);
+  font-family: Oswald, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .slideshow-tabs button[aria-selected='true'] {
