@@ -36,7 +36,7 @@ import {
 export function PlayFieldView({ play, className = '', drawingSizeScale = 1, thumbnail = false }) {
   const drawingMaskId = useId()
   const fieldRef = useRef(null)
-  const [fieldPxSize, setFieldPxSize] = useState({ width: 100, height: 100, markerRadius: 14 })
+  const [fieldPxSize, setFieldPxSize] = useState({ width: 100, height: 100, markerRadius: 14, fontSize: null, fontFamily: null })
   const renderDrawingSizeScale = drawingSizeScale * (thumbnail ? 0.6 : 1)
 
   useEffect(() => {
@@ -46,7 +46,8 @@ export function PlayFieldView({ play, className = '', drawingSizeScale = 1, thum
       const { width, height } = entry.contentRect
       const marker = el.querySelector('.play-designer-marker')
       const markerRadius = marker ? parseFloat(getComputedStyle(marker).width) / 2 : 14
-      if (width > 0 && height > 0) setFieldPxSize({ width, height, markerRadius })
+      const computed = getComputedStyle(el)
+      if (width > 0 && height > 0) setFieldPxSize({ width, height, markerRadius, fontSize: computed.fontSize, fontFamily: computed.fontFamily })
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -144,7 +145,7 @@ export function PlayFieldView({ play, className = '', drawingSizeScale = 1, thum
         >
           <span
             className={`play-designer-text-annotation${annotation.box ? ' boxed' : ''}`}
-            style={{ width: `${textAnnotationWidth(annotation, fieldRef.current)}px`, ...textAnnotationStyle(annotation) }}
+            style={{ width: `${textAnnotationWidth(annotation, fieldPxSize.fontFamily ? fieldPxSize : null)}px`, ...textAnnotationStyle(annotation) }}
           >
             {annotation.text}
           </span>

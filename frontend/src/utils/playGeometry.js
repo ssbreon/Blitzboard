@@ -475,11 +475,11 @@ export function textAnnotationStyle(annotation) {
 
 let measureCanvas = null
 
-export function textAnnotationWidth(annotation, fieldEl) {
+export function textAnnotationWidth(annotation, fieldElOrStyle) {
   if (!measureCanvas) measureCanvas = document.createElement('canvas')
   const context = measureCanvas.getContext('2d')
-  if (!context || !fieldEl) return 150
-  const style = window.getComputedStyle(fieldEl)
+  if (!context || !fieldElOrStyle) return 150
+  const style = fieldElOrStyle.nodeType ? window.getComputedStyle(fieldElOrStyle) : fieldElOrStyle
   const fontSize = annotation.fontSize ? `${annotation.fontSize}px` : style.fontSize
   context.font = `${annotation.italic ? 'italic ' : ''}${annotation.bold ? '700 ' : ''}${fontSize} ${style.fontFamily}`
   if (!annotation.text) return 134

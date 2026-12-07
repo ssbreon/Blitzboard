@@ -5,8 +5,8 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Clock3, Copy, Dumbbell, FolderOpen, GripVertical, Link, LoaderCircle, Menu, Plus, Printer, RefreshCw, Table2, Trash2, Trophy, Users } from 'lucide-react'
-import { renderCategoryBadge } from './CategoryBadge'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Clock3, Copy, Dumbbell, FolderOpen, GripVertical, Link, LoaderCircle, Menu, Plus, Printer, RefreshCw, Table2, Trash2 } from 'lucide-react'
+import { CategoryBadge } from './CategoryBadge'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { DuplicateItemDialog } from './DuplicateItemDialog'
 import { DialogCloseButton } from './DialogCloseButton'
@@ -15,6 +15,7 @@ import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { PracticeSheet } from './PracticeSheet'
 import { ScheduleView, buildCalendarDays, defaultRelatedGameId, duplicateScheduleEventPayload, practiceGamePlans, practiceGamePlanRange, scheduleMonths, schedulePeriod, scheduleLoadPeriod, shiftScheduleDate } from '../utils/scheduleCalendar'
+import { EVENT_TYPE_ICONS } from '../utils/scheduleEventIcons'
 import { generatedPracticeScriptPayload } from '../utils/gamePlanWorkspace'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -30,14 +31,6 @@ function savedScheduleView() {
 }
 const EVENT_TYPES = ['Practice', 'Film Review', 'Team Meeting', 'Team Meal', 'Other']
 const PRACTICE_DRESSES = ['Full Pads', 'Half Pads', 'Uppers', 'Helmets']
-export const EVENT_TYPE_ICONS = {
-  Game: Trophy,
-  Practice: Dumbbell,
-  'Film Review': ClipboardList,
-  'Team Meeting': Users,
-  'Team Meal': Users,
-  Other: CalendarDays,
-}
 const pad = (value) => String(value).padStart(2, '0')
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 const parseDate = (value) => {
@@ -73,7 +66,7 @@ const scheduleGridColumns = [
   { key: 'startTime', header: 'Time', render: (value) => value ? calendarTime({ startTime: value }) : '—' },
   { key: 'name', header: 'Event', render: (value, event) => event.kind === 'game' ? gameEventLabel(event) : value },
   { key: 'result', header: 'Result', render: (value, event) => event.kind === 'game' && value ? <span className={gameResultClass(value)}>{value}</span> : '—' },
-  { key: 'eventType', header: 'Type', render: (value, event) => renderCategoryBadge(event.kind === 'game' && event.gameSite ? `${value} - ${event.gameSite}` : value) },
+  { key: 'eventType', header: 'Type', render: (value, event) => <CategoryBadge value={event.kind === 'game' && event.gameSite ? `${value} - ${event.gameSite}` : value} /> },
   { key: 'location', header: 'Location', render: (value) => value || '—' },
   { key: 'notes', header: 'Notes', render: (value) => value || '—' },
 ]
@@ -98,18 +91,18 @@ export function ScheduleEventDialog({ api, initialEvent, initialDate, canEdit, c
   const [error, setError] = useState(null)
   const isGame = eventType === 'Game'
   const showRelatedGame = !isGame
+  const relatedLookupKey = showRelatedGame ? `${eventDate}|${initialEvent?.id || ''}` : ''
+  const [prevRelatedLookupKey, setPrevRelatedLookupKey] = useState(relatedLookupKey)
+  if (relatedLookupKey !== prevRelatedLookupKey) {
+    setPrevRelatedLookupKey(relatedLookupKey)
+    setRelatedGames([])
+    if (!showRelatedGame || !initialEvent) setRelatedGameId('')
+    setLoadingRelatedGames(showRelatedGame)
+  }
 
   useEffect(() => {
-    if (!showRelatedGame) {
-      setRelatedGames([])
-      setRelatedGameId('')
-      setLoadingRelatedGames(false)
-      return undefined
-    }
+    if (!showRelatedGame) return undefined
     let active = true
-    setRelatedGames([])
-    if (!initialEvent) setRelatedGameId('')
-    setLoadingRelatedGames(true)
     api.listGamePlans(undefined, undefined, false, initialEvent ? undefined : practiceGamePlanRange(eventDate))
       .then((result) => {
         if (!active) return

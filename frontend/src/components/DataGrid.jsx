@@ -6,7 +6,7 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Archive, ArrowDown, ArrowUp, Check, Folder, FolderOpen, FolderPlus, GripVertical, Info, LoaderCircle, MoreVertical, RefreshCw, Search, ThumbsUp, X } from 'lucide-react'
-import { getCategoryBadgeStyle } from './CategoryBadge'
+import { getCategoryBadgeStyle } from '../utils/categoryBadge'
 import { BreadcrumbCacheContext } from '../utils/breadcrumbCacheContext'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'

@@ -42,13 +42,20 @@ export function SimulatorViewer({ open, onClose, subjectName, record, category, 
   )
   const payloadJson = useMemo(() => JSON.stringify(payload, null, 2), [payload])
 
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setSimReady(false)
+      setSimState('idle')
+      setTimeline({ currentTime: 0, duration: 0 })
+      setWarnings([])
+      setBuildMissing(false)
+    }
+  }
+
   useEffect(() => {
     if (!open) return undefined
-    setSimReady(false)
-    setSimState('idle')
-    setTimeline({ currentTime: 0, duration: 0 })
-    setWarnings([])
-    setBuildMissing(false)
 
     // Probe whether a local WebGL build is present so we can show setup guidance if missing.
     let cancelled = false

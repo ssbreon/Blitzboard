@@ -14,15 +14,15 @@ import { TeamInvitationDialog } from './components/TeamInvitationDialog'
 import { StartupPage } from './components/StartupPage'
 import { LoadingIndicator } from './components/LoadingIndicator'
 import { FreePlanUpgradeBanner } from './components/FreePlanUpgradeBanner'
-import { renderCategoryBadge } from './components/CategoryBadge'
+import { CategoryBadge } from './components/CategoryBadge'
 import { DataGrid } from './components/DataGrid'
 import { GlobalSearch } from './components/GlobalSearch'
 import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog'
 import { DuplicateItemDialog } from './components/DuplicateItemDialog'
 import { DialogCloseButton } from './components/DialogCloseButton'
 import { ErrorDialog, ErrorDialogProvider, ErrorDialogScope } from './components/ErrorDialog'
-import { COLLECTION_CATEGORIES, NewCollectionDialog } from './components/NewCollectionDialog'
-import { NewPlayDialog, playCategoriesForCollection } from './components/NewPlayDialog'
+import { NewCollectionDialog } from './components/NewCollectionDialog'
+import { NewPlayDialog } from './components/NewPlayDialog'
 import { PlayDiagramIcon } from './components/PlayDiagramIcon'
 import { PlayFieldView } from './components/PlayFieldView'
 import { PlayDesigner } from './components/PlayDesigner'
@@ -35,6 +35,7 @@ import { applyPlayerLabelOption, buildMarkersFromTemplate, DEFAULT_PLAY_TEMPLATE
 import { scoutPlayName } from './utils/gamePlanWorkspace'
 import { formatDate } from './utils/formatDate'
 import { BreadcrumbCacheContext } from './utils/breadcrumbCacheContext'
+import { COLLECTION_CATEGORIES, playCategoriesForCollection } from './utils/playDialogOptions'
 import { defaultPlayPerspective, fieldWindowForPlay, fitMarkersToWindow, PLAY_PERSPECTIVES } from './utils/playGeometry'
 import './App.css'
 
@@ -42,7 +43,7 @@ const STATUS_COLUMN = { key: 'recordStatus', header: 'Status', render: (value) =
 
 const GRID_COLUMNS = [
   { key: 'name', header: 'Name' },
-  { key: 'category', header: 'Category', render: renderCategoryBadge },
+  { key: 'category', header: 'Category', render: (value) => <CategoryBadge value={value} /> },
   { key: 'playCount', header: 'Plays' },
   { key: 'updatedAt', header: 'Last Modified', render: formatDate },
 ]
@@ -53,7 +54,7 @@ const PLAYBOOK_GRID_COLUMNS = [GRID_COLUMNS[0], { key: 'year', header: 'Year' },
 const PLAY_GRID_COLUMNS = [
   { key: 'name', header: 'Name' },
   ADJUSTMENTS_COLUMN,
-  { key: 'category', header: 'Category', render: renderCategoryBadge },
+  { key: 'category', header: 'Category', render: (value) => <CategoryBadge value={value} /> },
   { key: 'ownerName', header: 'Owner' },
   { key: 'updatedAt', header: 'Last Modified', render: formatDate },
   STATUS_COLUMN,
@@ -1765,7 +1766,12 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
 
   useEffect(() => {
     let active = true
-    if (storedBreadcrumb?.parent?.id) restoreBreadcrumb(() => active)
+    if (storedBreadcrumb?.parent?.id) {
+      Promise.resolve().then(() => {
+        if (active) return restoreBreadcrumb(() => active)
+        return undefined
+      })
+    }
     return () => { active = false }
   }, [storedBreadcrumb])
 

@@ -36,10 +36,10 @@ jobs:
       API_BASE_URL: ${{ vars.API_BASE_URL }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: inputs.artifact_run_id == ''
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: inputs.artifact_run_id == ''
         with:
           node-version: 24
@@ -73,7 +73,7 @@ jobs:
 
       - name: Test API
         if: inputs.artifact_run_id == ''
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -95,7 +95,7 @@ jobs:
           zip -q -r release/api.zip Data
           node -e 'const fs = require("node:fs"); fs.writeFileSync("release/release.json", JSON.stringify({ environment: process.env.DEPLOY_TARGET, commit: process.env.GITHUB_SHA, apiBaseUrl: process.env.VITE_API_BASE_URL }, null, 2) + "\n")'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.artifact_run_id == ''
         with:
           name: release-${{ inputs.target }}
@@ -103,7 +103,7 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: inputs.artifact_run_id != ''
         with:
           name: release-${{ inputs.target }}
@@ -117,7 +117,7 @@ jobs:
         run: |
           node -e 'const release = JSON.parse(require("node:fs").readFileSync("release/release.json", "utf8")); if (release.environment !== process.env.EXPECTED_TARGET) throw new Error(`Artifact targets ${release.environment}, not ${process.env.EXPECTED_TARGET}`); console.log(`Deploying ${release.commit} to ${release.environment}`)'
 
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

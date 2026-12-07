@@ -10,7 +10,7 @@ import { ErrorDialog } from './ErrorDialog'
 import { ArrowRightLeft, Check, ChevronDown, Circle, ClipboardList, ExternalLink, FlipHorizontal2, FlipVertical2, LayoutGrid, Pencil, Play, Plus, Printer, RotateCcw, Undo2, X } from 'lucide-react'
 import { api as defaultApi } from '../api'
 import { PlayDiagramIcon } from './PlayDiagramIcon'
-import { FIELD_DECORATIONS, FIELD_ORIENTATIONS, playCategoriesForCollection } from './NewPlayDialog'
+import { FIELD_DECORATIONS, FIELD_ORIENTATIONS, playCategoriesForCollection } from '../utils/playDialogOptions'
 import { PrintPreviewDialog } from './PrintPreviewDialog'
 import { PlayerAssignments } from './PlayerAssignments'
 import { ScoutingTendencies } from './ScoutingTendencies'
@@ -168,7 +168,6 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const initialTheme = normalizeThemeId(record.initialTheme)
   const initialScoutingTendencies = Array.isArray(record.initialScoutingTendencies) ? record.initialScoutingTendencies : []
   const [name, setName] = useState(record.name)
-  const etagRef = useRef(record._etag)
   const [error, setError] = useState(null)
   const [markers, setMarkers] = useState(record.initialMarkers || [])
   const [drawings, setDrawings] = useState(normalizeDrawings(record.initialDrawings))
@@ -255,7 +254,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const layoutDropdownRef = useRef(null)
   const [layoutPosition, setLayoutPosition] = useState(null)
   const animationFrameRef = useRef(null)
-  const [fieldPxSize, setFieldPxSize] = useState({ width: 100, height: 100 })
+  const [fieldPxSize, setFieldPxSize] = useState({ width: 100, height: 100, fontSize: null, fontFamily: null })
   const activeTheme = getTheme(theme)
   const themeClass = activeTheme.fieldClass ? ` ${activeTheme.fieldClass}` : ''
   const fieldDecorationClass = fieldDecoration === FIELD_DECORATIONS[0] ? ' no-field-decoration' : ''
@@ -276,7 +275,8 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     // Keep pixel-sized drawing caps and alignment calculations in sync with the responsive field.
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
-      if (width > 0 && height > 0) setFieldPxSize({ width, height })
+      const computed = getComputedStyle(el)
+      if (width > 0 && height > 0) setFieldPxSize({ width, height, fontSize: computed.fontSize, fontFamily: computed.fontFamily })
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -392,7 +392,6 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     setSaving,
     slideDraftsRef,
     handleSave,
-    saveNavigationDrafts,
   } = usePlayDesignerDraft({
     record,
     api,
@@ -2338,7 +2337,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
         })}
         {textAnnotations.map((annotation) => {
           const isSelected = annotation.id === selectedTextId
-          const annotationWidth = textAnnotationWidth(annotation, fieldRef.current)
+          const annotationWidth = textAnnotationWidth(annotation, fieldPxSize.fontFamily ? fieldPxSize : null)
           return (
             <div
               key={annotation.id}

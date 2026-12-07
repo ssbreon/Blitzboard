@@ -4,21 +4,11 @@ import { DEFAULT_THEME_ID, PLAY_THEMES } from '../utils/themes'
 import { DEFAULT_FIELD_ZONE, defaultPlayPerspective, FIELD_ZONE_LABELS, FIELD_ZONES, fieldWindowForPlay, fieldZoneForCategory, fieldZoneOptionDisabled, fitMarkersToWindow, KICKING_PLAY_CATEGORIES, PLAY_PERSPECTIVES } from '../utils/playGeometry'
 import { DialogCloseButton } from './DialogCloseButton'
 import { PlayFieldView } from './PlayFieldView'
+import { FIELD_DECORATIONS, FIELD_ORIENTATIONS, PLAY_CATEGORIES, PLAYER_LABEL_OPTIONS, SPECIAL_TEAMS_PLAY_CATEGORIES } from '../utils/playDialogOptions'
 
-export const OFFENSE_PLAY_CATEGORIES = ['Formation', 'Shift/Motion', 'Run', 'Pass', 'Play-Action Pass', 'RPO', 'Gadget', 'Generic']
-export const PLAY_CATEGORIES = ['Front', 'Stunt', 'Blitz', 'Coverage', 'Play Call']
-export const SPECIAL_TEAMS_PLAY_CATEGORIES = ['Kickoff', 'Punt', 'PAT/FG', 'Onside Kick', 'Kickoff Return', 'Punt Return', 'PAT/FG Block', 'Hands Team']
-export function playCategoriesForCollection(category) {
-  if (category === 'Offense') return OFFENSE_PLAY_CATEGORIES
-  if (category === 'Special Teams') return SPECIAL_TEAMS_PLAY_CATEGORIES
-  return PLAY_CATEGORIES
-}
-export const FIELD_DECORATIONS = ['None', 'Hash Marks', 'Hash Marks and Numbers']
-export const PLAYER_LABEL_OPTIONS = ['Show All Player Labels', 'No offensive line Labels', 'No labels']
 const DEFAULT_FIELD_DECORATION = FIELD_DECORATIONS[2]
 const DEFAULT_PLAYER_LABEL_OPTION = PLAYER_LABEL_OPTIONS[0]
 const DEFAULT_PLAY_NAME = 'New Play'
-export const FIELD_ORIENTATIONS = ['High School', 'NCAA', 'NFL']
 
 function suggestionValues(values = []) {
   return [...new Set(values.filter((value) => typeof value === 'string').map((value) => value.trim()).filter(Boolean))]

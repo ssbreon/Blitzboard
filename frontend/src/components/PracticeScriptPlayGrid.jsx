@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { List, PencilRuler, Play, Plus, Trash2 } from 'lucide-react'
+import { List, PencilRuler, Plus, Trash2 } from 'lucide-react'
 import { DataGrid } from './DataGrid'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'

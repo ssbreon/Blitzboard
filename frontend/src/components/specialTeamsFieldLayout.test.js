@@ -28,7 +28,8 @@ test('wizard and designer lock special teams field zones', async () => {
   }
 
   try {
-    const { NewPlayDialog, SPECIAL_TEAMS_PLAY_CATEGORIES } = await server.ssrLoadModule('/src/components/NewPlayDialog.jsx')
+    const { NewPlayDialog } = await server.ssrLoadModule('/src/components/NewPlayDialog.jsx')
+    const { SPECIAL_TEAMS_PLAY_CATEGORIES } = await server.ssrLoadModule('/src/utils/playDialogOptions.js')
     const { PlayDesigner } = await server.ssrLoadModule('/src/components/PlayDesigner.jsx')
     const api = { listSlides: async () => ({ items: [] }) }
     for (const category of SPECIAL_TEAMS_PLAY_CATEGORIES) {

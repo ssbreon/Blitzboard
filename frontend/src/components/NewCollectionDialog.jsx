@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
-
-export const COLLECTION_CATEGORIES = ['Offense', 'Defense', 'Special Teams']
+import { COLLECTION_CATEGORIES } from '../utils/playDialogOptions'
 
 export function NewCollectionDialog({ title, titleIcon: TitleIcon, onCancel, onCreate }) {
   const [name, setName] = useState('')

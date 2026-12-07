@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 
 const LEGACY_DISMISSED_KEY = 'blitzboard:free-plan-upgrade-dismissed'
@@ -26,20 +26,22 @@ const TEAM_LIMITS = [
   'Unlimited* Scouting Plays / Reports',
 ]
 
-export function FreePlanUpgradeBanner({ onUpgrade, area = 'unknown' }) {
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      localStorage.removeItem(LEGACY_DISMISSED_KEY)
-      return sessionStorage.getItem(DISMISSED_KEY_PREFIX + area) === 'true'
-    } catch { return false }
-  })
+function readBannerDismissed(area) {
+  try {
+    localStorage.removeItem(LEGACY_DISMISSED_KEY)
+    return sessionStorage.getItem(DISMISSED_KEY_PREFIX + area) === 'true'
+  } catch {
+    return false
+  }
+}
 
-  useEffect(() => {
-    try {
-      localStorage.removeItem(LEGACY_DISMISSED_KEY)
-      setDismissed(sessionStorage.getItem(DISMISSED_KEY_PREFIX + area) === 'true')
-    } catch {}
-  }, [area])
+export function FreePlanUpgradeBanner({ onUpgrade, area = 'unknown' }) {
+  const [prevArea, setPrevArea] = useState(area)
+  const [dismissed, setDismissed] = useState(() => readBannerDismissed(area))
+  if (area !== prevArea) {
+    setPrevArea(area)
+    setDismissed(readBannerDismissed(area))
+  }
 
   function dismissBanner() {
     try { sessionStorage.setItem(DISMISSED_KEY_PREFIX + area, 'true') } catch {}
