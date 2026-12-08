@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRightLeft, Building2, CircleAlert, CircleCheck, Clock, Copy, Mail, Minus, Trash2, Upload, UserRound } from 'lucide-react'
+import { ArrowRightLeft, Building2, CircleAlert, CircleCheck, Clock, Copy, Info, Mail, Minus, Trash2, Upload, UserRound } from 'lucide-react'
 import { DataGrid } from '../DataGrid'
 import { DeleteConfirmationDialog } from '../DeleteConfirmationDialog'
 import { AccountDialog } from './AccountDialog'
@@ -50,6 +50,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   const [invitationCopyFeedback, setInvitationCopyFeedback] = useState(null)
   const [manualInvite, setManualInvite] = useState(null)
   const [memberToRemove, setMemberToRemove] = useState(null)
+  const [memberToMakeOwner, setMemberToMakeOwner] = useState(null)
   const [deliveryMode, setDeliveryMode] = useState(null)
   const [teamTab, setTeamTab] = useState('workspace')
   const [logoFile, setLogoFile] = useState(null)
@@ -178,7 +179,6 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   }
 
   async function memberAction(member, action, role) {
-    if (action === 'transfer' && !window.confirm(`Transfer ownership of ${workspace.name} to ${member.name}? You will remain an Owner until you demote yourself.`)) return
     if (action === 'role' && member.role === 'owner' && role === 'coach' && !window.confirm('Demote yourself to Coach? You will lose workspace management access.')) return
     setSaving(true)
     setError(null)
@@ -189,7 +189,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
       setMembers((await api.members()).items)
       onWorkspaceUpdated(await api.workspace())
     } catch (failure) {
-      if (action === 'remove') throw failure
+      if (action === 'remove' || action === 'transfer') throw failure
       setError(failure)
     } finally {
       setSaving(false)
@@ -260,10 +260,13 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
       </div>
       <div id="account-team-panel-staff" className={`account-team-panel${teamTab === 'staff' ? ' active' : ''}`} role="tabpanel" aria-labelledby="account-team-tab-staff" aria-hidden={teamTab !== 'staff'} inert={teamTab !== 'staff'} tabIndex={teamTab === 'staff' ? 0 : -1}>
         <section className="account-section account-staff" aria-label="Team staff">
-          <p className="account-team-summary">{workspace.seatsUsed} / {workspace.seatLimit} seats reserved or active</p>
           {!loading && <DataGrid
             title="Staff" rowIcon={UserRound} rowType="Staff member" compact className="account-team-data-grid"
             items={members.map((member) => ({ ...member, id: member.userId }))} busy={saving}
+            footerContent={<div className="data-grid-open-hint" role="status">
+              <Info size={16} aria-hidden="true" />
+              <span>{workspace.seatsUsed} / {workspace.seatLimit} seats reserved or active</span>
+            </div>}
             columns={[
               { key: 'name', header: 'Name' },
               { key: 'coachingTitle', header: 'Title', render: (title) => title || '' },
@@ -276,7 +279,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
             ]}
             rowActionLabel={(member) => `Staff actions for ${member.name}`}
             rowActions={(member) => [
-              ...(canTransfer && member.role === 'coach' ? [{ key: 'transfer', label: 'Transfer', icon: ArrowRightLeft, onClick: (row) => memberAction(row, 'transfer') }] : []),
+              ...(canTransfer && member.role === 'coach' ? [{ key: 'transfer', label: 'Make Owner', icon: ArrowRightLeft, onClick: setMemberToMakeOwner }] : []),
               ...(canRemove && member.role !== 'owner' ? [{ key: 'remove', label: 'Remove', icon: Trash2, destructive: true, onClick: setMemberToRemove }] : []),
             ]}
           />}
@@ -288,10 +291,12 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
             <label className="dialog-field"><span>Email</span><input type="email" required maxLength={254} value={inviteEmail} disabled={saving} onChange={(event) => setInviteEmail(event.target.value)} /></label>
             <button type="submit" className="dialog-create primary-button" disabled={saving || workspace.seatsUsed >= workspace.seatLimit}><Mail size={16} aria-hidden="true" />Invite</button>
           </form>
-          {deliveryMode === 'capture' && <p className="account-team-summary">Captured locally</p>}
-          {deliveryMode === 'manual' && <p className="account-team-summary">Manual delivery</p>}
           {!loading && <div className="account-invitations account-team-data-grid-wrap"><DataGrid
             title="Invitations" getRowIcon={getInvitationRowIcon} rowType="Email invitation" compact className="account-team-data-grid" items={[...invitations].sort(compareInvitationSent)} busy={saving}
+            footerContent={['capture', 'manual'].includes(deliveryMode) && <div className="data-grid-open-hint" role="status">
+              <Info size={16} aria-hidden="true" />
+              <span>{deliveryMode === 'capture' ? 'Captured locally' : 'Manual delivery'}</span>
+            </div>}
             columns={[
               { key: 'email', header: 'Email', render: (email, invite) => <>
                 <span>{email}</span>
@@ -317,6 +322,13 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
       <button type="button" className="dialog-create primary-button" disabled={saving || Boolean(inviteEmail)} onClick={() => save()}>{saving ? 'Saving...' : 'Save'}</button>
     </div>
   </AccountDialog>
+    {memberToMakeOwner && <DeleteConfirmationDialog
+      title="Make owner?" icon={ArrowRightLeft} confirmLabel="Make Owner" pendingLabel="Updating..."
+      confirmClassName="dialog-create primary-button" overlayClassName="account-confirmation-overlay"
+      message={`Make ${memberToMakeOwner.name} an Owner of ${workspace.name}? You will remain an Owner until you demote yourself.`}
+      errorMessage="We couldn't update ownership. Please refresh the staff list before trying again."
+      onCancel={() => setMemberToMakeOwner(null)} onConfirm={() => memberAction(memberToMakeOwner, 'transfer')}
+    />}
     {memberToRemove && <DeleteConfirmationDialog
       title="Remove coach?" confirmLabel="Remove Coach" pendingLabel="Removing..." overlayClassName="account-confirmation-overlay"
       message={`Remove ${memberToRemove.name} from ${workspace.name}? They will lose access to this team.`}

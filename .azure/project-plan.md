@@ -9,7 +9,7 @@
 
 **Product**: Blitzboard Studio
 
-**Release stage**: Invite-only Private Beta, positioned publicly as Early Access. Current eligible participants are Founding Coaches. Existing alpha-named fields and bootstrap controls remain legacy access mechanisms until a compatibility-safe migration is approved.
+**Release stage**: Invite-only Early Access. Product Owners administer enrollment through Administrative Tools. Legacy alpha-named storage fields remain readable for compatibility; new bootstrap controls use Product Owner names and new workspaces use Early Access fields.
 
 **Goal**: Deliver a responsive defensive football playbook editor where coordinators can design, adjust, annotate, organize, search, and export plays and playbooks.
 
@@ -53,7 +53,7 @@ The API stores domain records in the `playboard` container, using `/partitionKey
 
 Authentication uses an external OIDC provider, with Microsoft Entra External ID and Google federation as the preferred deployment direction. Local development may use an explicit development identity behind a flag and local secret; production API routes must validate the external token and enforce ownership/role rules server-side. No plaintext passwords or Google credentials are stored.
 
-For the invite-only, payment-free Private Beta, Entra sign-in alone does not grant application access or create a personal Free workspace. An operator bootstraps an approved Team workspace and its first Owner; Owners invite Coaches by email. The legacy `alphaEnabled` field continues to gate Private Beta admission server-side, independently of Paddle subscription status. Invitation links default to manual delivery outside local capture; an explicit `INVITATION_DELIVERY_MODE=resend` opt-in sends links via Resend and records provider acceptance or failure. An Owner can generate a separate, at-most-one-hour manual fallback link without Resend; private emailed links are never returned to Owners, including after a mode switch. Coaches cannot generate links. A trusted HTTPS app URL and an explicit encryption key are required. The legacy recipient-verification code uses Resend. The local-only bootstrap CLI is not a production provisioning mechanism.
+For invite-only Early Access, ordinary Entra sign-in alone does not grant application access or create a personal Free workspace. Product Owners are authorized server-side through verified email whitelist entries or a configured tenant-scoped immutable Object ID. They receive a Founding Team if they have no memberships and can invite additional Early Access Team Owners through Administrative Tools. Each accepted Team-owner invitation creates a separate workspace; Owners invite Coaches to their own teams. New workspaces use `earlyAccessEnabled`, while legacy `alphaEnabled` records remain supported independently of Paddle status. Invitations default to manual delivery outside local capture; `INVITATION_DELIVERY_MODE=resend` sends links through Resend and records provider acceptance or failure. Owners can generate separate, at-most-one-hour manual links; private emailed links are never returned through administration APIs. Coaches cannot generate links. A trusted HTTPS app URL and explicit encryption key are required. The local bootstrap CLI is not a production provisioning mechanism.
 
 ### Entra coach sign-in expansion
 

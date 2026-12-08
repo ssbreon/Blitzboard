@@ -26,7 +26,7 @@ function renderGridCell(column, row) {
   )
 }
 
-export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType, categoryOptions, filterRows, statusFilter = false, reloadToken = 0, fetchRows, onNew, newLabel = 'New', onSecondaryNew, secondaryNewLabel = 'New', menuItems = [], viewMenuItems = [], toolbarContent, rowActions, rowClassName, onRowDoubleClick, onRowClick, items, compact = false, busy = false, rowActionLabel, showPage = false, pageLabel = 'Page', suppressOpenHint = false, openHintKey, hidePager = false, hideToolbar = false, hideToolbarMenu = false, onReorder, canReorderRows, className = '' }) {
+export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType, categoryOptions, filterRows, statusFilter = false, reloadToken = 0, fetchRows, onNew, newLabel = 'New', onSecondaryNew, secondaryNewLabel = 'New', menuItems = [], viewMenuItems = [], toolbarContent, footerContent, rowActions, rowClassName, onRowDoubleClick, onRowClick, items, compact = false, busy = false, rowActionLabel, showPage = false, pageLabel = 'Page', suppressOpenHint = false, openHintKey, hidePager = false, hideToolbar = false, hideToolbarMenu = false, onReorder, canReorderRows, className = '' }) {
   const breadcrumbCache = useContext(BreadcrumbCacheContext)
   const openHintStorageKey = openHintKey ? `blitzboard:data-grid-open-hint:${openHintKey}` : null
   const [fetchedRows, setRows] = useState([])
@@ -645,7 +645,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
               </tbody>
             </table>
           </div>
-          {!hidePager && (!compact || totalPages > 1) && <div className="data-grid-pager">
+          {!hidePager && (!compact || totalPages > 1 || footerContent) && <div className="data-grid-pager">
             <div className="data-grid-pager-summary">
               <span>
                 {filteredRows.length === 0
@@ -654,6 +654,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
               </span>
               {selectedRowCount > 1 && <span className="data-grid-selected-count" aria-live="polite">{selectedRowCount} selected</span>}
             </div>
+            {footerContent}
             {onRowDoubleClick && showOpenHint && !suppressOpenHint && pageRows.some((row) => row.rowType !== 'grouping') && (
               <div className="data-grid-open-hint" role="status">
                 <Info size={16} aria-hidden="true" />

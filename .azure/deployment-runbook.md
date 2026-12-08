@@ -50,24 +50,19 @@ The API package excludes `local.settings.json`, virtual environments, and byteco
 
 Test invitation delivery, acceptance, verification, manual fallback, and retry in each deployed environment before onboarding the Private Beta cohort. A `sent` status means Resend accepted the request, not that it reached the inbox; there is no automatic retry worker or delivery webhook. Keep each environment's outbox key stable: changing it makes existing encrypted messages unreadable.
 
-## First cloud Private Beta Owner bootstrap
+## Product Owner Configuration
 
-Entra sign-in creates a Blitzboard profile, but the invite-only Private Beta intentionally does not create a workspace or grant Owner access. The first operator must bootstrap one approved Team Owner before CRUD smoke tests or invitations can be used.
+Product Owner permissions are global administrative permissions, independent of workspace roles. The built-in email whitelist contains `ssbreon@hotmail.com` (the bootstrap default) and `ssbbreon@gmail.com`. Configure additional comma-separated addresses using `PRODUCT_OWNER_EMAIL_WHITELIST` on the Function App. Email authorization requires `email_verified=true` in the validated Entra token and a matching `ENTRA_TENANT_ID`; profile data and browser-provided roles cannot grant access.
 
-Do not run `api/bootstrap_alpha_owner.py` against Azure; it remains restricted to local/test use. Do not add a public bootstrap endpoint, disable tenant Security Defaults, or place a Cosmos key in the application. For the one-time dev bootstrap, use a temporary Function App setting. The existing Function App managed identity already has Cosmos Data Contributor on the dev `playboard` container.
+For accounts whose Entra tokens do not assert verified email, set `PRODUCT_OWNER_OBJECT_ID` to the primary account's immutable Object ID, and optionally set comma-separated `PRODUCT_OWNER_OBJECT_IDS` for additional accounts from the configured External ID tenant. Find IDs under **Microsoft Entra admin center > External tenant > Users > select user > Overview**. The singular setting replaces `ALPHA_INITIAL_OWNER_OBJECT_ID`; these are persistent grants in both dev and production, not temporary bootstrap switches. Removing an ID removes that grant on the next API request unless the account qualifies through verified email.
 
-1. Sign in to the dev app with the intended first Owner's External ID account and confirm it reaches the invite-only Early Access screen. This creates the Blitzboard profile and establishes the External ID object ID that the one-time setting will allowlist.
-2. In the dev Function App **Settings → Environment variables → App settings**, add:
+1. Configure the whitelist or tenant-scoped Object ID on the target Function App and restart it.
+2. Sign in with an authorized account. Accounts without memberships receive a `Blitzboard Founding Team`; existing memberships are preserved. Both default accounts can be authorized independently.
+3. Open **Account > Administrative Tools > Subscriptions**. Confirm workspace owners/coaches and subscription status/expiration are visible. Switch to **Invitations** to view Early Access Team invitation history separately from current memberships.
+4. Confirm an ordinary Team Owner or Coach receives HTTP 403 from `/api/admin/subscriptions` and all `/api/admin/invitations` operations.
+5. Invite a test participant from the **Invitations** grid toolbar. With `INVITATION_DELIVERY_MODE=resend`, confirm provider acceptance, delivery to the mailbox, recipient-matched acceptance, a separate Team workspace with an Owner membership, and denial of administration to that participant. Test resend, revoke, and manual fallback in the target environment.
 
-	- `DEPLOYMENT_ENVIRONMENT=dev`
-	- `ALPHA_INITIAL_OWNER_OBJECT_ID=<the Object ID of the intended first Owner in the External ID tenant>`
-
-	Find the user Object ID in **Microsoft Entra admin center → External tenant → Users → select the user → Overview**. Save the settings and restart the Function App. This is a temporary dev-only allowlist; do not add it to GitHub or production.
-3. Sign out and sign back into the dev app. The first successful authenticated API request bootstraps the `Blitzboard Founding Team` and Owner membership, but only when the signed-in token's tenant ID and object ID match the configured tenant and allowlist, and no other approved beta workspace exists.
-4. Confirm the app displays the Team and Owner role, then run synthetic CRUD/export smoke tests.
-5. Immediately remove `ALPHA_INITIAL_OWNER_OBJECT_ID` from the dev Function App settings and restart the app. Keep `DEPLOYMENT_ENVIRONMENT=dev`. Record the bootstrap result and operator in the deployment notes.
-
-The bootstrap is idempotent for the same initial Owner, matches both the configured tenant ID and signed-in user's immutable object ID, and is disabled outside a deployed app with `DEPLOYMENT_ENVIRONMENT=dev` and `AUTH_MODE=entra`. This bootstrap does not fix missing email claims; configure and verify a signed-in email claim before enabling regular invitation acceptance.
+New Early Access Team subscriptions have no scheduled expiration. The existing `alphaEnabled` storage flag remains readable for compatibility; new workspaces use `earlyAccessEnabled` and the `early_access` subscription source. No data migration or public bootstrap endpoint is required. Do not run `api/bootstrap_product_owner.py` against Azure; it remains restricted to local Entra testing. The local CLI defaults to `BOOTSTRAP_PRODUCT_OWNER_EMAIL`, falling back to `ssbreon@hotmail.com`.
 
 ## First dev deployment
 

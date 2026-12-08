@@ -5,10 +5,11 @@
  */
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, ArchiveRestore, BookOpen, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, LoaderCircle, LogOut, Pencil, Plus, Presentation, Printer, Save, ScanSearch, Settings, Trash2, UserRound, Users, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BookOpen, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, LoaderCircle, LogOut, Pencil, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react'
 import { api } from './api'
 import { clearPendingInvitation, createApi, getAuthenticationError, isDevelopmentAuth, isEntraAuth, isSignedOut, pendingInvitation, resetSession, selectedDevelopmentPlan, signIn, signOut } from './api/client'
 import { AccountViews } from './components/account/AccountView'
+import { AdministrativeToolsDialog } from './components/account/AdministrativeToolsDialog'
 import { AboutDialog } from './components/AboutDialog'
 import { TeamInvitationDialog } from './components/TeamInvitationDialog'
 import { StartupPage } from './components/StartupPage'
@@ -265,7 +266,7 @@ function timezoneColumns(columns, timezone) {
   return columns.map((column) => column.render === formatDate ? { ...column, render: (value) => formatDate(value, timezone) } : column)
 }
 
-function AppBar({ activeView, onNavigate, user, workspace, onWorkspaceChange, onSignOut, onAbout, busy, switchingSubscription, searchApi, onSearchOpen, searchBusy }) {
+function AppBar({ activeView, onNavigate, user, workspace, onWorkspaceChange, onSignOut, onAbout, onAdministration, busy, switchingSubscription, searchApi, onSearchOpen, searchBusy }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -364,6 +365,7 @@ function AppBar({ activeView, onNavigate, user, workspace, onWorkspaceChange, on
                 <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'profile')}><UserRound className="menu-item-icon" aria-hidden="true" />Profile</button>
                 {workspace?.kind === 'team' && <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'team')}><Users className="menu-item-icon" aria-hidden="true" />Team</button>}
                 <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'billing')}><CreditCard className="menu-item-icon" aria-hidden="true" />Membership &amp; Billing</button>
+                {user.isProductOwner && onAdministration && <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={() => { setMenuOpen(false); onAdministration() }}><ShieldCheck className="menu-item-icon" aria-hidden="true" />Administrative Tools</button>}
                 <div className="account-menu-divider" role="separator" />
                 <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'settings')}><Settings className="menu-item-icon" aria-hidden="true" />Settings</button>
                 <div className="account-menu-divider" role="separator" />
@@ -1080,6 +1082,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
   const [scheduleDisplayMode, setScheduleDisplayMode] = useState('calendar')
   const [accountDialog, setAccountDialog] = useState(null)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [administrationOpen, setAdministrationOpen] = useState(false)
   const [parent, setParent] = useState(null)
   const [practice, setPractice] = useState(() => {
     const saved = storedBreadcrumb?.practice
@@ -1832,6 +1835,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
         onWorkspaceChange={onWorkspaceChange}
         onSignOut={onSignOut}
         onAbout={() => setAboutOpen(true)}
+        onAdministration={() => requestLeave(() => setAdministrationOpen(true), 'Open Administrative Tools')}
         onNavigate={(nextView) => requestLeave(() => {
           setPractice(null)
           setSlideshow(false)
@@ -2193,6 +2197,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
         onSaved={() => setAccountDialog(null)}
       />}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
+      {administrationOpen && authUser.isProductOwner && <AdministrativeToolsDialog api={api} onDismiss={() => setAdministrationOpen(false)} />}
       {duplicateRequest && <DuplicateItemDialog onCancel={() => setDuplicateRequest(null)} onDuplicate={duplicateRequest.onDuplicate} />}
       {deleteConfirmation && <DeleteConfirmationDialog
         message={deleteConfirmation.message}
@@ -2428,7 +2433,7 @@ function AppContent() {
   }
 
   return <>
-    {signedOut ? <StartupPage development={isDevelopmentAuth} cloudAuth={isEntraAuth} invitation={Boolean(inviteToken)} onSignIn={handleSignIn} busy={signingIn} /> : inviteToken && user ? <><AppBar user={null} /><TeamInvitationDialog user={user} saving={savingLeave} onAccept={acceptInvite} onCancel={cancelInvite} onRequestCode={requestInviteCode} /></> : isEntraAuth && user && !user.workspaces?.length ? <><AppBar user={null} /><main className="auth-state"><h1>Blitzboard Early Access is invite-only</h1><p>Ask a Team Owner for an invitation to join a workspace.</p><button type="button" className="dialog-cancel" onClick={handleSignOut}><LogOut size={16} aria-hidden="true" />Sign Out</button></main></> : entry && user ? <WorkspaceApp key={entry.workspace.id} authUser={user} workspace={entry.workspace} api={entry.api}
+    {signedOut ? <StartupPage development={isDevelopmentAuth} cloudAuth={isEntraAuth} invitation={Boolean(inviteToken)} onSignIn={handleSignIn} busy={signingIn} /> : inviteToken && user ? <><AppBar user={null} /><TeamInvitationDialog key={inviteToken} api={api} token={inviteToken} user={user} saving={savingLeave} onAccept={acceptInvite} onCancel={cancelInvite} onRequestCode={requestInviteCode} /></> : isEntraAuth && user && !user.workspaces?.length ? <><AppBar user={null} /><main className="auth-state"><h1>Blitzboard Early Access is invite-only</h1><p>Ask a Team Owner for an invitation to join a workspace.</p><button type="button" className="dialog-cancel" onClick={handleSignOut}><LogOut size={16} aria-hidden="true" />Sign Out</button></main></> : entry && user ? <WorkspaceApp key={entry.workspace.id} authUser={user} workspace={entry.workspace} api={entry.api}
       onWorkspaceChange={(id) => { if (id !== entry.workspace.id) requestLeave(() => loadWorkspace(id), 'Switch subscription') }}
       onUserUpdated={setUser} onWorkspaceUpdated={updateWorkspace} onGuardChange={(value) => { guard.current = value }}
       onSignOut={handleSignOut}

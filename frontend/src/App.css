@@ -123,6 +123,23 @@ button:active:not(:disabled):not(:is(.menu-item, .menu-item-radio)) {
 .startup-plan-detail { margin-top: auto; font-size: 12px; line-height: 1.5; color: var(--text); }
 .startup-sign-in { display: flex; justify-content: flex-end; flex-shrink: 0; }
 .startup-sign-in button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px; }
+.startup-page.startup-invitation {
+  background: linear-gradient(90deg, rgba(0, 0, 0, .74), rgba(0, 0, 0, .3)), url('/coach_chalkboard_banner.png') center / cover;
+}
+.startup-invitation .startup-welcome {
+  box-sizing: border-box;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  padding: 64px 5%;
+  background: transparent;
+}
+.startup-invitation .startup-welcome > div { max-width: 620px; }
+.startup-invitation .startup-welcome p { margin: 0; }
+.startup-invitation .startup-sign-in { justify-content: flex-start; }
+.startup-invitation .startup-copyright { margin-top: 0; color: #e0e7ed; }
 @media (max-width: 650px) {
   .startup-brand { flex-wrap: wrap; font-size: 19px; }
   .startup-brand .startup-environment { width: auto; margin-left: 0; }
@@ -2638,6 +2655,7 @@ html.is-drilling-through * {
 
 .account-menu-subscriptions,
 .account-menu-actions {
+  min-width: 220px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -2823,6 +2841,76 @@ html.is-drilling-through * {
   height: 18px;
   margin-left: auto;
   opacity: 0.7;
+}
+
+.account-form-dialog.account-administration-dialog {
+  box-sizing: border-box;
+  flex-basis: 1280px;
+  width: min(1280px, calc(100vw - 32px));
+  height: min(780px, calc(100dvh - 32px));
+  min-width: 0;
+  overflow: hidden;
+}
+
+.account-administration-dialog > h2 {
+  padding-right: 28px;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.account-administration-dialog [role='tabpanel'] {
+  min-height: 0;
+  min-width: 0;
+}
+
+.account-administration-dialog [role='tabpanel']:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.account-administration-dialog > h2,
+.account-administration-dialog > [role='tablist'],
+.account-administration-dialog > .account-form-actions {
+  flex-shrink: 0;
+}
+
+.account-administration-dialog > .account-form-actions {
+  margin-top: 0;
+}
+
+.account-administration-dialog .data-grid {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-administration-dialog .data-grid-table-wrap {
+  overflow-x: auto;
+}
+
+.account-administration-dialog .data-grid-table {
+  min-width: 1000px;
+}
+
+.account-administration-dialog .admin-invite-form {
+  flex: 1 1 320px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0;
+}
+
+.account-administration-dialog .admin-invite-form > .dialog-field:first-child {
+  grid-column: auto;
+}
+
+.account-administration-dialog .admin-invite-form .dialog-field {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .account-form-dialog.account-administration-dialog { padding: 16px; }
+  .account-administration-dialog > h2 { font-size: 18px; }
+  .account-administration-dialog .admin-invite-form { grid-template-columns: minmax(0, 1fr); }
+  .account-administration-dialog .data-grid-toolbar { padding: 8px; }
 }
 
 .account-view-heading {
@@ -3222,6 +3310,10 @@ html.is-drilling-through * {
 .account-billing-tabs .account-tab[aria-selected='true'] {
   border-bottom-color: var(--accent);
   color: var(--text-h);
+}
+
+.account-team-tabs .account-tab[aria-selected='true'] {
+  border-bottom-color: var(--navy-light);
 }
 
 .account-billing-panels {

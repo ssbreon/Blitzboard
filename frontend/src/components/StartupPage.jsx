@@ -74,7 +74,7 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
     window.location.reload()
   }
 
-  return <main className="startup-page">
+  return <main className={`startup-page${invitation ? ' startup-invitation' : ''}`}>
     <header className="startup-brand">
       <img src="/blitzboard-mark.svg" alt="" aria-hidden="true" />
       <span>BLITZBOARD <span>Studio</span></span>
@@ -102,10 +102,10 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
     </header>
     <section className="startup-welcome" aria-labelledby="startup-title">
       <div>
-        <h1 id="startup-title">{invitation ? 'Join your team on Blitzboard Studio' : firstVisit ? 'Welcome to Blitzboard Studio' : 'Blitzboard Studio'}</h1>
+        <h1 id="startup-title">{invitation ? 'Your Blitzboard Studio invitation' : firstVisit ? 'Welcome to Blitzboard Studio' : 'Blitzboard Studio'}</h1>
         <p id={invitation ? 'startup-invitation-help' : undefined}>{invitation ? cloudAuth
-          ? <><strong>First time using Blitzboard?</strong> On the next screen, select <strong>"Create one"</strong> and use the email address that received your invitation. Already have an account? Sign in with that email. Then confirm your invitation to join the team.</>
-          : 'Sign in using the email address that received your invitation, then confirm your invitation to join the team.'
+          ? <><strong>First time using Blitzboard?</strong> On the next screen, select <strong>"Create one"</strong> and use the email address that received your invitation. Already have an account? Sign in with that email to review and accept your invitation.</>
+          : 'Sign in using the email address that received your invitation to review and accept it.'
           : 'Design football plays, simulate them in 3D, build playbooks, plan practices and games, and keep your coaching staff on the same page.'}</p>
       </div>
       <div className="startup-sign-in">

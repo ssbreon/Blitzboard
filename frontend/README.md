@@ -145,12 +145,37 @@ existing accounts without an explicit migration plan: workspace membership is
 bound to the trusted Entra Object ID, not email. After isolated tests pass,
 review the rollout and rollback plan before changing any shared tenant.
 
-### Invite-Only Private Beta
+### Product Owners And Early Access
 
 Blitzboard Studio is positioned publicly as Early Access, and current cohort
 participants are Founding Coaches. Enrollment remains invite-only.
 
-In Entra mode, a successful sign-in creates/updates only the caller's profile.
+Product Owner access is separate from Team Owner and Coach workspace roles.
+The default email whitelist contains `ssbreon@hotmail.com` and `ssbbreon@gmail.com`.
+Add more accounts through the comma-separated API setting `PRODUCT_OWNER_EMAIL_WHITELIST`.
+Email-based grants require an Entra token with `email_verified=true` from the configured
+`ENTRA_TENANT_ID`. An unverified or merely matching email never grants administration.
+For an account without a verified-email claim, configure its immutable External ID
+Object ID as `PRODUCT_OWNER_OBJECT_ID`, or use comma-separated `PRODUCT_OWNER_OBJECT_IDS`
+for multiple accounts; tenant matching is still required. Keep this
+setting while the account needs access. These grants work locally and in production.
+Do not use the retired `ALPHA_INITIAL_OWNER_OBJECT_ID` setting.
+
+A Product Owner without a workspace receives a Founding Team on sign-in. Existing
+workspace memberships are preserved. In the account menu, **Administrative Tools**
+opens the **Subscriptions** tab: a directory of workspace owners/coaches, subscription
+status and expiration. A separate **Invitations** tab contains pending, accepted,
+expired, and revoked Early Access Team invitations. Its toolbar invites a new Team
+Owner by email. Acceptance creates a separate Early Access Team, not membership
+in the Product Owner's workspace, and never grants Product Owner permission.
+Resend, revoke, and manual-link actions are available on invitation rows. Product Owner
+Early Access Team manual links last up to seven days, capped by the invitation expiry;
+ordinary Team staff manual links remain limited to one hour. Re-copying a link does
+not extend its invitation's expiry.
+New Team subscriptions use `earlyAccessEnabled` and `source=early_access`;
+existing `alphaEnabled` workspaces remain supported without rewriting their IDs.
+
+For other accounts in Entra mode, a successful sign-in creates/updates only the caller's profile.
 It does not create a Free workspace or grant content access. `/api/me` remains
 available and reports no workspaces; content/API workspace routes return the
 legacy `ALPHA_ACCESS_REQUIRED` error until the user belongs to an approved Team.
@@ -161,13 +186,14 @@ After the intended Owner has signed in once locally and their Profile shows
 **Verified**, bootstrap their Team from the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe api/bootstrap_alpha_owner.py "ssbreon+test@hotmail.com" --workspace-name "Blitzboard Founding Team"
+.\.venv\Scripts\python.exe api/bootstrap_product_owner.py --workspace-name "Blitzboard Founding Team"
 ```
 
-Replace the sample address with the chosen Owner's exact verified email. The
+The optional email argument defaults to `BOOTSTRAP_PRODUCT_OWNER_EMAIL`, or
+`ssbreon@hotmail.com` when unset, and must belong to the Product Owner whitelist. The
 operator-only script requires Entra/local settings and exactly one matching
 verified profile in the local `blitzboard-entra-local` emulator database. It
-creates one Team workspace with the legacy `alphaEnabled` access flag and `alpha`
+creates one Team workspace with the `earlyAccessEnabled` access flag and `early_access`
 source; it has no HTTP endpoint and cannot run in Azure. Re-running for
 the same Owner returns that existing workspace. It does not expose a way
 for users to elevate themselves.
@@ -181,8 +207,8 @@ invitations sent through Resend can also be accepted from the emailed link witho
 another code. Every invitation is single-use, expires after seven days, and reserves
 one of twenty seats. Do not copy invite links into chat.
 
-This CLI is a local-only bootstrap; a restricted production Owner bootstrap
-is still required before launch. Invitation-link delivery defaults to local capture
+This CLI is a local-only bootstrap; production Product Owners are resolved by the
+server-side whitelist or tenant-scoped Object ID. Invitation-link delivery defaults to local capture
 in local Entra mode and manual delivery elsewhere. Set `INVITATION_DELIVERY_MODE`
 to `resend` to opt in to automatic delivery; no email is sent merely because a
 Resend key exists. Configure a trusted `APP_PUBLIC_URL` origin and a stable secret

@@ -31,7 +31,7 @@ test('account views retain drafts, register guards, and save their own changes',
   let guard
   let saved = 0
   const workspace = {
-    name: 'Alpha', kind: 'team', role: 'owner', permissions: ['workspace.settings', 'member.invite', 'member.remove'],
+    name: 'Alpha', kind: 'team', role: 'owner', permissions: ['workspace.settings', 'member.invite', 'member.remove', 'workspace.transfer_ownership'],
     defaults: {}, suggestionLists: { location: ['Field'] }, scoutingTendencies: {},
     subscription: { kind: 'free', status: 'active' }, seatsUsed: 1, seatLimit: 5,
     limits: { plays: 10 }, usage: { plays: 3 },
@@ -106,6 +106,12 @@ test('account views retain drafts, register guards, and save their own changes',
     ]
     api.members = async () => ({ items: staffItems })
     api.workspace = async () => workspace
+    let transferAttempts = 0
+    api.transferOwnership = async (id) => {
+      transferAttempts += 1
+      if (transferAttempts === 1) throw new Error('Transfer failed')
+      staffItems = staffItems.map((member) => member.userId === id ? { ...member, role: 'owner' } : member)
+    }
     let removalAttempts = 0
     api.removeMember = async (id) => {
       removalAttempts += 1
@@ -114,6 +120,11 @@ test('account views retain drafts, register guards, and save their own changes',
     }
     await render('team')
     await click('#account-team-tab-staff')
+    const staffSeatHint = document.querySelector('#account-team-panel-staff .data-grid-pager .data-grid-open-hint')
+    assert.equal(staffSeatHint.textContent, `${workspace.seatsUsed} / ${workspace.seatLimit} seats reserved or active`)
+    assert.equal(staffSeatHint.getAttribute('role'), 'status')
+    assert.ok(staffSeatHint.querySelector('svg'))
+    assert.equal(document.querySelector('#account-team-panel-staff .account-team-summary'), null)
     const staffTable = document.querySelector('#account-team-panel-staff table')
     const staffHeaders = [...staffTable.querySelectorAll('thead th')].map((element) => element.textContent.trim())
     assert.equal(staffHeaders.indexOf('Date Joined'), staffHeaders.indexOf('Role') + 1)
@@ -124,6 +135,24 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.equal(staffRows[0].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), expectedOwnerDate)
     assert.equal(staffRows[1].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), new Date('2026-12-05T12:34:56Z').toLocaleString(undefined, staffFormat))
     assert.equal(staffRows[2].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), '--')
+    async function openMakeOwner() {
+      await click('[aria-label="Staff actions for Legacy"]')
+      await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === 'Make Owner').click())
+    }
+    await openMakeOwner()
+    assert.match(document.querySelector('.delete-confirmation-panel').textContent, /Make Legacy an Owner of Alpha\? You will remain an Owner/)
+    await click('.delete-confirmation-panel .dialog-cancel')
+    assert.equal(transferAttempts, 0)
+    await openMakeOwner()
+    await click('.delete-confirmation-panel .dialog-create')
+    assert.equal(transferAttempts, 1)
+    assert.ok(document.querySelector('.delete-confirmation-panel'))
+    assert.match(document.querySelector('.error-dialog-panel').textContent, /Transfer failed/)
+    await click('.error-dialog-panel .dialog-create')
+    await click('.delete-confirmation-panel .dialog-create')
+    assert.equal(transferAttempts, 2)
+    assert.equal(document.querySelector('.delete-confirmation-panel'), null)
+    assert.equal(staffItems.find((member) => member.userId === 'legacy').role, 'owner')
     async function openRemoveCoach() {
       await click('[aria-label="Staff actions for Coach"]')
       await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === 'Remove').click())
@@ -144,6 +173,8 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.equal(document.querySelector('[aria-label="Staff actions for Coach"]'), null)
     await click('#account-team-tab-invitations')
     assert.match(document.querySelector('#account-team-panel-invitations').textContent, /Manual delivery/)
+    assert.equal(document.querySelector('#account-team-panel-invitations .data-grid-pager .data-grid-open-hint').textContent, 'Manual delivery')
+    assert.equal(document.querySelector('#account-team-panel-invitations .account-team-summary'), null)
     await setValue('.account-invite-form input', 'invite@example.com')
     assert.equal(guard.dirty, true)
     assert.equal(guard.canSave, false)
@@ -176,12 +207,17 @@ test('account views retain drafts, register guards, and save their own changes',
       { id: 'pending', email: 'pending@example.com', role: 'coach', status: 'pending', deliveryStatus: 'pending', createdAt: '2026-12-04T07:07:08Z' },
       { id: 'missing', email: 'missing@example.com', role: 'coach', status: 'revoked' },
     ]
-    api.invitations = async () => ({ deliveryMode: 'resend', items: invitationItems })
+    let teamDeliveryMode = 'capture'
+    api.invitations = async () => ({ deliveryMode: teamDeliveryMode, items: invitationItems })
     api.resendInvitation = async (id) => { invitationItems = invitationItems.map((invite) => invite.id === id ? { ...invite, lastSentAt: '2026-12-06T01:02:03Z' } : invite) }
     api.workspace = async () => workspace
     await render('team')
     await click('#account-team-tab-invitations')
     assert.equal(document.querySelector('#account-team-panel-invitations .account-team-summary'), null)
+    const teamDeliveryHint = document.querySelector('#account-team-panel-invitations .data-grid-pager .data-grid-open-hint')
+    assert.equal(teamDeliveryHint.textContent, 'Captured locally')
+    assert.equal(teamDeliveryHint.getAttribute('role'), 'status')
+    assert.ok(teamDeliveryHint.querySelector('svg'))
     assert.doesNotMatch(document.querySelector('#account-team-panel-invitations').textContent, /Resend/)
     const table = document.querySelector('#account-team-panel-invitations table')
     const headers = [...table.querySelectorAll('thead th')].map((element) => element.textContent.trim())
@@ -226,10 +262,94 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.equal(requestedInvite, 'failed')
     assert.equal(copiedUrl, 'https://example.test/#invite=manual-token')
     assert.match(document.querySelector('#account-team-panel-invitations').textContent, /expires within 1 hour/)
+    teamDeliveryMode = 'resend'
     await click('[aria-label="Invitation actions for other@example.com"]')
     await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Resend Invitation')).click())
     const reordered = [...table.querySelectorAll('tbody tr')]
+    assert.equal(document.querySelector('#account-team-panel-invitations .data-grid-pager .data-grid-open-hint'), null)
     assert.deepEqual(reordered.map((row) => row.querySelector('.data-grid-type-cell + td').textContent.trim().split('Link copied')[0]), ['legacy@example.com', 'pending@example.com', 'coach@example.com', 'other@example.com', 'missing@example.com'])
+    const { AdministrativeToolsDialog } = await server.ssrLoadModule('/src/components/account/AdministrativeToolsDialog.jsx')
+    let subscriptionRows = [
+      { id: 'member-owner', rowType: 'member', name: 'Owner', email: 'owner@example.com', workspaceName: 'Founding Team', role: 'owner', plan: 'team', source: 'early_access', subscriptionStatus: 'active', status: 'member' },
+      { id: 'accepted-invite', rowType: 'invitation', email: 'owner@example.com', workspaceName: 'Founding Team', role: 'owner', status: 'accepted', deliveryStatus: 'unavailable' },
+    ]
+    let invitedEmail
+    let adminDeliveryMode = 'capture'
+    api.subscriptions = async () => ({ items: subscriptionRows, deliveryMode: adminDeliveryMode })
+    api.inviteEarlyAccessTeam = async (email) => {
+      invitedEmail = email
+      adminDeliveryMode = 'manual'
+      subscriptionRows = [...subscriptionRows, { id: 'new-invite', rowType: 'invitation', email, role: 'owner', plan: 'team', status: 'pending', deliveryStatus: 'failed' }]
+      return { deliveryStatus: 'failed' }
+    }
+    await act(async () => root.render(createElement(ErrorDialogProvider, null, createElement(AdministrativeToolsDialog, { api, onDismiss: () => {} }))))
+    assert.equal(document.querySelector('[role="dialog"]').getAttribute('aria-labelledby'), 'account-view-title')
+    assert.equal(document.querySelector('[role="tab"]').textContent, 'Subscriptions')
+    assert.deepEqual([...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent), ['Subscriptions', 'Invitations'])
+    assert.ok(document.querySelector('[role="tablist"]').classList.contains('account-team-tabs'))
+    assert.equal(document.querySelector('.account-dialog-context'), null)
+    assert.match(document.querySelector('table').textContent, /Founding Team/)
+    assert.match(document.querySelector('table').textContent, /No expiration/)
+    const subscriptionPanel = document.querySelector('#account-administration-panel-subscriptions')
+    const invitationPanel = document.querySelector('#account-administration-panel-invitations')
+    assert.equal(subscriptionPanel.hidden, false)
+    assert.equal(invitationPanel.hidden, true)
+    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 1)
+    assert.doesNotMatch(subscriptionPanel.textContent, /Accepted|Email Delivery|Invite Expires/)
+    assert.equal(subscriptionPanel.querySelector('.admin-invite-form'), null)
+    await click('#account-administration-tab-invitations')
+    assert.equal(subscriptionPanel.hidden, true)
+    assert.equal(invitationPanel.hidden, false)
+    assert.equal(invitationPanel.querySelectorAll('tbody tr').length, 1)
+    assert.match(invitationPanel.textContent, /accepted/)
+    assert.doesNotMatch(invitationPanel.textContent, /Subscription Expires|No expiration/)
+    assert.ok(invitationPanel.querySelector('.data-grid-toolbar .admin-invite-form'))
+    assert.equal(invitationPanel.querySelector('.data-grid-pager .data-grid-open-hint').textContent, 'Captured locally')
+    assert.equal(invitationPanel.querySelector('.data-grid-pager .data-grid-open-hint').getAttribute('role'), 'status')
+    assert.equal(invitationPanel.querySelector('.account-team-summary'), null)
+    await setValue('.admin-invite-form input', 'invite@example.com')
+    await click('#account-administration-tab-subscriptions')
+    await click('#account-administration-tab-invitations')
+    assert.equal(document.querySelector('.admin-invite-form input').value, 'invite@example.com')
+    await act(async () => document.querySelector('.admin-invite-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
+    assert.equal(invitedEmail, 'invite@example.com')
+    assert.equal(document.querySelector('.admin-invite-form input').value, '')
+    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 1)
+    assert.equal(invitationPanel.querySelectorAll('tbody tr').length, 2)
+    assert.equal(invitationPanel.querySelector('.data-grid-pager .data-grid-open-hint').textContent, 'Manual delivery')
+    assert.match(document.querySelector('.error-dialog-panel').textContent, /email delivery failed/)
+    await click('.error-dialog-panel .dialog-create')
+    await click('[aria-label="Invitation actions for invite@example.com"]')
+    assert.deepEqual([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim()), ['Copy Manual Invitation Link', 'Resend Invitation', 'Revoke Invitation'])
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === 'Copy Manual Invitation Link').click())
+    assert.match(document.querySelector('.delete-confirmation-panel').textContent, /up to 7 days, no later than the invitation expiry/)
+    await click('.delete-confirmation-panel .dialog-cancel')
+    const { TeamInvitationDialog } = await server.ssrLoadModule('/src/components/TeamInvitationDialog.jsx')
+    let resolvePreview
+    let previewToken
+    let acceptCount = 0
+    api.previewInvitation = (token) => {
+      previewToken = token
+      return new Promise((resolve) => { resolvePreview = resolve })
+    }
+    async function renderInvitation(token) {
+      await act(async () => root.render(createElement(ErrorDialogProvider, null, createElement(TeamInvitationDialog, {
+        key: token, api, token, user, saving: false, onAccept: async () => { acceptCount += 1 }, onCancel: () => {}, onRequestCode: async () => true,
+      }))))
+    }
+    await renderInvitation('owner-invitation')
+    assert.equal(previewToken, 'owner-invitation')
+    assert.equal(document.querySelector('.team-invitation-dialog .dialog-create').disabled, true)
+    assert.doesNotMatch(document.querySelector('#team-invitation-description').textContent, /as a Coach/)
+    await act(async () => resolvePreview({ role: 'owner', invitationType: 'early_access_team' }))
+    assert.match(document.querySelector('#team-invitation-description').textContent, /create an Early Access Team on Blitzboard as its Owner/)
+    assert.equal(document.querySelector('.team-invitation-dialog .dialog-create').disabled, false)
+    await click('.team-invitation-dialog .dialog-create')
+    assert.equal(acceptCount, 1)
+    await renderInvitation('coach-invitation')
+    await act(async () => resolvePreview({ role: 'coach', invitationType: 'team' }))
+    assert.match(document.querySelector('#team-invitation-description').textContent, /join a Blitzboard team as a Coach/)
+    assert.doesNotMatch(document.querySelector('#team-invitation-description').textContent, /create an Early Access Team/)
   } finally {
     await act(async () => root.unmount())
     await server.close()

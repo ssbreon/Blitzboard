@@ -625,17 +625,17 @@ def api(req: func.HttpRequest) -> func.HttpResponse:
         return response({"error": {"code": "VALIDATION_ERROR", "message": f"Search text must be at most {SEARCH_MAX_LENGTH} characters"}}, 400)
     try:
         accounts.ensure_user(storage, user)
-        accounts.bootstrap_configured_alpha_owner(storage, user)
+        accounts.bootstrap_configured_product_owner(storage, user)
         if search_request:
             with storage.guard("user:" + user["userId"]):
                 limited = check_search_rate(user["userId"])
                 if limited is not None:
                     return limited
-        global_route = path[0] in {"me", "workspaces", "invitations"}
+        global_route = path[0] in {"me", "workspaces", "invitations", "admin"}
         if global_route:
             if req.method == "GET":
                 return dispatch(req, user, None, None)
-            with storage.guard("user:" + user["userId"]):
+            with storage.guard("product-administration" if path[0] == "admin" else "user:" + user["userId"]):
                 return dispatch(req, user, None, None)
         workspace, role = accounts.select_workspace(storage, user, req.headers.get("X-Workspace-Id"))
         token = request_workspace.set(workspace)

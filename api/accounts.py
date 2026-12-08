@@ -280,12 +280,39 @@ def _ensure_user_records(storage, identity):
     return profile
 
 
-def _create_alpha_owner(storage, user_id, workspace_name):
+def is_product_owner(identity):
+    if os.getenv("AUTH_MODE", "").lower() != "entra" or not isinstance(identity, dict):
+        return False
+    external = identity.get("externalIdentity", {})
+    tenant_id = os.getenv("ENTRA_TENANT_ID", "").strip().casefold()
+    if (not tenant_id or not isinstance(external, dict)
+            or str(external.get("tenantId", "")).casefold() != tenant_id):
+        return False
+    object_ids = {value.strip().casefold() for value in os.getenv("PRODUCT_OWNER_OBJECT_IDS", "").split(",") if value.strip()}
+    object_id = os.getenv("PRODUCT_OWNER_OBJECT_ID", "").strip().casefold()
+    if object_id:
+        object_ids.add(object_id)
+    if str(external.get("objectId", "")).casefold() in object_ids:
+        return True
+    emails = {"ssbreon@hotmail.com", "ssbreon+test@hotmail.com", "ssbbreon@gmail.com"}
+    emails.update(email.strip().casefold() for email in os.getenv("PRODUCT_OWNER_EMAIL_WHITELIST", "").split(",") if email.strip())
+    return identity.get("emailVerified") is True and identity.get("email", "").strip().casefold() in emails
+
+
+def early_access_enabled(workspace):
+    return workspace.get("earlyAccessEnabled") is True or workspace.get("alphaEnabled") is True
+
+
+def _create_product_owner(storage, user_id, workspace_name):
+    return _create_early_access_team(storage, user_id, workspace_name, "operator-bootstrap")
+
+
+def _create_early_access_team(storage, user_id, workspace_name, approved_by):
     if not isinstance(user_id, str) or not user_id or storage.get("profiles", user_id) is None:
-        raise AccountError("USER_NOT_FOUND", "The signed-in user profile must exist before Private Beta bootstrap", 404)
+        raise AccountError("USER_NOT_FOUND", "The signed-in user profile must exist before Product Owner bootstrap", 404)
     if not isinstance(workspace_name, str) or not 1 <= len(workspace_name.strip()) <= 120:
         raise AccountError("VALIDATION_ERROR", "A Team workspace name is required (maximum 120 characters)")
-    with storage.guard("user:" + user_id):
+    with storage.guard("early-access-team:" + user_id):
         existing_teams = [member for member in storage.list("memberships")
                           if member["userId"] == user_id
                           and (storage.get("workspaces", member["workspaceId"]) or {}).get("kind") == "team"]
@@ -293,10 +320,10 @@ def _create_alpha_owner(storage, user_id, workspace_name):
             if len(existing_teams) == 1:
                 member = existing_teams[0]
                 existing = storage.get("workspaces", member["workspaceId"])
-                if existing and existing.get("alphaEnabled") is True and member.get("role") == "owner":
+                if existing and early_access_enabled(existing) and member.get("role") == "owner":
                     return summary(storage, existing, "owner")
             raise AccountError("TEAM_MEMBERSHIP_EXISTS", "The user already belongs to a Team workspace", 409)
-        workspace_id = "alpha-team-" + hashlib.sha256(user_id.encode()).hexdigest()[:24]
+        workspace_id = "early-access-team-" + hashlib.sha256(user_id.encode()).hexdigest()[:24]
         workspace = storage.get("workspaces", workspace_id)
         if workspace is None:
             workspace = {
@@ -307,18 +334,18 @@ def _create_alpha_owner(storage, user_id, workspace_name):
                 "defaults": {},
                 "suggestionLists": copy.deepcopy(DEFAULT_SUGGESTION_LISTS),
                 "subscription": {
-                    "status": "active", "interval": None, "source": "alpha", "periodEndsAt": None,
+                    "status": "active", "interval": None, "source": "early_access", "periodEndsAt": None,
                     "trialStartedAt": None, "trialEndsAt": None, "cancelAtPeriodEnd": False, "kind": "team",
                 },
-                "alphaEnabled": True,
-                "alphaApprovedAt": timestamp().isoformat(),
-                "alphaApprovedBy": "operator-bootstrap",
+                "earlyAccessEnabled": True,
+                "earlyAccessApprovedAt": timestamp().isoformat(),
+                "earlyAccessApprovedBy": approved_by,
                 "createdAt": timestamp().isoformat(),
             }
             storage.save("workspaces", workspace)
         elif (workspace.get("kind") != "team" or workspace.get("ownerId") != user_id
-                or workspace.get("alphaEnabled") is not True):
-            raise AccountError("ALPHA_BOOTSTRAP_CONFLICT", "The deterministic Private Beta workspace ID is already in use", 409)
+                or not early_access_enabled(workspace)):
+            raise AccountError("PRODUCT_OWNER_BOOTSTRAP_CONFLICT", "The deterministic Early Access workspace ID is already in use", 409)
         member_id = membership_id(user_id, workspace_id)
         member = storage.get("memberships", member_id)
         if member is None:
@@ -327,52 +354,36 @@ def _create_alpha_owner(storage, user_id, workspace_name):
                 "id": member_id, "userId": user_id, "workspaceId": workspace_id, "role": "owner", "joinedAt": joined_at, "ownerSince": joined_at,
             })
         elif member.get("workspaceId") != workspace_id or member.get("role") != "owner":
-            raise AccountError("ALPHA_BOOTSTRAP_CONFLICT", "The initial Owner membership is inconsistent", 409)
+            raise AccountError("PRODUCT_OWNER_BOOTSTRAP_CONFLICT", "The initial Owner membership is inconsistent", 409)
         return summary(storage, workspace, "owner")
 
 
-def bootstrap_alpha_owner(storage, user_id, workspace_name="Blitzboard Founding Team"):
+def bootstrap_product_owner(storage, user_id, workspace_name="Blitzboard Founding Team"):
     deployed = bool(os.getenv("WEBSITE_SITE_NAME") or os.getenv("WEBSITE_INSTANCE_ID"))
     if (os.getenv("AUTH_MODE", "").lower() != "entra" or deployed
             or os.getenv("APP_ENVIRONMENT", "").lower() not in {"local", "test"}):
-        raise AccountError("ALPHA_BOOTSTRAP_LOCAL_ONLY", "Private Beta owner bootstrap is restricted to local Entra testing", 403)
-    return _create_alpha_owner(storage, user_id, workspace_name)
+        raise AccountError("PRODUCT_OWNER_BOOTSTRAP_LOCAL_ONLY", "Product Owner bootstrap is restricted to local Entra testing", 403)
+    return _create_product_owner(storage, user_id, workspace_name)
 
 
-def bootstrap_configured_alpha_owner(storage, identity):
-    deployed = bool(os.getenv("WEBSITE_SITE_NAME") or os.getenv("WEBSITE_INSTANCE_ID"))
-    target_object_id = os.getenv("ALPHA_INITIAL_OWNER_OBJECT_ID", "").strip().casefold()
-    target_tenant_id = os.getenv("ENTRA_TENANT_ID", "").strip().casefold()
-    if (os.getenv("AUTH_MODE", "").lower() != "entra" or not deployed
-            or os.getenv("APP_ENVIRONMENT", "").lower() != "production"
-            or os.getenv("DEPLOYMENT_ENVIRONMENT", "").lower() != "dev"
-            or not target_object_id or not target_tenant_id):
+def bootstrap_configured_product_owner(storage, identity):
+    if not is_product_owner(identity):
         return None
-    user_id = identity.get("userId") if isinstance(identity, dict) else None
-    external_identity = identity.get("externalIdentity", {}) if isinstance(identity, dict) else {}
-    if (not isinstance(user_id, str) or not user_id.startswith("entra-")
-            or not isinstance(external_identity, dict)
-            or str(external_identity.get("objectId", "")).casefold() != target_object_id
-            or str(external_identity.get("tenantId", "")).casefold() != target_tenant_id):
+    user_id = identity.get("userId")
+    if not isinstance(user_id, str) or not user_id.startswith("entra-"):
         return None
     profile = storage.get("profiles", user_id)
     if not profile:
         return None
-
-    workspace_id = "alpha-team-" + hashlib.sha256(user_id.encode()).hexdigest()[:24]
-    with storage.guard("alpha-owner-bootstrap"):
-        alpha_workspaces = [workspace for workspace in storage.list("workspaces")
-                            if workspace.get("alphaEnabled") is True]
-        if alpha_workspaces and not (
-                len(alpha_workspaces) == 1
-                and alpha_workspaces[0].get("id") == workspace_id
-                and alpha_workspaces[0].get("ownerId") == user_id):
+    with storage.guard("product-owner-bootstrap"):
+        if any(member.get("userId") == user_id and storage.get("workspaces", member["workspaceId"])
+               for member in storage.list("memberships")):
             return None
-        return _create_alpha_owner(storage, user_id, "Blitzboard Founding Team")
+        return _create_product_owner(storage, user_id, "Blitzboard Founding Team")
 
 
 def entra_workspace_allowed(workspace, member, user_id):
-    if workspace.get("alphaEnabled") is True:
+    if early_access_enabled(workspace):
         return True
     subscription = workspace.get("subscription", {})
     return (workspace.get("kind") == "individual" and workspace.get("ownerId") == user_id
@@ -425,7 +436,7 @@ def select_workspace(storage, identity, requested=None):
 
 
 def can_edit(workspace):
-    if workspace.get("alphaEnabled") is True:
+    if early_access_enabled(workspace):
         return True
     subscription = workspace["subscription"]
     if subscription.get("kind") == "free":
@@ -474,7 +485,8 @@ def summary(storage, workspace, role):
     if not writable and (subscription["status"] in {"active", "past_due"} or (subscription["status"] == "trialing" and subscription.get("trialStartedAt"))):
         subscription["status"] = "expired"
     public = {"id": workspace["id"], "name": workspace["name"], "kind": workspace["kind"], "role": role,
-              "alphaEnabled": workspace.get("alphaEnabled") is True,
+              "alphaEnabled": early_access_enabled(workspace),
+              "earlyAccessEnabled": early_access_enabled(workspace),
               "defaults": workspace.get("defaults", {}),
               "suggestionLists": workspace.get("suggestionLists", {"location": []}),
               "scoutingTendencies": scouting_tendencies, "subscription": subscription,
@@ -623,7 +635,9 @@ def send_invitation_verification(email, code, request_id):
 
 
 def send_invitation_email(payload, request_id):
-    text = (f"You have been invited to join {payload['teamName']} on Blitzboard Studio as a Coach.\n\n"
+    invitation_text = ("You have been invited to create your own Early Access Team on Blitzboard Studio as its Owner."
+                       if payload.get("role") == "owner" else f"You have been invited to join {payload['teamName']} on Blitzboard Studio as a Coach.")
+    text = (f"{invitation_text}\n\n"
             f"Accept the invitation: {payload['acceptUrl']}\n\n"
             "Sign in with the invited email address to join. "
             "If you did not expect this invitation, you can ignore this email.")
@@ -686,6 +700,8 @@ def queue_invitation(storage, identity, workspace, email, role, existing=None):
               "email": email, "role": role, "status": "pending", "invitedBy": identity["userId"],
               "createdAt": existing["createdAt"] if existing else current.isoformat(), "lastSentAt": current.isoformat(),
               "expiresAt": (current + timedelta(days=7)).isoformat(), "tokenHash": hashlib.sha256(token.encode()).hexdigest()}
+    if role == "owner":
+        invite["invitationType"] = "early_access_team"
     if existing and existing.get("_etag"):
         invite["_etag"] = existing["_etag"]
     payload = {"to": email, "subject": f"Invitation to {workspace['name']}", "teamName": workspace["name"],
@@ -750,6 +766,22 @@ def invitation_for_token(storage, token):
     return invite, digest
 
 
+def preview_invitation(storage, identity, payload):
+    invite, digest = invitation_for_token(storage, payload.get("token"))
+    manual = secrets.compare_digest(invite.get("manualTokenHash", ""), digest)
+    manual_expiry = parse_date(invite.get("manualExpiresAt")) if manual else None
+    current = timestamp()
+    if (invite["status"] != "pending" or current >= parse_date(invite["expiresAt"])
+            or (manual and (not manual_expiry or current >= manual_expiry))):
+        raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
+    if identity.get("email", "").casefold() != invite["email"].casefold():
+        raise AccountError("INVITED_EMAIL_REQUIRED", "Sign in with the email address that received this invitation", 403)
+    team_invite = invite.get("invitationType") == "early_access_team" and invite.get("role") == "owner"
+    if invite.get("role") != "coach" and not team_invite:
+        raise AccountError("INVALID_INVITATION", "Invitation role is not supported", 400)
+    return {"role": invite["role"], "invitationType": "early_access_team" if team_invite else "team"}, 200
+
+
 def verification_digest(invite_id, user_id, token_digest, code):
     key = os.getenv("EMAIL_OUTBOX_KEY", "")
     if not key:
@@ -785,12 +817,13 @@ def send_invitation_code(storage, identity, payload):
         invite = storage.get("invitations", invite["id"])
         if not invite or not secrets.compare_digest(invite.get("tokenHash", ""), digest) or invite["status"] != "pending" or timestamp() >= parse_date(invite["expiresAt"]):
             raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
-        if invite.get("role") != "coach":
+        team_invite = invite.get("invitationType") == "early_access_team" and invite.get("role") == "owner"
+        if invite.get("role") != "coach" and not team_invite:
             raise AccountError("INVALID_INVITATION", "Invitation role is not supported", 400)
         workspace = storage.get("workspaces", invite["workspaceId"])
-        if not workspace or (os.getenv("AUTH_MODE", "").lower() == "entra" and workspace.get("alphaEnabled") is not True):
+        if not team_invite and (not workspace or (os.getenv("AUTH_MODE", "").lower() == "entra" and not early_access_enabled(workspace))):
             raise AccountError("ALPHA_ACCESS_REQUIRED", "This invitation is not for an approved Early Access workspace", 403)
-        if not can_edit(workspace):
+        if not team_invite and not can_edit(workspace):
             raise AccountError("SUBSCRIPTION_READ_ONLY", "The Team subscription must be active to accept invitations", 403)
         if identity.get("email", "").casefold() != invite["email"].casefold():
             raise AccountError("INVITED_EMAIL_REQUIRED", "Sign in with the email address that received this invitation", 403)
@@ -832,7 +865,8 @@ def accept_invitation(storage, identity, payload):
             or timestamp() >= parse_date(invite["expiresAt"])
             or (manual and (not manual_expiry or timestamp() >= manual_expiry))):
             raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
-        if invite.get("role") != "coach":
+        team_invite = invite.get("invitationType") == "early_access_team" and invite.get("role") == "owner"
+        if invite.get("role") != "coach" and not team_invite:
             raise AccountError("INVALID_INVITATION", "Invitation role is not supported", 400)
         if identity.get("email", "").casefold() != invite["email"].casefold():
             raise AccountError("INVITED_EMAIL_REQUIRED", "Sign in with the email address that received this invitation", 403)
@@ -852,23 +886,28 @@ def accept_invitation(storage, identity, payload):
                 raise AccountError("VERIFICATION_CODE_INVALID", "Verification code is invalid or expired", 403)
         workspace = storage.get("workspaces", invite["workspaceId"])
         entra_mode = os.getenv("AUTH_MODE", "").lower() == "entra"
-        if not workspace or (entra_mode and workspace.get("alphaEnabled") is not True):
+        if not team_invite and (not workspace or (entra_mode and not early_access_enabled(workspace))):
             raise AccountError("ALPHA_ACCESS_REQUIRED", "This invitation is not for an approved Early Access workspace", 403)
-        if not can_edit(workspace):
+        if not team_invite and not can_edit(workspace):
             raise AccountError("SUBSCRIPTION_READ_ONLY", "The Team subscription must be active to accept invitations", 403)
         for member in storage.list("memberships"):
             if member["userId"] == identity["userId"]:
                 other = storage.get("workspaces", member["workspaceId"])
                 if other and other["kind"] == "team":
                     raise AccountError("TEAM_MEMBERSHIP_EXISTS", "You already belong to a Team", 409)
+        if team_invite:
+            created = _create_early_access_team(storage, identity["userId"], "My Early Access Team", invite["invitedBy"])
+            workspace = storage.get("workspaces", created["id"])
         active_count = sum(member["workspaceId"] == workspace["id"] for member in storage.list("memberships"))
         if active_count >= TEAM_SEAT_LIMIT:
             raise AccountError("SEAT_LIMIT_REACHED", "This Team has no available seats", 409)
         joined_at = timestamp().isoformat()
-        storage.save("memberships", {"id": membership_id(identity["userId"], workspace["id"]),
-                         "userId": identity["userId"], "workspaceId": workspace["id"], "role": invite["role"], "joinedAt": joined_at})
+        if not team_invite:
+            storage.save("memberships", {"id": membership_id(identity["userId"], workspace["id"]),
+                             "userId": identity["userId"], "workspaceId": workspace["id"], "role": invite["role"], "joinedAt": joined_at})
         invite["status"] = "accepted"
         invite["acceptedAt"] = joined_at
+        invite["acceptedWorkspaceId"] = workspace["id"]
         invite["tokenHash"] = ""
         invite.pop("manualTokenHash", None)
         invite.pop("manualExpiresAt", None)
@@ -881,9 +920,115 @@ def accept_invitation(storage, identity, payload):
         return summary(storage, workspace, invite["role"]), 200
 
 
+def administration_route(storage, identity, path, method, payload):
+    if not is_product_owner(identity):
+        raise AccountError("FORBIDDEN", "Product Owner access is required", 403)
+    invitation_workspace = {"id": "early-access-invitations", "name": "Blitzboard Early Access"}
+    if path == ["admin", "subscriptions"] and method == "GET":
+        workspaces = {item["id"]: item for item in storage.list("workspaces")}
+        profiles = {item["id"]: item for item in storage.list("profiles")}
+        messages = {item.get("invitationId"): item for item in storage.list("outbox")}
+        items = []
+        for member in storage.list("memberships"):
+            workspace = workspaces.get(member.get("workspaceId"))
+            if not workspace:
+                continue
+            profile = profiles.get(member.get("userId"), {})
+            subscription = workspace.get("subscription", {})
+            status = subscription.get("status", "unknown")
+            if not can_edit(workspace) and status in {"active", "past_due", "trialing"}:
+                status = "expired"
+            items.append({
+                "id": "member-" + member["id"], "rowType": "member", "name": profile.get("name", ""),
+                "email": profile.get("email", ""), "workspaceName": workspace.get("name", ""),
+                "workspaceId": workspace["id"], "role": member.get("role"),
+                "plan": subscription.get("kind", workspace["kind"]), "subscriptionStatus": status,
+                "source": "early_access" if early_access_enabled(workspace) else subscription.get("source", ""),
+                "periodEndsAt": subscription.get("periodEndsAt") or subscription.get("trialEndsAt"),
+                "joinedAt": member.get("joinedAt"), "status": "member",
+            })
+        for invite in storage.list("invitations"):
+            if invite.get("invitationType") != "early_access_team":
+                continue
+            status = invite["status"]
+            if status == "pending" and timestamp() >= parse_date(invite["expiresAt"]):
+                status = "expired"
+            items.append({
+                "id": invite["id"], "rowType": "invitation", "email": invite["email"], "name": "",
+                "workspaceName": workspaces.get(invite.get("acceptedWorkspaceId"), {}).get("name", "New Early Access Team"),
+                "role": invite["role"], "plan": "team", "source": "early_access",
+                "status": status, "subscriptionStatus": "", "expiresAt": invite["expiresAt"],
+                "lastSentAt": invite.get("lastSentAt") or invite["createdAt"],
+                "deliveryStatus": messages.get(invite["id"], {}).get("status", "unavailable"),
+            })
+        return {"items": items, "deliveryMode": invitation_delivery_mode()}, 200
+    if path == ["admin", "invitations"] and method == "POST":
+        email = payload.get("email", "")
+        if not isinstance(email, str) or not email.strip() or len(email) > 254:
+            raise AccountError("VALIDATION_ERROR", "A valid email address is required")
+        email = email.strip().casefold()
+        display, address = parseaddr(email)
+        if display or address != email or "@" not in email or any(character.isspace() for character in email) or "." not in email.split("@")[-1]:
+            raise AccountError("VALIDATION_ERROR", "A valid email address is required")
+        if any(invite["email"].casefold() == email for invite in pending_invites(storage, invitation_workspace["id"])):
+            raise AccountError("INVITATION_EXISTS", "An Early Access Team invitation for this email is already pending", 409)
+        for member in storage.list("memberships"):
+            profile = storage.get("profiles", member["userId"]) or {}
+            workspace = storage.get("workspaces", member["workspaceId"]) or {}
+            if profile.get("email", "").casefold() == email and workspace.get("kind") == "team":
+                raise AccountError("TEAM_MEMBERSHIP_EXISTS", "This email already belongs to a Team", 409)
+        return queue_invitation(storage, identity, invitation_workspace, email, "owner"), 201
+    if path[:2] == ["admin", "invitations"] and len(path) in {3, 4}:
+        invite = storage.get("invitations", path[2])
+        if not invite or invite.get("invitationType") != "early_access_team":
+            raise AccountError("NOT_FOUND", "Early Access Team invitation was not found", 404)
+        with storage.guard(invite["workspaceId"]):
+            invite = storage.get("invitations", invite["id"])
+            if invite["status"] != "pending":
+                raise AccountError("INVITATION_CLOSED", "Invitation is no longer pending", 409)
+            if len(path) == 4 and path[3] == "manual-link" and method == "POST":
+                current = timestamp()
+                if current >= parse_date(invite["expiresAt"]):
+                    raise AccountError("INVITATION_CLOSED", "Invitation has expired", 409)
+                origin = invitation_origin()
+                token = secrets.token_urlsafe(32)
+                invite["manualTokenHash"] = hashlib.sha256(token.encode()).hexdigest()
+                invite["manualExpiresAt"] = min(current + timedelta(days=7), parse_date(invite["expiresAt"])).isoformat()
+                storage.save("invitations", invite)
+                return {"url": origin + "/#invite=" + quote(token), "expiresAt": invite["manualExpiresAt"]}, 200
+            if len(path) == 4 and path[3] == "resend" and method == "POST":
+                if timestamp() - parse_date(invite["lastSentAt"]) < timedelta(seconds=60):
+                    raise AccountError("RESEND_THROTTLED", "Wait one minute before resending", 429)
+                if invitation_delivery_mode() == "resend" and timestamp() < parse_date(invite["expiresAt"]):
+                    message = next((entry for entry in storage.list("outbox")
+                                    if entry.get("invitationId") == invite["id"] and entry.get("workspaceId") == invite["workspaceId"]), None)
+                    if message and message.get("status") in {"pending", "failed"}:
+                        invite["lastSentAt"] = timestamp().isoformat()
+                        storage.save("invitations", invite)
+                        status = deliver_invitation(storage, invite, message)
+                        return {**{key: value for key, value in invite.items() if key not in {"tokenHash", "manualTokenHash"}}, "deliveryStatus": status}, 200
+                return queue_invitation(storage, identity, invitation_workspace, invite["email"], "owner", invite), 200
+            if len(path) == 3 and method == "DELETE":
+                invite.update({"status": "revoked", "tokenHash": ""})
+                invite.pop("manualTokenHash", None)
+                invite.pop("manualExpiresAt", None)
+                storage.save("invitations", invite)
+                if storage.get("invitationChallenges", invite["id"]):
+                    storage.delete("invitationChallenges", invite["id"])
+                for message in storage.list("outbox"):
+                    if message.get("invitationId") == invite["id"]:
+                        storage.delete("outbox", message["id"])
+                return None, 204
+    raise AccountError("NOT_FOUND", "Administrative operation was not found", 404)
+
+
 def account_route(storage, identity, workspace, role, path, method, payload):
     user_id = identity["userId"]
     profile = copy.deepcopy(storage.get("profiles", user_id))
+    if path[0] == "admin":
+        return administration_route(storage, identity, path, method, payload)
+    if path == ["invitations", "preview"] and method == "POST":
+        return preview_invitation(storage, identity, payload)
     if path == ["invitations", "accept"] and method == "POST":
         return accept_invitation(storage, identity, payload)
     if path == ["invitations", "verification"] and method == "POST":
@@ -988,6 +1133,7 @@ def account_route(storage, identity, workspace, role, path, method, payload):
     if path == ["me"]:
         if method == "GET":
             return {**profile, "userId": user_id, "roles": [role] if role else [],
+                    "isProductOwner": is_product_owner(identity),
                     "emailVerified": identity.get("emailVerified") is True,
                     "workspaces": accessible(storage, user_id)}, 200
         if method == "PATCH":

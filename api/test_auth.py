@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+from contextlib import contextmanager
 from io import BytesIO
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -140,7 +141,179 @@ class VerificationEmailTests(unittest.TestCase):
             self.assertNotIn(sensitive, logs.output[0])
 
 
-class ConfiguredAlphaBootstrapTests(unittest.TestCase):
+class ProductOwnerTests(unittest.TestCase):
+    def setUp(self):
+        from cryptography.fernet import Fernet
+        function_app.storage = function_app.Storage()
+        self.settings = {"AUTH_MODE": "entra", "APP_ENVIRONMENT": "test", "BILLING_MODE": "paddle",
+                         "ENTRA_TENANT_ID": "trusted-tenant", "PRODUCT_OWNER_OBJECT_ID": "", "PRODUCT_OWNER_OBJECT_IDS": "", "PRODUCT_OWNER_EMAIL_WHITELIST": "",
+                         "INVITATION_DELIVERY_MODE": "resend", "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(),
+                         "APP_PUBLIC_URL": "https://example.com"}
+        self.owner = {"userId": "entra-product-owner", "name": "Product Owner", "email": "ssbreon@hotmail.com",
+                      "emailVerified": True, "externalIdentity": {"tenantId": "trusted-tenant"}}
+
+    def request(self, method, path, identity=None, payload=None):
+        with patch.dict(os.environ, self.settings), patch.object(function_app, "authenticate_request", return_value=(identity or self.owner, None)):
+            return function_app.api(FakeRequest(method, path, payload=payload))
+
+    def test_administration_is_forbidden_to_workspace_owners_and_unverified_emails(self):
+        for identity in ({**self.owner, "email": "other@example.com"}, {**self.owner, "emailVerified": False}):
+            for method, path in (("GET", "admin/subscriptions"), ("POST", "admin/invitations"), ("DELETE", "admin/invitations/missing")):
+                result = self.request(method, path, identity, {"email": "new@example.com"})
+                self.assertEqual(result.status_code, 403)
+
+    def test_multiple_product_owners_bootstrap_and_existing_team_members_keep_access(self):
+        first = response_json(self.request("GET", "me"))
+        second = response_json(self.request("GET", "me", {**self.owner, "userId": "entra-second", "email": "ssbbreon@gmail.com"}))
+        self.assertTrue(first["isProductOwner"])
+        self.assertTrue(second["isProductOwner"])
+        self.assertNotEqual(first["workspaces"][0]["id"], second["workspaces"][0]["id"])
+        self.assertEqual(len(function_app.storage.list("workspaces")), 2)
+        self.assertEqual(self.request("GET", "admin/subscriptions").status_code, 200)
+        self.assertEqual(len(function_app.storage.list("workspaces")), 2)
+
+    def test_early_access_email_invite_creates_separate_team_on_acceptance(self):
+        policy = function_app.accounts
+        with patch.object(policy, "send_invitation_email") as send:
+            result = self.request("POST", "admin/invitations", payload={"email": "participant@example.com"})
+        self.assertEqual(result.status_code, 201)
+        invite = response_json(result)
+        self.assertEqual(invite["deliveryStatus"], "sent")
+        self.assertEqual(send.call_args.args[0]["role"], "owner")
+        token = parse_qs(urlparse(send.call_args.args[0]["acceptUrl"]).fragment)["invite"][0]
+        self.assertEqual(self.request("POST", "admin/invitations", payload={"email": invite["email"]}).status_code, 409)
+        listed = response_json(self.request("GET", "admin/subscriptions"))
+        self.assertNotIn("tokenHash", json.dumps(listed))
+        self.assertNotIn(token, json.dumps(listed))
+        participant = {**self.owner, "userId": "entra-participant", "email": invite["email"], "emailVerified": False}
+        preview = self.request("POST", "invitations/preview", participant, {"token": token})
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(response_json(preview), {"role": "owner", "invitationType": "early_access_team"})
+        self.assertEqual(self.request("POST", "invitations/preview", {**participant, "email": "wrong@example.com"}, {"token": token}).status_code, 403)
+        wrong = self.request("POST", "invitations/accept", {**participant, "email": "wrong@example.com"}, {"token": token})
+        self.assertEqual(wrong.status_code, 403)
+        active_scopes = set()
+        original_guard = function_app.storage.guard
+
+        @contextmanager
+        def non_reentrant_guard(scope):
+            self.assertNotIn(scope, active_scopes, "Cosmos operation leases are not reentrant")
+            active_scopes.add(scope)
+            try:
+                with original_guard(scope):
+                    yield
+            finally:
+                active_scopes.remove(scope)
+
+        with patch.object(function_app.storage, "guard", side_effect=non_reentrant_guard):
+            accepted = self.request("POST", "invitations/accept", participant, {"token": token})
+        self.assertEqual(accepted.status_code, 200)
+        team = response_json(accepted)
+        self.assertEqual(team["role"], "owner")
+        self.assertTrue(team["earlyAccessEnabled"])
+        self.assertEqual(len(function_app.storage.list("workspaces")), 2)
+        self.assertFalse(response_json(self.request("GET", "me", participant))["isProductOwner"])
+        self.assertEqual(self.request("POST", "invitations/accept", participant, {"token": token}).status_code, 400)
+
+    def test_early_access_invite_manual_link_revocation_and_resend(self):
+        policy = function_app.accounts
+        with patch.object(policy, "send_invitation_email"):
+            created = response_json(self.request("POST", "admin/invitations", payload={"email": "participant@example.com"}))
+            route = "admin/invitations/" + created["id"]
+            self.assertEqual(self.request("POST", route + "/resend", payload={}).status_code, 429)
+            invite = function_app.storage.get("invitations", created["id"])
+            invite["lastSentAt"] = (policy.timestamp() - timedelta(minutes=2)).isoformat()
+            function_app.storage.save("invitations", invite)
+            self.assertEqual(self.request("POST", route + "/resend", payload={}).status_code, 200)
+        link = response_json(self.request("POST", route + "/manual-link", payload={}))
+        stored = function_app.storage.get("invitations", created["id"])
+        self.assertEqual(policy.parse_date(link["expiresAt"]), policy.parse_date(stored["expiresAt"]))
+        self.assertGreater(policy.parse_date(link["expiresAt"]), policy.timestamp() + timedelta(days=6, hours=23))
+        token = parse_qs(urlparse(link["url"]).fragment)["invite"][0]
+        self.assertEqual(self.request("DELETE", route).status_code, 204)
+        participant = {**self.owner, "userId": "entra-participant", "email": created["email"]}
+        self.assertEqual(self.request("POST", "invitations/accept", participant, {"token": token}).status_code, 400)
+        self.assertEqual(len(function_app.storage.list("workspaces")), 1)
+
+    def test_early_access_manual_links_last_seven_days_and_stop_at_invitation_expiry(self):
+        policy = function_app.accounts
+        for days, expected_status in ((6, 200), (7, 409)):
+            with self.subTest(days=days), patch.object(policy, "send_invitation_email"):
+                email = f"participant{days}@example.com"
+                created = response_json(self.request("POST", "admin/invitations", payload={"email": email}))
+                route = "admin/invitations/" + created["id"] + "/manual-link"
+                expiry = policy.parse_date(created["expiresAt"])
+                with patch.object(policy, "timestamp", return_value=expiry - timedelta(days=2)):
+                    link = response_json(self.request("POST", route, payload={}))
+                self.assertEqual(policy.parse_date(link["expiresAt"]), expiry)
+                token = parse_qs(urlparse(link["url"]).fragment)["invite"][0]
+                participant = {**self.owner, "userId": f"entra-participant{days}", "email": email, "emailVerified": False}
+                with patch.object(policy, "timestamp", return_value=expiry - timedelta(days=7 - days)):
+                    accepted = self.request("POST", "invitations/accept", participant, {"token": token})
+                self.assertEqual(accepted.status_code, expected_status)
+
+    def test_invitation_preview_distinguishes_coaches_and_rejects_expired_manual_links(self):
+        policy = function_app.accounts
+        with patch.object(policy, "send_invitation_email") as send:
+            created = self.request("POST", "workspace/invitations", payload={"email": "coach@example.com", "role": "coach"})
+        self.assertEqual(created.status_code, 201)
+        token = parse_qs(urlparse(send.call_args.args[0]["acceptUrl"]).fragment)["invite"][0]
+        coach = {**self.owner, "userId": "entra-coach-preview", "email": "coach@example.com"}
+        preview = self.request("POST", "invitations/preview", coach, {"token": token})
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(response_json(preview), {"role": "coach", "invitationType": "team"})
+        with patch.object(policy, "send_invitation_email"):
+            invite = response_json(self.request("POST", "admin/invitations", payload={"email": coach["email"]}))
+        route = "admin/invitations/" + invite["id"] + "/manual-link"
+        link = response_json(self.request("POST", route, payload={}))
+        manual_token = parse_qs(urlparse(link["url"]).fragment)["invite"][0]
+        self.assertEqual(response_json(self.request("POST", "invitations/preview", coach, {"token": manual_token}))["role"], "owner")
+        stored = function_app.storage.get("invitations", invite["id"])
+        stored["manualExpiresAt"] = (policy.timestamp() - timedelta(seconds=1)).isoformat()
+        function_app.storage.save("invitations", stored)
+        self.assertEqual(self.request("POST", "invitations/preview", coach, {"token": manual_token}).status_code, 409)
+        self.assertEqual(self.request("POST", "invitations/preview", coach, {"token": "invalid"}).status_code, 400)
+
+    def test_whitelist_requires_verified_email_and_configured_entra_tenant(self):
+        policy = function_app.accounts
+        settings = {"AUTH_MODE": "entra", "ENTRA_TENANT_ID": "trusted-tenant", "PRODUCT_OWNER_OBJECT_ID": "", "PRODUCT_OWNER_EMAIL_WHITELIST": "extra@example.com"}
+        with patch.dict(os.environ, settings):
+            for email in ("ssbreon@hotmail.com", "SSBBREON@GMAIL.COM", "extra@example.com"):
+                identity = {"email": email, "emailVerified": True, "externalIdentity": {"tenantId": "trusted-tenant"}}
+                self.assertTrue(policy.is_product_owner(identity))
+                self.assertFalse(policy.is_product_owner({**identity, "emailVerified": False}))
+                self.assertFalse(policy.is_product_owner({**identity, "externalIdentity": {"tenantId": "other"}}))
+            self.assertFalse(policy.is_product_owner({"email": "other@example.com", "emailVerified": True, "externalIdentity": {"tenantId": "trusted-tenant"}}))
+        with patch.dict(os.environ, {**settings, "AUTH_MODE": "development"}):
+            self.assertFalse(policy.is_product_owner(identity))
+
+    def test_multiple_immutable_object_ids_authorize_without_verified_email(self):
+        policy = function_app.accounts
+        with patch.dict(os.environ, {**self.settings, "PRODUCT_OWNER_OBJECT_ID": "primary", "PRODUCT_OWNER_OBJECT_IDS": "second, THIRD"}):
+            for object_id in ("primary", "second", "third"):
+                identity = {**self.owner, "emailVerified": False, "externalIdentity": {"tenantId": "trusted-tenant", "objectId": object_id}}
+                self.assertTrue(policy.is_product_owner(identity))
+                self.assertFalse(policy.is_product_owner({**identity, "externalIdentity": {"tenantId": "other", "objectId": object_id}}))
+
+    def test_failed_email_retry_preserves_provider_idempotency_key(self):
+        policy = function_app.accounts
+        with patch.object(policy, "send_invitation_email", side_effect=policy.AccountError("EMAIL_DELIVERY_FAILED", "Failure", 503)) as failed:
+            created = response_json(self.request("POST", "admin/invitations", payload={"email": "retry@example.com"}))
+        self.assertEqual(created["deliveryStatus"], "failed")
+        original_message_id = failed.call_args.args[1]
+        invite = function_app.storage.get("invitations", created["id"])
+        original_hash = invite["tokenHash"]
+        invite["lastSentAt"] = (policy.timestamp() - timedelta(minutes=2)).isoformat()
+        function_app.storage.save("invitations", invite)
+        with patch.object(policy, "send_invitation_email") as retry:
+            response = self.request("POST", "admin/invitations/" + created["id"] + "/resend", payload={})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response_json(response)["deliveryStatus"], "sent")
+        self.assertEqual(retry.call_args.args[1], original_message_id)
+        self.assertEqual(function_app.storage.get("invitations", created["id"])["tokenHash"], original_hash)
+
+
+class ConfiguredProductOwnerBootstrapTests(unittest.TestCase):
     def setUp(self):
         function_app.storage = function_app.Storage()
         self.owner = {
@@ -154,7 +327,7 @@ class ConfiguredAlphaBootstrapTests(unittest.TestCase):
             "AUTH_MODE": "entra", "APP_ENVIRONMENT": "production", "DEPLOYMENT_ENVIRONMENT": "dev",
             "WEBSITE_SITE_NAME": "blitzboard-api-dev-eastus", "WEBSITE_INSTANCE_ID": "instance",
             "ENTRA_TENANT_ID": "11111111-1111-4111-8111-111111111111",
-            "ALPHA_INITIAL_OWNER_OBJECT_ID": "22222222-2222-4222-8222-222222222222",
+            "PRODUCT_OWNER_OBJECT_ID": "22222222-2222-4222-8222-222222222222",
             "BILLING_MODE": "paddle",
         }
 
@@ -191,7 +364,7 @@ class ConfiguredAlphaBootstrapTests(unittest.TestCase):
         self.assertEqual(function_app.storage.list("workspaces"), [])
 
     def test_bootstrap_setting_missing_object_id_does_not_promote_anyone(self):
-        settings = {key: value for key, value in self.settings.items() if key != "ALPHA_INITIAL_OWNER_OBJECT_ID"}
+        settings = {key: value for key, value in self.settings.items() if key != "PRODUCT_OWNER_OBJECT_ID"}
         with patch.object(function_app, "AUTH_MODE", "entra"), patch.object(
             function_app, "authenticate_request", return_value=(self.owner, None)
         ), patch.dict(os.environ, settings, clear=False):
@@ -199,14 +372,15 @@ class ConfiguredAlphaBootstrapTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual(function_app.storage.list("workspaces"), [])
 
-    def test_bootstrap_setting_only_runs_in_deployed_dev_environment(self):
+    def test_product_owner_bootstrap_runs_in_production(self):
         settings = {**self.settings, "DEPLOYMENT_ENVIRONMENT": "production"}
         with patch.object(function_app, "AUTH_MODE", "entra"), patch.object(
             function_app, "authenticate_request", return_value=(self.owner, None)
         ), patch.dict(os.environ, settings, clear=False):
             result = function_app.api(FakeRequest("GET", "me"))
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(function_app.storage.list("workspaces"), [])
+        self.assertTrue(response_json(result)["isProductOwner"])
+        self.assertEqual(len(function_app.storage.list("workspaces")), 1)
 
 
 class EntraAuthenticationTests(unittest.TestCase):
@@ -423,11 +597,11 @@ class EntraAuthenticationTests(unittest.TestCase):
         with patch.dict(os.environ, {"AUTH_MODE": "entra", "APP_ENVIRONMENT": "local", "BILLING_MODE": "paddle"}):
             policy.ensure_user(function_app.storage, owner)
             policy.ensure_user(function_app.storage, coach)
-            workspace = policy.bootstrap_alpha_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
-            repeated = policy.bootstrap_alpha_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
+            workspace = policy.bootstrap_product_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
+            repeated = policy.bootstrap_product_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
         self.assertTrue(workspace["alphaEnabled"])
         self.assertEqual(repeated["id"], workspace["id"])
-        self.assertEqual(workspace["subscription"]["source"], "alpha")
+        self.assertEqual(workspace["subscription"]["source"], "early_access")
         self.assertIsNone(workspace["subscription"]["periodEndsAt"])
         self.assertEqual(workspace["suggestionLists"], policy.DEFAULT_SUGGESTION_LISTS)
 
@@ -453,12 +627,12 @@ class EntraAuthenticationTests(unittest.TestCase):
                             "WEBSITE_SITE_NAME": "alpha-app" if deployed else ""}
             with self.subTest(environment=environment, deployed=deployed), patch.dict(os.environ, patch_values, clear=False):
                 with self.assertRaises(policy.AccountError) as failure:
-                    policy.bootstrap_alpha_owner(storage, "owner")
-                self.assertEqual(failure.exception.code, "ALPHA_BOOTSTRAP_LOCAL_ONLY")
+                    policy.bootstrap_product_owner(storage, "owner")
+                self.assertEqual(failure.exception.code, "PRODUCT_OWNER_BOOTSTRAP_LOCAL_ONLY")
         with patch.dict(os.environ, {"AUTH_MODE": "development", "APP_ENVIRONMENT": "local"}):
             with self.assertRaises(policy.AccountError) as failure:
-                policy.bootstrap_alpha_owner(storage, "owner")
-        self.assertEqual(failure.exception.code, "ALPHA_BOOTSTRAP_LOCAL_ONLY")
+                policy.bootstrap_product_owner(storage, "owner")
+        self.assertEqual(failure.exception.code, "PRODUCT_OWNER_BOOTSTRAP_LOCAL_ONLY")
 
     def test_entra_invitation_acceptance_is_available_without_existing_workspace(self):
         from cryptography.fernet import Fernet
@@ -480,7 +654,7 @@ class EntraAuthenticationTests(unittest.TestCase):
         with patch.dict(os.environ, {"AUTH_MODE": "entra", "APP_ENVIRONMENT": "local", "BILLING_MODE": "paddle"}):
             policy.ensure_user(function_app.storage, owner)
             policy.ensure_user(function_app.storage, coach)
-            team = policy.bootstrap_alpha_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
+            team = policy.bootstrap_product_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
             owner_membership = function_app.storage.get("memberships", policy.membership_id(owner["userId"], team["id"]))
             self.assertEqual(owner_membership["joinedAt"], owner_membership["ownerSince"])
         with patch.dict(os.environ, {"AUTH_MODE": "entra", "APP_ENVIRONMENT": "local", "BILLING_MODE": "paddle", "DEV_AUTH_SECRET": "local-test-secret", "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(), "APP_PUBLIC_URL": "http://localhost:5173"}), patch.object(function_app, "AUTH_MODE", "entra"), patch.object(authentication, "_authenticator", self.validator), patch.object(self.validator, "signing_key", return_value=self.key.public_key()), patch.object(policy, "send_invitation_verification") as verification_sender:
@@ -581,7 +755,7 @@ class EntraAuthenticationTests(unittest.TestCase):
         owner = {"userId": "entra-owner", "name": "Alpha Owner", "email": "owner@example.com", "emailVerified": True}
         with patch.dict(os.environ, {"AUTH_MODE": "entra", "APP_ENVIRONMENT": "local", "BILLING_MODE": "paddle", "DEV_AUTH_SECRET": "local-test-secret", "APP_PUBLIC_URL": "http://localhost:5173"}):
             policy.ensure_user(function_app.storage, owner)
-            workspace = policy.bootstrap_alpha_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
+            workspace = policy.bootstrap_product_owner(function_app.storage, owner["userId"], "Blitzboard Alpha")
             invite = policy.queue_invitation(function_app.storage, owner, workspace, "coach@example.com", "coach")
             message = function_app.storage.list("outbox")[0]
             captured = json.loads(policy.outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
@@ -604,7 +778,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(), "APP_PUBLIC_URL": "http://localhost:5173"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_verification") as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             message = storage.list("outbox")[0]
             url = json.loads(policy.outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
@@ -641,7 +815,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(), "APP_PUBLIC_URL": "http://localhost:5173"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_verification") as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             message = storage.list("outbox")[0]
             url = json.loads(policy.outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
@@ -674,7 +848,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "INVITATION_DELIVERY_MODE": "resend"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_email") as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             token = parse_qs(urlparse(send.call_args.args[0]["acceptUrl"]).fragment)["invite"][0]
             self.assertEqual(invite["deliveryStatus"], "sent")
@@ -725,7 +899,7 @@ class EntraAuthenticationTests(unittest.TestCase):
         delivery_failure = policy.AccountError("EMAIL_DELIVERY_FAILED", "Delivery failed", 503)
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_email", side_effect=delivery_failure) as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             emailed_url = send.call_args.args[0]["acceptUrl"]
             route = ["workspace", "invitations", invite["id"], "manual-link"]
@@ -755,6 +929,7 @@ class EntraAuthenticationTests(unittest.TestCase):
             stored_invite["role"] = "coach"
             storage.save("invitations", stored_invite)
             workspace["alphaEnabled"] = False
+            workspace["earlyAccessEnabled"] = False
             storage.save("workspaces", workspace)
             with self.assertRaises(policy.AccountError) as failure:
                 policy.accept_invitation(storage, coach, {"token": token})
@@ -786,7 +961,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "INVITATION_DELIVERY_MODE": "resend"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_email") as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             emailed = parse_qs(urlparse(send.call_args.args[0]["acceptUrl"]).fragment)["invite"][0]
             manual_url, _ = policy.account_route(storage, owner, workspace, "owner", ["workspace", "invitations", invite["id"], "manual-link"], "POST", {})
@@ -813,7 +988,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "INVITATION_DELIVERY_MODE": "resend"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_email") as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             token = parse_qs(urlparse(send.call_args.args[0]["acceptUrl"]).fragment)["invite"][0]
             message = storage.list("outbox")[0]
@@ -841,7 +1016,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(), "APP_PUBLIC_URL": "http://localhost:5173"}
         with patch.dict(os.environ, settings), patch.object(function_app, "AUTH_MODE", "entra"), patch.object(authentication, "_authenticator", self.validator), patch.object(self.validator, "signing_key", return_value=self.key.public_key()), patch.object(policy, "send_invitation_verification") as send:
             policy.ensure_user(function_app.storage, owner)
-            workspace = policy.bootstrap_alpha_owner(function_app.storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(function_app.storage, owner["userId"], "Alpha")
             policy.queue_invitation(function_app.storage, owner, workspace, self.claims["email"], "coach")
             message = function_app.storage.list("outbox")[0]
             url = json.loads(policy.outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
@@ -873,13 +1048,14 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(), "APP_PUBLIC_URL": "http://localhost:5173"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_verification") as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             message = storage.list("outbox")[0]
             url = json.loads(policy.outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
             token = parse_qs(urlparse(url).fragment)["invite"][0]
             stored = storage.get("workspaces", workspace["id"])
             stored["alphaEnabled"] = False
+            stored["earlyAccessEnabled"] = False
             storage.save("workspaces", stored)
             with self.assertRaises(policy.AccountError) as failure:
                 policy.send_invitation_code(storage, coach, {"token": token})
@@ -904,7 +1080,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(), "APP_PUBLIC_URL": "http://localhost:5173"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_verification") as send:
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             message = storage.list("outbox")[0]
             url = json.loads(policy.outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
@@ -928,7 +1104,7 @@ class EntraAuthenticationTests(unittest.TestCase):
                     "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(), "APP_PUBLIC_URL": "http://localhost:5173"}
         with patch.dict(os.environ, settings), patch.object(policy, "send_invitation_verification", side_effect=policy.AccountError("EMAIL_DELIVERY_FAILED", "Delivery failed", 503)), patch.object(policy.secrets, "randbelow", return_value=123456):
             policy.ensure_user(storage, owner)
-            workspace = policy.bootstrap_alpha_owner(storage, owner["userId"], "Alpha")
+            workspace = policy.bootstrap_product_owner(storage, owner["userId"], "Alpha")
             invite = policy.queue_invitation(storage, owner, workspace, coach["email"], "coach")
             message = storage.list("outbox")[0]
             url = json.loads(policy.outbox_cipher().decrypt(message["payload"].encode()))["acceptUrl"]
