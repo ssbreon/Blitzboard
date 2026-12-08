@@ -134,10 +134,10 @@ admin center:
 	passwords, codes, tokens, or raw claim dumps.
 5. Test invitation acceptance and unauthorized access separately. A successful
 	password signup does not itself prove that the API receives a verified-recipient
-	claim. Do not onboard alpha users until invitation verification is reviewed and
+	claim. Do not onboard Early Access coaches until invitation verification is reviewed and
 	tested. The API no longer treats `xms_edov` as verified email: Microsoft defines
 	it as email-domain-owner verification, not mailbox ownership. The invitation
-	flow and its alpha tradeoffs must be reviewed and tested before onboarding users.
+	flow and its known invitation risks must be reviewed and tested before onboarding users.
 
 Changing a user-flow sign-in method affects new users; existing OTP users may
 continue with their original sign-in method. Do not delete, recreate, or merge
@@ -145,27 +145,31 @@ existing accounts without an explicit migration plan: workspace membership is
 bound to the trusted Entra Object ID, not email. After isolated tests pass,
 review the rollout and rollback plan before changing any shared tenant.
 
-### Invite-Only Local Alpha
+### Invite-Only Private Beta
+
+Blitzboard Studio is positioned publicly as Early Access, and current cohort
+participants are Founding Coaches. Enrollment remains invite-only.
 
 In Entra mode, a successful sign-in creates/updates only the caller's profile.
 It does not create a Free workspace or grant content access. `/api/me` remains
-available and reports no workspaces; content/API workspace routes return
-`ALPHA_ACCESS_REQUIRED` until the user belongs to an alpha-enabled Team. Existing
-non-alpha records are retained, not deleted, but aren't available in this mode.
+available and reports no workspaces; content/API workspace routes return the
+legacy `ALPHA_ACCESS_REQUIRED` error until the user belongs to an approved Team.
+Early Access remains invite-only. Existing non-beta records are retained, not
+deleted, but aren't available in this mode.
 
 After the intended Owner has signed in once locally and their Profile shows
 **Verified**, bootstrap their Team from the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe api/bootstrap_alpha_owner.py "ssbreon+test@hotmail.com" --workspace-name "Blitzboard Alpha"
+.\.venv\Scripts\python.exe api/bootstrap_alpha_owner.py "ssbreon+test@hotmail.com" --workspace-name "Blitzboard Founding Team"
 ```
 
 Replace the sample address with the chosen Owner's exact verified email. The
 operator-only script requires Entra/local settings and exactly one matching
 verified profile in the local `blitzboard-entra-local` emulator database. It
-creates one `alphaEnabled` Team workspace with that user as Owner and an `alpha`
-access source; it has no HTTP endpoint and cannot run in Azure. Re-running for
-the same Owner returns that existing alpha workspace. It does not expose a way
+creates one Team workspace with the legacy `alphaEnabled` access flag and `alpha`
+source; it has no HTTP endpoint and cannot run in Azure. Re-running for
+the same Owner returns that existing workspace. It does not expose a way
 for users to elevate themselves.
 
 Restart the local API after the bootstrap. The Owner signs in or reloads, opens
@@ -177,7 +181,7 @@ invitations sent through Resend can also be accepted from the emailed link witho
 another code. Every invitation is single-use, expires after seven days, and reserves
 one of twenty seats. Do not copy invite links into chat.
 
-This CLI is a local alpha bootstrap only; a restricted production Owner bootstrap
+This CLI is a local-only bootstrap; a restricted production Owner bootstrap
 is still required before launch. Invitation-link delivery defaults to local capture
 in local Entra mode and manual delivery elsewhere. Set `INVITATION_DELIVERY_MODE`
 to `resend` to opt in to automatic delivery; no email is sent merely because a
@@ -199,7 +203,7 @@ permissions when `email` is added; configure the OpenID Connect `email` permissi
 there as prompted. The Web client sends `email` alongside its API scope for both
 interactive and silent token requests. `xms_edov` is not proof of mailbox
 ownership, and `email_verified` alone does not bypass the fallback challenge.
-Local Entra invitation capture is available only to an Owner in the local alpha
+Local Entra invitation capture is available only to an Owner in the local Private Beta
 setup described above.
 
 The API permits link-only acceptance when a newly created private invitation was
@@ -222,7 +226,7 @@ valid Fernet `EMAIL_OUTBOX_KEY` in server-side environment settings. The sender
 must use a verified Resend domain. Keep keys out of source control, frontend
 settings, screenshots, and chat. Missing configuration or delivery failure leaves
 the fallback challenge blocked. Resend acceptance is not proof of actual delivery.
-The alpha link-only flow relies on possession of the emailed or Owner-shared bearer
+The Private Beta link-only flow relies on possession of the emailed or Owner-shared bearer
 link and a matching Entra email claim; the claim may be mutable or unverified.
 A forwarded or stolen link could be redeemed by someone with a matching email
 claim before it expires. On December 3,
@@ -238,7 +242,7 @@ resend after acceptance generates a new link and invalidates the old one. There 
 no automatic retry worker or delivery webhook. Resend's idempotency window is
 limited, so duplicate email is possible after uncertain delivery. Independent
 security review, provider-specific coverage, and deployed-environment verification
-remain required before alpha use. The Owner has also confirmed successful local
+remain required before wider Private Beta onboarding. The Owner has also confirmed successful local
 tests of the Resend invitation and Copy Manual Invitation Link flows using temporary
 frontend and API ports; repeat a smoke test on the standard local ports.
 
@@ -255,7 +259,7 @@ The app will keep the existing PKCE redirect flow, API delegated scope, OIDC
 continues to require trusted issuer, tenant, audience, scope, Object ID, expiry,
 and token-format claims. Stable internal identities derive from issuer, tenant,
 and Object ID, never email. Social sign-in does not create a personal workspace,
-grant alpha access, or replace workspace membership and invitation checks.
+grant Private Beta access, or replace workspace membership and invitation checks.
 
 Before a social provider can accept an invitation, a security-reviewed mechanism
 must verify the recipient and bind that verification to the signed-in identity.
@@ -367,7 +371,7 @@ before these timestamps were recorded show `--` when no reliable date is stored;
 existing records are not automatically backfilled.
 
 These permission checks are also used with Entra authentication. Payment-free,
-server-approved alpha access remains a separate implementation step.
+server-approved Private Beta access remains a separate implementation step.
 
 ### Record Status
 

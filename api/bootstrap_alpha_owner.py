@@ -10,15 +10,15 @@ def load_local_settings():
     for key, value in settings.get("Values", {}).items():
         os.environ.setdefault(key, str(value))
     if os.getenv("AUTH_MODE", "").lower() != "entra" or os.getenv("APP_ENVIRONMENT") != "local":
-        raise RuntimeError("Alpha owner bootstrap is restricted to local Entra testing")
+        raise RuntimeError("Private Beta owner bootstrap is restricted to local Entra testing")
     if os.getenv("WEBSITE_SITE_NAME") or os.getenv("WEBSITE_INSTANCE_ID"):
-        raise RuntimeError("Do not run the local alpha bootstrap in Azure")
+        raise RuntimeError("Do not run the local Private Beta bootstrap in Azure")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Bootstrap one verified Entra profile as a local alpha Team Owner.")
+    parser = argparse.ArgumentParser(description="Bootstrap one verified Entra profile as a local Founding Team Owner.")
     parser.add_argument("email", help="Exact verified email of an account that has signed in locally")
-    parser.add_argument("--workspace-name", default="Blitzboard Alpha")
+    parser.add_argument("--workspace-name", default="Blitzboard Founding Team")
     args = parser.parse_args()
     load_local_settings()
 

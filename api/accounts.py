@@ -282,9 +282,9 @@ def _ensure_user_records(storage, identity):
 
 def _create_alpha_owner(storage, user_id, workspace_name):
     if not isinstance(user_id, str) or not user_id or storage.get("profiles", user_id) is None:
-        raise AccountError("USER_NOT_FOUND", "The signed-in user profile must exist before alpha bootstrap", 404)
+        raise AccountError("USER_NOT_FOUND", "The signed-in user profile must exist before Private Beta bootstrap", 404)
     if not isinstance(workspace_name, str) or not 1 <= len(workspace_name.strip()) <= 120:
-        raise AccountError("VALIDATION_ERROR", "An alpha workspace name is required (maximum 120 characters)")
+        raise AccountError("VALIDATION_ERROR", "A Team workspace name is required (maximum 120 characters)")
     with storage.guard("user:" + user_id):
         existing_teams = [member for member in storage.list("memberships")
                           if member["userId"] == user_id
@@ -318,7 +318,7 @@ def _create_alpha_owner(storage, user_id, workspace_name):
             storage.save("workspaces", workspace)
         elif (workspace.get("kind") != "team" or workspace.get("ownerId") != user_id
                 or workspace.get("alphaEnabled") is not True):
-            raise AccountError("ALPHA_BOOTSTRAP_CONFLICT", "The deterministic alpha workspace ID is already in use", 409)
+            raise AccountError("ALPHA_BOOTSTRAP_CONFLICT", "The deterministic Private Beta workspace ID is already in use", 409)
         member_id = membership_id(user_id, workspace_id)
         member = storage.get("memberships", member_id)
         if member is None:
@@ -331,11 +331,11 @@ def _create_alpha_owner(storage, user_id, workspace_name):
         return summary(storage, workspace, "owner")
 
 
-def bootstrap_alpha_owner(storage, user_id, workspace_name="Blitzboard Alpha"):
+def bootstrap_alpha_owner(storage, user_id, workspace_name="Blitzboard Founding Team"):
     deployed = bool(os.getenv("WEBSITE_SITE_NAME") or os.getenv("WEBSITE_INSTANCE_ID"))
     if (os.getenv("AUTH_MODE", "").lower() != "entra" or deployed
             or os.getenv("APP_ENVIRONMENT", "").lower() not in {"local", "test"}):
-        raise AccountError("ALPHA_BOOTSTRAP_LOCAL_ONLY", "Alpha owner bootstrap is restricted to local Entra testing", 403)
+        raise AccountError("ALPHA_BOOTSTRAP_LOCAL_ONLY", "Private Beta owner bootstrap is restricted to local Entra testing", 403)
     return _create_alpha_owner(storage, user_id, workspace_name)
 
 
@@ -368,7 +368,7 @@ def bootstrap_configured_alpha_owner(storage, identity):
                 and alpha_workspaces[0].get("id") == workspace_id
                 and alpha_workspaces[0].get("ownerId") == user_id):
             return None
-        return _create_alpha_owner(storage, user_id, "Blitzboard Alpha")
+        return _create_alpha_owner(storage, user_id, "Blitzboard Founding Team")
 
 
 def entra_workspace_allowed(workspace, member, user_id):
@@ -403,7 +403,7 @@ def select_workspace(storage, identity, requested=None):
             if candidate_workspace and entra_workspace_allowed(candidate_workspace, candidate, identity["userId"]):
                 available.append(candidate)
         if not available:
-            raise AccountError("ALPHA_ACCESS_REQUIRED", "Blitzboard alpha is invite-only. Ask a Team Owner for an invitation.", 403)
+            raise AccountError("ALPHA_ACCESS_REQUIRED", "Blitzboard Early Access is invite-only. Ask a Team Owner for an invitation.", 403)
         available.sort(key=lambda candidate: (
             storage.get("workspaces", candidate["workspaceId"]).get("kind") != "individual",
             storage.get("workspaces", candidate["workspaceId"]).get("name", ""),
@@ -418,7 +418,7 @@ def select_workspace(storage, identity, requested=None):
     if not isinstance(member.get("role"), str) or member["role"] not in ROLE_PERMISSIONS:
         raise AccountError("FORBIDDEN", "This workspace membership role is not supported", 403)
     if entra_mode and not entra_workspace_allowed(workspace, member, identity["userId"]):
-        raise AccountError("FORBIDDEN", "This workspace is not enabled for the alpha", 403)
+        raise AccountError("FORBIDDEN", "This workspace is not enabled for Early Access", 403)
     if workspace["subscription"].get("source") == "development_fixture" and not is_mock():
         raise AccountError("FORBIDDEN", "Local fixture access is unavailable in this billing mode", 403)
     return workspace, member["role"]
@@ -789,7 +789,7 @@ def send_invitation_code(storage, identity, payload):
             raise AccountError("INVALID_INVITATION", "Invitation role is not supported", 400)
         workspace = storage.get("workspaces", invite["workspaceId"])
         if not workspace or (os.getenv("AUTH_MODE", "").lower() == "entra" and workspace.get("alphaEnabled") is not True):
-            raise AccountError("ALPHA_ACCESS_REQUIRED", "This invitation is not for an approved alpha workspace", 403)
+            raise AccountError("ALPHA_ACCESS_REQUIRED", "This invitation is not for an approved Early Access workspace", 403)
         if not can_edit(workspace):
             raise AccountError("SUBSCRIPTION_READ_ONLY", "The Team subscription must be active to accept invitations", 403)
         if identity.get("email", "").casefold() != invite["email"].casefold():
@@ -853,7 +853,7 @@ def accept_invitation(storage, identity, payload):
         workspace = storage.get("workspaces", invite["workspaceId"])
         entra_mode = os.getenv("AUTH_MODE", "").lower() == "entra"
         if not workspace or (entra_mode and workspace.get("alphaEnabled") is not True):
-            raise AccountError("ALPHA_ACCESS_REQUIRED", "This invitation is not for an approved alpha workspace", 403)
+            raise AccountError("ALPHA_ACCESS_REQUIRED", "This invitation is not for an approved Early Access workspace", 403)
         if not can_edit(workspace):
             raise AccountError("SUBSCRIPTION_READ_ONLY", "The Team subscription must be active to accept invitations", 403)
         for member in storage.list("memberships"):

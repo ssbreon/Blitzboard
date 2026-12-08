@@ -48,22 +48,22 @@ Provision the Function App with the environment-specific settings before deployi
 
 The API package excludes `local.settings.json`, virtual environments, and bytecode. The frontend build hardcodes Entra mode and adds only the configured API origin to its CSP. Never provide `VITE_DEV_AUTH_SECRET` or any private credential to the frontend build.
 
-Test invitation delivery, acceptance, verification, manual fallback, and retry in each deployed environment before enabling alpha access. A `sent` status means Resend accepted the request, not that it reached the inbox; there is no automatic retry worker or delivery webhook. Keep each environment's outbox key stable: changing it makes existing encrypted messages unreadable.
+Test invitation delivery, acceptance, verification, manual fallback, and retry in each deployed environment before onboarding the Private Beta cohort. A `sent` status means Resend accepted the request, not that it reached the inbox; there is no automatic retry worker or delivery webhook. Keep each environment's outbox key stable: changing it makes existing encrypted messages unreadable.
 
-## First cloud alpha Owner bootstrap
+## First cloud Private Beta Owner bootstrap
 
-Entra sign-in creates a Blitzboard profile, but the invite-only alpha intentionally does not create a workspace or grant Owner access. The first operator must bootstrap one alpha-enabled Team Owner before CRUD smoke tests or invitations can be used.
+Entra sign-in creates a Blitzboard profile, but the invite-only Private Beta intentionally does not create a workspace or grant Owner access. The first operator must bootstrap one approved Team Owner before CRUD smoke tests or invitations can be used.
 
 Do not run `api/bootstrap_alpha_owner.py` against Azure; it remains restricted to local/test use. Do not add a public bootstrap endpoint, disable tenant Security Defaults, or place a Cosmos key in the application. For the one-time dev bootstrap, use a temporary Function App setting. The existing Function App managed identity already has Cosmos Data Contributor on the dev `playboard` container.
 
-1. Sign in to the dev app with the intended first Owner's External ID account and confirm it reaches the invite-only screen. This creates the Blitzboard profile and establishes the External ID object ID that the one-time setting will allowlist.
+1. Sign in to the dev app with the intended first Owner's External ID account and confirm it reaches the invite-only Early Access screen. This creates the Blitzboard profile and establishes the External ID object ID that the one-time setting will allowlist.
 2. In the dev Function App **Settings → Environment variables → App settings**, add:
 
 	- `DEPLOYMENT_ENVIRONMENT=dev`
 	- `ALPHA_INITIAL_OWNER_OBJECT_ID=<the Object ID of the intended first Owner in the External ID tenant>`
 
 	Find the user Object ID in **Microsoft Entra admin center → External tenant → Users → select the user → Overview**. Save the settings and restart the Function App. This is a temporary dev-only allowlist; do not add it to GitHub or production.
-3. Sign out and sign back into the dev app. The first successful authenticated API request bootstraps the `Blitzboard Alpha` Team and Owner membership, but only when the signed-in token's tenant ID and object ID match the configured tenant and allowlist, and no other alpha workspace exists.
+3. Sign out and sign back into the dev app. The first successful authenticated API request bootstraps the `Blitzboard Founding Team` and Owner membership, but only when the signed-in token's tenant ID and object ID match the configured tenant and allowlist, and no other approved beta workspace exists.
 4. Confirm the app displays the Team and Owner role, then run synthetic CRUD/export smoke tests.
 5. Immediately remove `ALPHA_INITIAL_OWNER_OBJECT_ID` from the dev Function App settings and restart the app. Keep `DEPLOYMENT_ENVIRONMENT=dev`. Record the bootstrap result and operator in the deployment notes.
 
