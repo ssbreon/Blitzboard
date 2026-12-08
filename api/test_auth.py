@@ -158,9 +158,38 @@ class ProductOwnerTests(unittest.TestCase):
 
     def test_administration_is_forbidden_to_workspace_owners_and_unverified_emails(self):
         for identity in ({**self.owner, "email": "other@example.com"}, {**self.owner, "emailVerified": False}):
-            for method, path in (("GET", "admin/subscriptions"), ("POST", "admin/invitations"), ("DELETE", "admin/invitations/missing")):
+            for method, path in (("GET", "admin/subscriptions"), ("POST", "admin/invitations"), ("DELETE", "admin/invitations/missing"), ("PATCH", "admin/workspaces/team/members/coach")):
                 result = self.request(method, path, identity, {"email": "new@example.com"})
                 self.assertEqual(result.status_code, 403)
+
+    def test_product_owner_manages_team_ownership_without_orphaning_team(self):
+        policy = function_app.accounts
+        self.request("GET", "me")
+        workspace = function_app.storage.list("workspaces")[0]
+        workspace_id = workspace["id"]
+        coach_id = "other-coach"
+        member_id = policy.membership_id(coach_id, workspace_id)
+        function_app.storage.save("memberships", {"id": member_id, "workspaceId": workspace_id, "userId": coach_id, "role": "coach"})
+        owner_path = f"admin/workspaces/{workspace_id}/members/{self.owner['userId']}"
+        coach_path = f"admin/workspaces/{workspace_id}/members/{coach_id}"
+        self.assertEqual(self.request("PATCH", owner_path, payload={"role": "coach"}).status_code, 409)
+        self.assertEqual(self.request("PATCH", coach_path, payload={"role": "owner"}).status_code, 200)
+        self.assertTrue(function_app.storage.get("memberships", member_id).get("ownerSince"))
+        self.assertEqual(self.request("PATCH", coach_path, payload={"role": "owner"}).status_code, 409)
+        self.assertEqual(self.request("PATCH", owner_path, payload={"role": "coach"}).status_code, 200)
+        owner = function_app.storage.get("memberships", policy.membership_id(self.owner["userId"], workspace_id))
+        self.assertEqual(owner["role"], "coach")
+        self.assertNotIn("ownerSince", owner)
+        self.assertEqual(self.request("PATCH", coach_path, payload={"role": "coach"}).status_code, 409)
+        rows = response_json(self.request("GET", "admin/subscriptions"))["items"]
+        self.assertTrue(any(row.get("userId") == coach_id and row.get("workspaceKind") == "team" and row.get("role") == "owner" for row in rows))
+        self.assertEqual(self.request("PATCH", f"admin/workspaces/{workspace_id}/members/missing", payload={"role": "owner"}).status_code, 404)
+        self.assertEqual(self.request("PATCH", owner_path, payload={"role": "unexpected"}).status_code, 409)
+        self.assertEqual(self.request("PATCH", owner_path, payload={"role": []}).status_code, 409)
+        individual_id = "individual-workspace"
+        function_app.storage.save("workspaces", {"id": individual_id, "kind": "individual"})
+        function_app.storage.save("memberships", {"id": policy.membership_id(coach_id, individual_id), "workspaceId": individual_id, "userId": coach_id, "role": "owner"})
+        self.assertEqual(self.request("PATCH", f"admin/workspaces/{individual_id}/members/{coach_id}", payload={"role": "coach"}).status_code, 403)
 
     def test_multiple_product_owners_bootstrap_and_existing_team_members_keep_access(self):
         first = response_json(self.request("GET", "me"))

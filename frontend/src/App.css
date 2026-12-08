@@ -4457,20 +4457,27 @@ html.is-drilling-through * {
 .data-grid-open-hint {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
   min-width: 0;
-  padding: 4px 10px;
-  border: 1px solid goldenrod;
-  border-radius: 6px;
-  background: lightgoldenrodyellow;
+  padding: 5px 8px 5px 7px;
+  border: 1px solid var(--form-border);
+  border-left: 3px solid var(--navy-light);
+  border-radius: 5px;
+  background: var(--input-bg);
+  box-shadow: 0 1px 3px rgba(10, 25, 47, 0.16);
   color: var(--text-h);
   font-size: 13px;
-  text-align: center;
+  text-align: left;
 
-  > svg {
+  > svg:first-child {
     flex: none;
-    color: var(--accent);
+    width: 20px;
+    height: 20px;
+    padding: 3px;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--navy-light);
   }
 }
 

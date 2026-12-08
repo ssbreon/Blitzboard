@@ -214,6 +214,7 @@ export function createApi(workspaceId, onMutationState, sharedCache) {
   health: () => request('/health'),
   me: () => request('/me'),
   subscriptions: () => request('/admin/subscriptions'),
+  updateAdminMemberRole: (workspaceId, userId, role) => request(`/admin/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
   inviteEarlyAccessTeam: (email) => request('/admin/invitations', { method: 'POST', body: JSON.stringify({ email }) }),
   resendEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: '{}' }),
   revokeEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),

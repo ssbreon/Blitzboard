@@ -941,7 +941,7 @@ def administration_route(storage, identity, path, method, payload):
             items.append({
                 "id": "member-" + member["id"], "rowType": "member", "name": profile.get("name", ""),
                 "email": profile.get("email", ""), "workspaceName": workspace.get("name", ""),
-                "workspaceId": workspace["id"], "role": member.get("role"),
+                "workspaceId": workspace["id"], "workspaceKind": workspace["kind"], "userId": member["userId"], "role": member.get("role"),
                 "plan": subscription.get("kind", workspace["kind"]), "subscriptionStatus": status,
                 "source": "early_access" if early_access_enabled(workspace) else subscription.get("source", ""),
                 "periodEndsAt": subscription.get("periodEndsAt") or subscription.get("trialEndsAt"),
@@ -962,6 +962,29 @@ def administration_route(storage, identity, path, method, payload):
                 "deliveryStatus": messages.get(invite["id"], {}).get("status", "unavailable"),
             })
         return {"items": items, "deliveryMode": invitation_delivery_mode()}, 200
+    if len(path) == 5 and path[:2] == ["admin", "workspaces"] and path[3] == "members" and method == "PATCH":
+        workspace_id, user_id = path[2], path[4]
+        with storage.guard(workspace_id):
+            workspace = storage.get("workspaces", workspace_id)
+            member = storage.get("memberships", membership_id(user_id, workspace_id))
+            if not workspace or not member or member.get("workspaceId") != workspace_id:
+                raise AccountError("NOT_FOUND", "Team member was not found", 404)
+            if workspace.get("kind") != "team":
+                raise AccountError("FORBIDDEN", "Only Team ownership may be changed", 403)
+            target_role = payload.get("role")
+            current_role = member.get("role")
+            if not isinstance(current_role, str) or not isinstance(target_role, str) or (current_role, target_role) not in {("coach", "owner"), ("owner", "coach")}:
+                raise AccountError("VALIDATION_ERROR", "The member's role has changed or the requested role is invalid", 409)
+            if target_role == "coach":
+                owner_count = sum(item.get("workspaceId") == workspace_id and item.get("role") == "owner" for item in storage.list("memberships"))
+                if owner_count < 2:
+                    raise AccountError("OWNER_TRANSFER_REQUIRED", "Make another Team member an Owner before demoting the last Owner", 409)
+                member.pop("ownerSince", None)
+            else:
+                member["ownerSince"] = timestamp().isoformat()
+            member["role"] = target_role
+            storage.save("memberships", member)
+            return {"userId": user_id, "role": target_role}, 200
     if path == ["admin", "invitations"] and method == "POST":
         email = payload.get("email", "")
         if not isinstance(email, str) or not email.strip() or len(email) > 254:

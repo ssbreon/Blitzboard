@@ -46,6 +46,20 @@ test('grid controls do not select or open their row', async () => {
     await act(async () => document.querySelector('.row-name').click())
     assert.equal(row.getAttribute('aria-selected'), 'true')
     assert.equal(opened, 1)
+
+    const items = Array.from({ length: 120 }, (_, index) => ({ id: String(index), name: `Record ${index}` }))
+    await act(async () => root.render(createElement(DataGrid, {
+      title: 'Records', items, columns: [{ key: 'name', header: 'Name' }], localSearchFields: ['name'], hideToolbarMenu: true,
+    })))
+    await act(async () => [...document.querySelectorAll('.data-grid-pager-controls button')].find((button) => button.textContent === 'Next').click())
+    assert.match(document.querySelector('.data-grid-pager-summary').textContent, /Rows 51-100 of 120/)
+    await act(async () => document.querySelector('tbody tr').click())
+    assert.equal(document.querySelector('tbody tr').getAttribute('aria-selected'), 'true')
+    const search = document.querySelector('[aria-label="Search by name"]')
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(search, 'Record')
+    await act(async () => search.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    assert.match(document.querySelector('.data-grid-pager-summary').textContent, /Rows 1-50 of 120/)
+    assert.equal(document.querySelector('tbody tr').getAttribute('aria-selected'), 'false')
   } finally {
     await act(async () => root.unmount())
     await server.close()

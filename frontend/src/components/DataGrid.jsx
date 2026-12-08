@@ -26,7 +26,7 @@ function renderGridCell(column, row) {
   )
 }
 
-export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType, categoryOptions, filterRows, statusFilter = false, reloadToken = 0, fetchRows, onNew, newLabel = 'New', onSecondaryNew, secondaryNewLabel = 'New', menuItems = [], viewMenuItems = [], toolbarContent, footerContent, rowActions, rowClassName, onRowDoubleClick, onRowClick, items, compact = false, busy = false, rowActionLabel, showPage = false, pageLabel = 'Page', suppressOpenHint = false, openHintKey, hidePager = false, hideToolbar = false, hideToolbarMenu = false, onReorder, canReorderRows, className = '' }) {
+export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType, categoryOptions, filterRows, localSearchFields, searchLabel = 'Search by name', searchPlaceholder = 'Search name', statusFilter = false, reloadToken = 0, fetchRows, onNew, newLabel = 'New', onSecondaryNew, secondaryNewLabel = 'New', menuItems = [], viewMenuItems = [], toolbarContent, footerContent, rowActions, rowClassName, onRowDoubleClick, onRowClick, items, compact = false, busy = false, rowActionLabel, showPage = false, pageLabel = 'Page', suppressOpenHint = false, openHintKey, hidePager = false, hideToolbar = false, hideToolbarMenu = false, onReorder, canReorderRows, className = '' }) {
   const breadcrumbCache = useContext(BreadcrumbCacheContext)
   const openHintStorageKey = openHintKey ? `blitzboard:data-grid-open-hint:${openHintKey}` : null
   const [fetchedRows, setRows] = useState([])
@@ -188,7 +188,9 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     })
   }
 
+  const searchTerm = searchName.trim().toLowerCase()
   const filteredRows = rows.filter((row) => (!filterRows || filterRows(row))
+    && (!localSearchFields || localSearchFields.some((field) => String(row[field] ?? '').toLowerCase().includes(searchTerm)))
     && (!selectedCategories.length || !row.category || selectedCategories.includes(row.category))
     && (!statusFilter || selectedStatus === (row.recordStatus ?? 'Active')))
   const selectedRowCount = filteredRows.filter((row) => !row._gridDeleted && selectedRowIds.has(row.id)).length
@@ -326,12 +328,12 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     <section className={`data-grid${compact ? ' data-grid-compact' : ''}${className ? ` ${className}` : ''}`} aria-label={title}>
       {!compact && !hideToolbar && <div className="data-grid-toolbar">
         {toolbarContent ?? <div className="data-grid-toolbar-actions">
-          <button type="button" className="primary-button" onClick={onNew} disabled={!onNew}>
+          {!localSearchFields && <button type="button" className="primary-button" onClick={onNew} disabled={!onNew}>
             <svg className="toolbar-icon" viewBox="0 0 24 24" role="presentation" aria-hidden="true">
               <path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
             </svg>
             {newLabel}
-          </button>
+          </button>}
           {onSecondaryNew && <button type="button" className="primary-button" onClick={onSecondaryNew}>
             <FolderPlus className="toolbar-icon" aria-hidden="true" />
             {secondaryNewLabel}
@@ -341,7 +343,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
             <input
               type="search"
               maxLength={256}
-              aria-label="Search by name"
+              aria-label={searchLabel}
               value={searchName}
               onChange={(event) => {
                 setSearchName(event.target.value)
@@ -349,7 +351,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
                 setSelectionAnchorId(null)
                 setPage(0)
               }}
-              placeholder="Search name"
+              placeholder={searchPlaceholder}
             />
           </label>
           {categoryOptions && (

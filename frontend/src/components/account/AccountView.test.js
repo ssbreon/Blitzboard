@@ -270,12 +270,21 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.deepEqual(reordered.map((row) => row.querySelector('.data-grid-type-cell + td').textContent.trim().split('Link copied')[0]), ['legacy@example.com', 'pending@example.com', 'coach@example.com', 'other@example.com', 'missing@example.com'])
     const { AdministrativeToolsDialog } = await server.ssrLoadModule('/src/components/account/AdministrativeToolsDialog.jsx')
     let subscriptionRows = [
-      { id: 'member-owner', rowType: 'member', name: 'Owner', email: 'owner@example.com', workspaceName: 'Founding Team', role: 'owner', plan: 'team', source: 'early_access', subscriptionStatus: 'active', status: 'member' },
+      { id: 'member-owner', rowType: 'member', userId: 'owner', workspaceId: 'team', workspaceKind: 'team', name: 'Owner', email: 'owner@example.com', workspaceName: 'Founding Team', role: 'owner', plan: 'team', source: 'early_access', subscriptionStatus: 'active', status: 'member' },
+      { id: 'member-coach', rowType: 'member', userId: 'coach', workspaceId: 'team', workspaceKind: 'team', name: 'Coach', email: 'coach@example.com', workspaceName: 'Founding Team', role: 'coach', plan: 'team', source: 'early_access', subscriptionStatus: 'active', status: 'member' },
+      { id: 'member-individual', rowType: 'member', userId: 'individual', workspaceId: 'individual', workspaceKind: 'individual', name: 'Individual', email: 'individual@example.com', workspaceName: 'Individual', role: 'owner', plan: 'individual', subscriptionStatus: 'active', status: 'member' },
       { id: 'accepted-invite', rowType: 'invitation', email: 'owner@example.com', workspaceName: 'Founding Team', role: 'owner', status: 'accepted', deliveryStatus: 'unavailable' },
     ]
     let invitedEmail
     let adminDeliveryMode = 'capture'
     api.subscriptions = async () => ({ items: subscriptionRows, deliveryMode: adminDeliveryMode })
+    let roleChanges = []
+    let rejectRoleChange = true
+    api.updateAdminMemberRole = async (workspaceId, userId, role) => {
+      if (rejectRoleChange) { rejectRoleChange = false; throw new Error('Another Owner must remain') }
+      roleChanges.push([workspaceId, userId, role])
+      subscriptionRows = subscriptionRows.map((row) => row.workspaceId === workspaceId && row.userId === userId ? { ...row, role } : row)
+    }
     api.inviteEarlyAccessTeam = async (email) => {
       invitedEmail = email
       adminDeliveryMode = 'manual'
@@ -294,9 +303,41 @@ test('account views retain drafts, register guards, and save their own changes',
     const invitationPanel = document.querySelector('#account-administration-panel-invitations')
     assert.equal(subscriptionPanel.hidden, false)
     assert.equal(invitationPanel.hidden, true)
-    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 1)
+    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 3)
     assert.doesNotMatch(subscriptionPanel.textContent, /Accepted|Email Delivery|Invite Expires/)
     assert.equal(subscriptionPanel.querySelector('.admin-invite-form'), null)
+    const subscriptionSearch = '[aria-label="Search subscriptions by name, email, or workspace"]'
+    await setValue(subscriptionSearch, ' oWn ')
+    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 1)
+    assert.match(subscriptionPanel.querySelector('tbody').textContent, /owner@example.com/)
+    await setValue(subscriptionSearch, 'COACH@')
+    assert.match(subscriptionPanel.querySelector('tbody').textContent, /coach@example.com/)
+    assert.doesNotMatch(subscriptionPanel.querySelector('tbody').textContent, /owner@example.com/)
+    await setValue(subscriptionSearch, 'founding')
+    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 2)
+    await setValue(subscriptionSearch, 'not found')
+    assert.doesNotMatch(subscriptionPanel.querySelector('tbody').textContent, /owner@example.com|coach@example.com/)
+    await setValue(subscriptionSearch, '')
+    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 3)
+    assert.equal(subscriptionPanel.querySelector('[aria-label="Subscription actions for Individual"]'), null)
+    await click('[aria-label="Subscription actions for Coach"]')
+    assert.deepEqual([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim()), ['Make Owner'])
+    await act(async () => document.querySelector('[role="menuitem"]').click())
+    await click('.delete-confirmation-panel .dialog-cancel')
+    assert.deepEqual(roleChanges, [])
+    await click('[aria-label="Subscription actions for Coach"]')
+    await act(async () => document.querySelector('[role="menuitem"]').click())
+    await click('.delete-confirmation-panel .dialog-create')
+    assert.match(document.querySelector('.error-dialog-panel').textContent, /Another Owner must remain/)
+    assert.deepEqual(roleChanges, [])
+    await click('.error-dialog-panel .dialog-create')
+    await click('.delete-confirmation-panel .dialog-create')
+    assert.deepEqual(roleChanges, [['team', 'coach', 'owner']])
+    await click('[aria-label="Subscription actions for Coach"]')
+    assert.deepEqual([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim()), ['Demote Owner'])
+    await act(async () => document.querySelector('[role="menuitem"]').click())
+    await click('.delete-confirmation-panel .dialog-create')
+    assert.deepEqual(roleChanges, [['team', 'coach', 'owner'], ['team', 'coach', 'coach']])
     await click('#account-administration-tab-invitations')
     assert.equal(subscriptionPanel.hidden, true)
     assert.equal(invitationPanel.hidden, false)
@@ -314,7 +355,7 @@ test('account views retain drafts, register guards, and save their own changes',
     await act(async () => document.querySelector('.admin-invite-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
     assert.equal(invitedEmail, 'invite@example.com')
     assert.equal(document.querySelector('.admin-invite-form input').value, '')
-    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 1)
+    assert.equal(subscriptionPanel.querySelectorAll('tbody tr').length, 3)
     assert.equal(invitationPanel.querySelectorAll('tbody tr').length, 2)
     assert.equal(invitationPanel.querySelector('.data-grid-pager .data-grid-open-hint').textContent, 'Manual delivery')
     assert.match(document.querySelector('.error-dialog-panel').textContent, /email delivery failed/)

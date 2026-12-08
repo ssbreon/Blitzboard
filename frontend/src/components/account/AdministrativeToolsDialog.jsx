@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, CreditCard, Info, Mail, Trash2, UserRound } from 'lucide-react'
+import { ArrowRightLeft, Copy, CreditCard, Info, Mail, Trash2, UserRound } from 'lucide-react'
 import { DataGrid } from '../DataGrid'
 import { DeleteConfirmationDialog } from '../DeleteConfirmationDialog'
 import { AccountDialog } from './AccountDialog'
@@ -68,6 +68,20 @@ export function AdministrativeToolsDialog({ api, onDismiss }) {
     }
   }
 
+  async function changeOwnership(member, role) {
+    setSaving(true)
+    setNotice('')
+    try {
+      await api.updateAdminMemberRole(member.workspaceId, member.userId, role)
+      const updated = await api.subscriptions()
+      setItems(updated.items)
+      setDeliveryMode(updated.deliveryMode)
+      setNotice(role === 'owner' ? 'Owner added' : 'Owner demoted')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   function trapFocus(event) {
     if (event.key !== 'Tab' || confirmation || error) return
     const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not(:disabled), [tabindex="0"]')].filter((control) => !control.closest('[hidden]'))
@@ -81,8 +95,10 @@ export function AdministrativeToolsDialog({ api, onDismiss }) {
     <AccountDialog view="administration" onDismiss={() => { if (!saving && !confirmation && !error) onDismiss() }} saving={saving} loading={loading} error={error} notice={notice} className="account-administration-dialog">
       <AccountTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} idPrefix="account-administration" label="Administrative sections" className="account-team-tabs" />
       <section id="account-administration-panel-subscriptions" role="tabpanel" aria-labelledby="account-administration-tab-subscriptions" hidden={activeTab !== 'subscriptions'} tabIndex={activeTab === 'subscriptions' ? 0 : -1}>
-        <DataGrid title="Subscriptions" items={items.filter((row) => row.rowType === 'member')} busy={saving || loading} hideToolbar className="account-team-data-grid"
+        <DataGrid title="Subscriptions" items={items.filter((row) => row.rowType === 'member')} busy={saving || loading} hideToolbarMenu className="account-team-data-grid"
           rowIcon={UserRound} rowType="Workspace member"
+          localSearchFields={['name', 'email', 'workspaceName']}
+          searchLabel="Search subscriptions by name, email, or workspace" searchPlaceholder="Search subscriptions"
           columns={[
             { key: 'name', header: 'Name' },
             { key: 'email', header: 'Email' },
@@ -92,6 +108,10 @@ export function AdministrativeToolsDialog({ api, onDismiss }) {
             { key: 'source', header: 'Access', render: (source) => source === 'early_access' || source === 'alpha' ? 'Early Access' : source },
             { key: 'subscriptionStatus', header: 'Subscription', render: (status) => <span className="account-role">{status}</span> },
             { key: 'periodEndsAt', header: 'Subscription Expires', render: (value) => dateTime(value) || 'No expiration' },
+          ]}
+          rowActionLabel={(row) => `Subscription actions for ${row.name || row.email}`}
+          rowActions={(row) => row.workspaceKind !== 'team' || !['owner', 'coach'].includes(row.role) ? [] : [
+            { key: 'ownership', label: row.role === 'coach' ? 'Make Owner' : 'Demote Owner', icon: ArrowRightLeft, onClick: (member) => setConfirmation({ kind: 'ownership', member }) },
           ]}
         />
       </section>
@@ -125,7 +145,17 @@ export function AdministrativeToolsDialog({ api, onDismiss }) {
       </section>
       <div className="account-form-actions"><button type="button" className="dialog-create primary-button" disabled={saving} onClick={onDismiss}>Close</button></div>
     </AccountDialog>
-    {confirmation && <DeleteConfirmationDialog
+    {confirmation?.kind === 'ownership' && <DeleteConfirmationDialog
+      title={confirmation.member.role === 'coach' ? 'Make owner?' : 'Demote owner?'} icon={ArrowRightLeft}
+      confirmLabel={confirmation.member.role === 'coach' ? 'Make Owner' : 'Demote Owner'} pendingLabel="Updating..."
+      confirmClassName="dialog-create primary-button" overlayClassName="account-confirmation-overlay"
+      message={confirmation.member.role === 'coach'
+        ? `Make ${confirmation.member.name || confirmation.member.email} an Owner of ${confirmation.member.workspaceName}? Existing Owners will remain Owners.`
+        : `Demote ${confirmation.member.name || confirmation.member.email} to Coach in ${confirmation.member.workspaceName}? Another Owner must remain on the Team.`}
+      errorMessage="We couldn't update ownership. Please refresh the subscriptions list before trying again."
+      onCancel={() => setConfirmation(null)} onConfirm={() => changeOwnership(confirmation.member, confirmation.member.role === 'coach' ? 'owner' : 'coach')}
+    />}
+    {confirmation && confirmation.kind !== 'ownership' && <DeleteConfirmationDialog
       title={confirmation.kind === 'copy' ? 'Copy manual invitation link?' : 'Revoke invitation?'}
       icon={confirmation.kind === 'copy' ? Copy : Trash2}
       confirmLabel={confirmation.kind === 'copy' ? 'Copy Link' : 'Revoke Invitation'}
