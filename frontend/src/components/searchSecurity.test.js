@@ -225,38 +225,7 @@ test('account management controls use effective permissions rather than role lab
   }
 })
 
-test('team invitation renders a standard dialog with clear Coach details and footer actions', async () => {
-  const server = await createServer({ root, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
-  try {
-    const { TeamInvitationDialog } = await server.ssrLoadModule('/src/components/TeamInvitationDialog.jsx')
-    const markup = renderToStaticMarkup(createElement(TeamInvitationDialog, {
-      user: { name: 'Coach Two', email: 'coach+two@example.com' }, saving: false,
-      onAccept: () => {}, onCancel: () => {},
-    }))
-    assert.ok(markup.includes('role="dialog"'))
-    assert.ok(markup.includes('aria-modal="true"'))
-    assert.ok(markup.includes('You’ve been invited to join a Blitzboard team as a Coach.'))
-    assert.ok(markup.includes('plays, schedules, and game plans'))
-    assert.ok(markup.includes('workspace settings and membership'))
-    assert.ok(markup.includes('coach+two@example.com'))
-    assert.ok(markup.includes('email address it was sent to'))
-    assert.ok(!markup.includes('Send verification code'))
-    assert.doesNotMatch(markup, /disabled=""[^>]*>Accept Invitation/)
-    const verifiedMarkup = renderToStaticMarkup(createElement(TeamInvitationDialog, {
-      user: { email: 'coach@example.com', emailVerified: true }, saving: false,
-      onAccept: () => {}, onCancel: () => {}, onRequestCode: () => {},
-    }))
-    assert.ok(!verifiedMarkup.includes('Send verification code'))
-    const actions = markup.indexOf('class="dialog-actions"')
-    const cancel = markup.indexOf('>Cancel</button>', actions)
-    const accept = markup.indexOf('>Accept Invitation</button>', actions)
-    assert.ok(actions >= 0 && cancel > actions && accept > cancel)
-  } finally {
-    await server.close()
-  }
-})
-
-test('team invitation requests a code only when acceptance requires it', async () => {
+async function withTeamInvitationDialog(check) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window
   globalThis.document = dom.window.document
@@ -264,15 +233,59 @@ test('team invitation requests a code only when acceptance requires it', async (
   const { createRoot } = await import('react-dom/client')
   const server = await createServer({ root, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
   const reactRoot = createRoot(document.getElementById('root'))
-  const acceptedCodes = []
-  let requests = 0
   try {
     const { TeamInvitationDialog } = await server.ssrLoadModule('/src/components/TeamInvitationDialog.jsx')
-    await act(async () => reactRoot.render(createElement(TeamInvitationDialog, {
-      user: { email: 'coach@example.com' }, saving: false, onCancel: () => {},
+    const render = async (props) => act(async () => reactRoot.render(createElement(TeamInvitationDialog, {
+      api: { previewInvitation: async () => ({ role: 'coach' }) }, token: 'test-invitation',
+      saving: false, onCancel: () => {}, ...props,
+    })))
+    await check(render, dom.window)
+  } finally {
+    await act(async () => reactRoot.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+}
+
+test('team invitation renders a standard dialog with clear Coach details and footer actions', async () => {
+  await withTeamInvitationDialog(async (render) => {
+    let resolvePreview
+    const preview = new Promise(resolve => { resolvePreview = resolve })
+    await render({
+      api: { previewInvitation: (token) => { assert.equal(token, 'test-invitation'); return preview } },
+      user: { name: 'Coach Two', email: 'coach+two@example.com', emailVerified: true },
+      onAccept: () => {}, onRequestCode: () => {},
+    })
+    const dialog = document.querySelector('[role="dialog"][aria-modal="true"]')
+    const accept = dialog.querySelector('.dialog-create')
+    assert.equal(accept.textContent, 'Loading...')
+    assert.equal(accept.disabled, true)
+
+    await act(async () => resolvePreview({ role: 'coach' }))
+    const description = dialog.querySelector('#team-invitation-description').textContent
+    assert.ok(description.includes("You've been invited to join a Blitzboard team as a Coach."))
+    assert.ok(description.includes('plays, schedules, and game plans'))
+    assert.ok(description.includes('workspace settings and membership'))
+    assert.ok(dialog.textContent.includes('coach+two@example.com'))
+    assert.ok(dialog.textContent.includes('email address it was sent to'))
+    assert.ok(!dialog.textContent.includes('Send verification code'))
+    assert.equal(accept.disabled, false)
+    assert.deepEqual([...dialog.querySelectorAll('.dialog-actions button')].map(button => button.textContent), ['Cancel', 'Accept Invitation'])
+  })
+})
+
+test('team invitation requests a code only when acceptance requires it', async () => {
+  await withTeamInvitationDialog(async (render, window) => {
+    const acceptedCodes = []
+    let requests = 0
+    await render({
+      user: { email: 'coach@example.com' },
       onAccept: async (code) => { acceptedCodes.push(code); return acceptedCodes.length === 1 ? 'code-required' : undefined },
       onRequestCode: async () => { requests += 1; return true },
-    })))
+    })
     const accept = document.querySelector('.dialog-create')
     assert.equal(accept.disabled, false)
     assert.equal(document.querySelector('.team-invitation-body button'), null)
@@ -282,17 +295,10 @@ test('team invitation requests a code only when acceptance requires it', async (
     await act(async () => document.querySelector('.team-invitation-body button').click())
     assert.equal(requests, 1)
     const input = document.querySelector('input[autocomplete="one-time-code"]')
-    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(input, '123456')
-    await act(async () => input.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, '123456')
+    await act(async () => input.dispatchEvent(new window.Event('input', { bubbles: true })))
     assert.equal(accept.disabled, false)
     await act(async () => accept.click())
     assert.deepEqual(acceptedCodes, [undefined, '123456'])
-  } finally {
-    await act(async () => reactRoot.unmount())
-    await server.close()
-    dom.window.close()
-    delete globalThis.window
-    delete globalThis.document
-    delete globalThis.IS_REACT_ACT_ENVIRONMENT
-  }
+  })
 })
