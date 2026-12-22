@@ -146,6 +146,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const drawingMaskId = useId()
   const assignmentsId = `${drawingMaskId}-assignments`
   const scoutingTendenciesId = `${drawingMaskId}-scouting-tendencies`
+  const toolsMenuId = `${drawingMaskId}-tools`
   const [assignmentsOpen, setAssignmentsOpen] = useState(false)
   const [assignmentsUndocked, setAssignmentsUndocked] = useState(false)
   const [simulatorOpen, setSimulatorOpen] = useState(false)
@@ -208,6 +209,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const [editingTextId, setEditingTextId] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [layoutOpen, setLayoutOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [draftName, setDraftName] = useState(name)
   const [printOpen, setPrintOpen] = useState(false)
@@ -250,9 +252,13 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const [slideToDelete, setSlideToDelete] = useState(null)
   const fieldRef = useRef(null)
   const menuRef = useRef(null)
+  const toolsButtonRef = useRef(null)
   const layoutButtonRef = useRef(null)
   const layoutDropdownRef = useRef(null)
+  const actionsButtonRef = useRef(null)
+  const actionsDropdownRef = useRef(null)
   const [layoutPosition, setLayoutPosition] = useState(null)
+  const [actionsPosition, setActionsPosition] = useState(null)
   const animationFrameRef = useRef(null)
   const [fieldPxSize, setFieldPxSize] = useState({ width: 100, height: 100, fontSize: null, fontFamily: null })
   const activeTheme = getTheme(theme)
@@ -287,31 +293,36 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   }, [])
 
   useEffect(() => {
-    if (!layoutOpen) return undefined
+    if (!layoutOpen && !menuOpen) return undefined
 
-    function updateLayoutPosition() {
-      const buttonRect = layoutButtonRef.current?.getBoundingClientRect()
-      const dropdownRect = layoutDropdownRef.current?.getBoundingClientRect()
+    function dropdownPosition(button, dropdown, fallbackWidth) {
+      const buttonRect = button?.getBoundingClientRect()
+      const dropdownRect = dropdown?.getBoundingClientRect()
       if (!buttonRect) return
 
       const viewportWidth = window.innerWidth
       const margin = 12
-      const width = dropdownRect?.width || Math.min(900, viewportWidth - 32)
+      const width = dropdownRect?.width || Math.min(fallbackWidth, viewportWidth - 32)
       const preferredLeft = buttonRect.right - width
       const left = Math.min(Math.max(margin, preferredLeft), viewportWidth - margin - width)
       const top = buttonRect.bottom + 8
 
-      setLayoutPosition({ left, top })
+      return { left, top }
     }
 
-    updateLayoutPosition()
-    window.addEventListener('resize', updateLayoutPosition)
-    window.addEventListener('scroll', updateLayoutPosition, true)
-    return () => {
-      window.removeEventListener('resize', updateLayoutPosition)
-      window.removeEventListener('scroll', updateLayoutPosition, true)
+    function updateDropdownPositions() {
+      if (layoutOpen) setLayoutPosition(dropdownPosition(layoutButtonRef.current, layoutDropdownRef.current, 900))
+      if (menuOpen) setActionsPosition(dropdownPosition(actionsButtonRef.current, actionsDropdownRef.current, 440))
     }
-  }, [layoutOpen])
+
+    updateDropdownPositions()
+    window.addEventListener('resize', updateDropdownPositions)
+    window.addEventListener('scroll', updateDropdownPositions, true)
+    return () => {
+      window.removeEventListener('resize', updateDropdownPositions)
+      window.removeEventListener('scroll', updateDropdownPositions, true)
+    }
+  }, [layoutOpen, menuOpen])
 
   useEffect(() => {
     // Close both menus when a pointer press lands outside their shared container.
@@ -319,6 +330,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
       if (menuRef.current && !menuRef.current.contains(event.target)) {
         setMenuOpen(false)
         setLayoutOpen(false)
+        setToolsOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -1540,6 +1552,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
         className={`play-designer-tool${tool.id === 'select' ? ' select-tool' : ' path-tool'}${tool.id === activeTool ? ' active' : ''}`}
         onClick={() => {
           setActiveTool(tool.id)
+          setToolsOpen(false)
           setMultiSelectedIds([])
           setActiveChain(null)
           setCursorPos(null)
@@ -1551,7 +1564,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
         <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
           {TOOL_ICONS[tool.id]}
         </svg>
-        {tool.id === 'select' && <span>{tool.label}</span>}
+        <span className={tool.id === 'select' ? undefined : 'play-designer-tool-menu-label'}>{tool.label}</span>
       </button>
     )
   }
@@ -1716,8 +1729,33 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
         </div>
       )}
       <div className="play-designer-canvas">
-      <div className="play-designer-toolbar" role="toolbar" aria-label="Drawing tools" onClick={() => finishDrawingPath()}>
+      <div ref={menuRef} className="play-designer-toolbar" role="toolbar" aria-label="Drawing tools" onClick={() => finishDrawingPath()}>
         {toolButton(DRAWING_TOOLS[0])}
+        <div className="play-designer-compact-tools" onKeyDown={(event) => {
+          if (event.key === 'Escape' && toolsOpen) {
+            setToolsOpen(false)
+            toolsButtonRef.current?.focus()
+            event.stopPropagation()
+          }
+        }}>
+        <button
+          ref={toolsButtonRef}
+          type="button"
+          className={`play-layout-button play-designer-tools-toggle${activeTool !== 'select' ? ' active' : ''}`}
+          aria-label="Drawing tool options"
+          title="Drawing tools"
+          aria-expanded={toolsOpen}
+          aria-controls={toolsMenuId}
+          onClick={() => {
+            setMenuOpen(false)
+            setLayoutOpen(false)
+            setToolsOpen((open) => !open)
+          }}
+        >
+          <Pencil size={16} aria-hidden="true" />
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+        <div id={toolsMenuId} className={`play-designer-tool-strip${toolsOpen ? ' open' : ''}`} onClick={() => setToolsOpen(false)}>
         <div className="play-designer-drawing-tools" role="group" aria-label="Path tools">
           {DRAWING_TOOLS.slice(1).filter((tool) => tool.id !== 'line').map(toolButton)}
           <div className="play-designer-history-tools" role="group" aria-label="Drawing history">
@@ -1790,8 +1828,10 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           </svg>
           <span>Add Line</span>
         </button>
+        </div>
+        </div>
 
-        <div className="toolbar-menu" ref={menuRef}>
+        <div className="toolbar-menu">
           <button
             ref={layoutButtonRef}
             type="button"
@@ -1802,27 +1842,13 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             aria-expanded={layoutOpen}
             onClick={() => {
               setMenuOpen(false)
+              setToolsOpen(false)
               setLayoutOpen((open) => !open)
             }}
           >
             <LayoutGrid size={16} aria-hidden="true" />
             <span>Layout</span>
             <ChevronDown size={14} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="hamburger-button"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            aria-label="More play actions"
-            onClick={() => {
-              setLayoutOpen(false)
-              setMenuOpen((open) => !open)
-            }}
-          >
-            <svg className="hamburger-icon" viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-              <path fill="currentColor" d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" />
-            </svg>
           </button>
           {layoutOpen && (
             <div
@@ -1840,7 +1866,13 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
             </div>
           )}
           {menuOpen && (
-            <div className="toolbar-dropdown data-grid-toolbar-dropdown play-designer-menu-dropdown" role="menu" aria-label="Play options">
+            <div
+              ref={actionsDropdownRef}
+              className="toolbar-dropdown data-grid-toolbar-dropdown play-designer-menu-dropdown"
+              role="menu"
+              aria-label="Play options"
+              style={actionsPosition ? { position: 'fixed', left: actionsPosition.left, top: actionsPosition.top, right: 'auto' } : undefined}
+            >
               <div className="data-grid-menu-panes">
                 <div className="play-designer-menu-view" role="group" aria-label="View">
                   <div className="account-menu-section-label">View</div>
@@ -1950,6 +1982,23 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
           )}
         </div>
         <div className="play-designer-toolbar-actions">
+          <button
+            ref={actionsButtonRef}
+            type="button"
+            className="hamburger-button"
+            aria-haspopup="true"
+            aria-expanded={menuOpen}
+            aria-label="More play actions"
+            onClick={() => {
+              setLayoutOpen(false)
+              setToolsOpen(false)
+              setMenuOpen((open) => !open)
+            }}
+          >
+            <svg className="hamburger-icon" viewBox="0 0 24 24" role="presentation" aria-hidden="true">
+              <path fill="currentColor" d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" />
+            </svg>
+          </button>
           <button type="button" className="play-designer-cancel secondary-button" onClick={handleCancel} disabled={saving || !isDirty}>
             Cancel
           </button>

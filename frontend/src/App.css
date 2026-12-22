@@ -184,10 +184,6 @@ button:active:not(:disabled):not(:is(.menu-item, .menu-item-radio)) {
   scrollbar-gutter: stable;
   padding: 0px 2px 2px 2px;
   background: var(--gray-gutter);
-
-  @media (max-width: 1024px) {
-    padding: 16px 20px 24px;
-  }
 }
 
 .play-designer-canvas {
@@ -920,7 +916,7 @@ html.is-drilling-through * {
   background: var(--form-bg);
 
   > .toolbar-menu {
-    margin-left: 0;
+    margin-left: 3px;
   }
 }
 
@@ -929,6 +925,19 @@ html.is-drilling-through * {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+.play-designer-compact-tools,
+.play-designer-tool-strip {
+  display: contents;
+}
+
+.play-layout-button.play-designer-tools-toggle {
+  display: none;
+}
+
+.play-designer-tool-menu-label {
+  display: none;
 }
 
 .play-designer-drawing-tools {
@@ -945,9 +954,9 @@ html.is-drilling-through * {
 }
 
 .play-designer-drawing-tools .play-designer-tool.active,
-.play-designer-toolbar > .play-designer-tool.text-tool.active,
-.play-designer-toolbar > .play-designer-tool.zone-tool.active,
-.play-designer-toolbar > .play-designer-tool.line-tool.active {
+.play-designer-tool-strip > .play-designer-tool.text-tool.active,
+.play-designer-tool-strip > .play-designer-tool.zone-tool.active,
+.play-designer-tool-strip > .play-designer-tool.line-tool.active {
   border-color: color-mix(in srgb, var(--primary-button) 40%, #fff);
   background: color-mix(in srgb, var(--primary-button) 10%, #fff);
   color: var(--primary-button);
@@ -985,33 +994,81 @@ html.is-drilling-through * {
   }
 }
 
+@media (max-width: 1024px) {
+  .play-designer-compact-tools {
+    position: relative;
+    display: block;
+  }
+
+  .play-layout-button.play-designer-tools-toggle {
+    display: flex;
+  }
+
+  .play-designer-tools-toggle.active {
+    background: var(--navy-light);
+    color: #fff;
+  }
+
+  .play-designer-tool-strip {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 280px;
+    max-width: calc(100vw - 72px);
+    max-height: min(60vh, 480px);
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--context-menu-border);
+    border-radius: 6px;
+    background: var(--context-menu-bg);
+    box-shadow: var(--shadow);
+  }
+
+  .play-designer-tool-strip.open {
+    display: flex;
+  }
+
+  .play-designer-drawing-tools {
+    flex-direction: column;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .play-designer-toolbar .play-designer-tool-strip .play-designer-tool {
+    flex: none;
+    justify-content: flex-start;
+    min-height: 36px;
+    text-align: left;
+  }
+
+  .play-designer-toolbar .play-designer-tool-strip .play-designer-tool > span {
+    display: block;
+  }
+
+  .play-designer-history-tools {
+    flex-wrap: nowrap;
+    padding-left: 0;
+  }
+}
+
 @media (min-width: 600px) and (max-width: 1024px) {
   .play-designer-toolbar {
     flex-wrap: nowrap;
   }
 
-  .play-designer-toolbar > .play-designer-tool,
+  .play-designer-tool-strip > .play-designer-tool,
   .play-designer-toolbar > .toolbar-menu,
   .play-designer-toolbar-actions {
     flex-shrink: 0;
   }
 
-  .play-designer-drawing-tools {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: none;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .play-designer-history-tools {
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-  }
-
-  .play-designer-history-tools .play-designer-tool {
-    flex: 0 0 auto;
-  }
 }
 
 .player-appearance-panel {
@@ -1516,6 +1573,38 @@ html.is-drilling-through * {
   .player-appearance-panel {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 599px) {
+  .play-designer-toolbar {
+    display: flex;
+    gap: 4px;
+  }
+
+  .play-designer-toolbar .play-layout-button {
+    padding-inline: 6px;
+  }
+
+  .play-designer-toolbar-actions {
+    gap: 4px;
+    justify-content: flex-end;
+  }
+
+  .player-appearance-panel {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 12px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .player-appearance-panel > * {
+    flex-shrink: 0;
+  }
+
+  .play-designer-appearance-hints {
+    display: none;
   }
 }
 
@@ -4449,6 +4538,7 @@ html.is-drilling-through * {
 .data-grid-toolbar-actions {
   display: flex;
   align-items: center;
+  flex: 1 1 0;
   flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
