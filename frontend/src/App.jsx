@@ -16,6 +16,7 @@ import { StartupPage } from './components/StartupPage'
 import { LoadingIndicator } from './components/LoadingIndicator'
 import { FreePlanUpgradeBanner } from './components/FreePlanUpgradeBanner'
 import { CategoryBadge } from './components/CategoryBadge'
+import { ResponsiveBreadcrumbs } from './components/ResponsiveBreadcrumbs'
 import { DataGrid } from './components/DataGrid'
 import { GlobalSearch } from './components/GlobalSearch'
 import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog'
@@ -1857,8 +1858,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
         }, ['settings', 'profile', 'billing'].includes(nextView) ? `Open ${nextView}` : 'Leave this view')}
       />
 
-      <nav className="breadcrumb-bar" aria-label="Breadcrumb">
-        <ol>
+      <ResponsiveBreadcrumbs>
           <li>
             {parent || practice ? (
               <button
@@ -1924,8 +1924,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
             <span aria-current="page"><BreadcrumbLabel icon={designer.kind === 'scoutPlay' ? ScanSearch : PlayDiagramIcon}>{designer.name}{designer.nameDirty ? '*' : ''}</BreadcrumbLabel></span>
             <div className="breadcrumb-settings-target" ref={setDesignerBreadcrumbSettingsTarget} />
           </li>}
-        </ol>
-      </nav>
+      </ResponsiveBreadcrumbs>
       {loadingPlay && <LoadingIndicator className="play-opening-loading" label="Loading play..." />}
 
       {!writable && <div className="workspace-read-only" role="status">{workspace.name}: read-only</div>}

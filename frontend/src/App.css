@@ -4251,6 +4251,8 @@ html.is-drilling-through * {
 }
 
 .breadcrumb-bar {
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -4284,8 +4286,7 @@ html.is-drilling-through * {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: visible;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -4330,7 +4331,8 @@ html.is-drilling-through * {
   background: #335b82;
 }
 
-.breadcrumb-bar li:last-child {
+.breadcrumb-bar li:has(> [aria-current='page']),
+.breadcrumb-bar li.breadcrumb-overflow {
   z-index: 1;
   background: #426f9d;
 }
@@ -4444,6 +4446,64 @@ html.is-drilling-through * {
 
 .breadcrumb-settings-target .breadcrumb-settings:hover:not(:disabled) {
   background: var(--primary-button);
+}
+
+.breadcrumb-bar .breadcrumb-measurement,
+.breadcrumb-bar .breadcrumb-overflow-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.breadcrumb-bar .breadcrumb-measurement {
+  top: 0;
+  left: 0;
+  max-width: none;
+  width: max-content;
+}
+
+.breadcrumb-bar .breadcrumb-overflow-menu {
+  position: absolute;
+  top: 100%;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  max-height: min(60vh, 480px);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--navy-light);
+  border-radius: 0 0 6px 6px;
+  background: var(--navy);
+  box-shadow: 0 6px 16px #0004;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.breadcrumb-bar .breadcrumb-overflow-menu.is-open {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.breadcrumb-bar .breadcrumb-overflow-menu li {
+  flex-shrink: 0;
+  max-width: 100%;
+  border-radius: 4px;
+}
+
+.breadcrumb-bar .breadcrumb-overflow-menu li > button,
+.breadcrumb-bar .breadcrumb-overflow-menu li > span {
+  flex: 1;
+  padding-left: 16px;
+  white-space: normal;
+}
+
+.breadcrumb-overflow-menu .breadcrumb-label-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .data-grid-status-filter {
