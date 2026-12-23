@@ -32,7 +32,7 @@ function savedScheduleView() {
   }
 }
 const EVENT_TYPES = ['Practice', 'Film Review', 'Team Meeting', 'Team Meal', 'Other']
-const PRACTICE_DRESSES = ['Full Pads', 'Half Pads', 'Uppers', 'Helmets']
+const PRACTICE_DRESSES = ['Full Pads', 'Half Pads', 'Uppers', 'Helmets', 'Athletic']
 const pad = (value) => String(value).padStart(2, '0')
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 const parseDate = (value) => {

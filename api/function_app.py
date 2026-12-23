@@ -658,7 +658,7 @@ def update_record(entity_type, item_id, payload):
 def validate_schedule_event(payload, partial=False):
     """Return a validation message for invalid schedule-event fields, if any."""
     allowed_types = {"Practice", "Film Review", "Team Meeting", "Team Meal", "Other"}
-    allowed_dresses = {"Full Pads", "Half Pads", "Uppers", "Helmets"}
+    allowed_dresses = {"Full Pads", "Half Pads", "Uppers", "Helmets", "Athletic"}
     if not partial and not {"name", "eventType", "eventDate"}.issubset(payload):
         return "name, eventType, and eventDate are required"
     if "name" in payload and (not isinstance(payload["name"], str) or not payload["name"].strip()):
@@ -666,7 +666,7 @@ def validate_schedule_event(payload, partial=False):
     if "eventType" in payload and payload["eventType"] not in allowed_types:
         return "eventType must be Practice, Film Review, Team Meeting, Team Meal, or Other"
     if "dress" in payload and payload["dress"] not in allowed_dresses | {""}:
-        return "dress must be Full Pads, Half Pads, Uppers, or Helmets"
+        return "dress must be Full Pads, Half Pads, Uppers, Helmets, or Athletic"
     if payload.get("dress") and payload.get("eventType") != "Practice":
         return "dress is only valid for Practice events"
     if "eventDate" in payload:

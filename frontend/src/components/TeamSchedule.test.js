@@ -226,6 +226,7 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     assert.ok(createPracticeDialog.includes('Half Pads'))
     assert.ok(createPracticeDialog.includes('Uppers'))
     assert.ok(createPracticeDialog.includes('Helmets'))
+    assert.ok(createPracticeDialog.includes('<option value="Athletic">Athletic</option>'))
     assert.ok(createPracticeDialog.includes('<option value="Team Meal">Team Meal</option>'))
     const teamMealDialog = renderToStaticMarkup(createElement(ScheduleEventDialog, {
       initialEvent: { id: 'meal-id', kind: 'event', eventType: 'Team Meal', name: 'Team Dinner', eventDate: '2026-11-10', location: 'Cafeteria', notes: 'Bring the team', gamePlanIds: ['game-id'] },
