@@ -1883,7 +1883,12 @@ export function PlayDesigner({
             >
               {layoutColumn('Field Decoration', FIELD_DECORATIONS.map((value) => ({ value, label: value })), fieldDecoration, setFieldDecoration)}
               {layoutColumn('Field Zone', FIELD_ZONES.map((value) => ({ value, label: FIELD_ZONE_LABELS[value], disabled: fieldZoneOptionDisabled(category, value) })), KICKING_PLAY_CATEGORIES.includes(category) ? null : fieldZone, setFieldZone)}
-              {layoutColumn('Perspective', PLAY_PERSPECTIVES.map((value) => ({ value, label: value })), perspective, setPerspective)}
+              {layoutColumn('Perspective', PLAY_PERSPECTIVES.map((value) => ({ value, label: value })), perspective, (value) => {
+                if (value !== perspective) {
+                  flipPlay('horizontal')
+                  flipPlay('vertical')
+                }
+              })}
               {layoutColumn('Field Orientation', FIELD_ORIENTATIONS.map((value) => ({ value, label: value })), fieldOrientation, setFieldOrientation)}
               {layoutColumn('Theme', PLAY_THEMES.map(({ id, label }) => ({ value: id, label })), theme, setTheme)}
             </div>

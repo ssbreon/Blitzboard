@@ -10,6 +10,105 @@ import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
 
+test('perspective changes rotate the existing design on both axes and preserve player labels', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  }
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({
+    root: fileURLToPath(new URL('../../', import.meta.url)),
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, watch: null, ws: false },
+    appType: 'custom',
+  })
+  const root = createRoot(document.getElementById('root'))
+  const initialMarkers = [
+    { id: 'offense-0', team: 'offense', label: 'LT', originalLabel: 'LT', x: 54, y: 30, assignment: 'Protect' },
+    { id: 'defense-0', team: 'defense', label: 'M', originalLabel: 'M', x: 48, y: 60, assignment: 'Read QB' },
+  ]
+  const route = { id: 'route', anchorId: 'offense-0', points: [{ dx: 5, dy: 12 }] }
+  const line = { id: 'line', origin: { x: 20, y: 25 }, points: [{ dx: 10, dy: 15 }] }
+  let saved
+  const click = async (element) => act(async () => element.click())
+  const choosePerspective = async (label) => {
+    if (!document.querySelector('[aria-label="Field layout"]')) await click(document.querySelector('button[aria-label="Layout"]'))
+    const column = document.querySelector('[role="group"][aria-label="Perspective"]')
+    await click([...column.querySelectorAll('button')].find((button) => button.textContent === label))
+  }
+
+  try {
+    const { PlayDesigner } = await server.ssrLoadModule('/src/components/PlayDesigner.jsx')
+    await act(async () => root.render(createElement(PlayDesigner, {
+      record: {
+        id: 'play', parentId: 'playbook', kind: 'play', name: 'Defensive play', parentCategory: 'Defense',
+        category: 'Front', perspective: 'Offense on Top', initialMarkers,
+        initialDrawings: { route: [route], line: [line] },
+        initialTextAnnotations: [{ id: 'note', text: 'Read', x: 25, y: 20 }],
+        initialZones: [{ id: 'zone', x: 70, y: 65, width: 20, height: 14 }],
+      },
+      api: {
+        listSlides: async () => ({ items: [] }),
+        updatePlay: async (...args) => { saved = args.find((value) => value?.markers); return { _etag: 'saved' } },
+      },
+    })))
+    const marker = (id) => document.querySelector(`[data-marker-id="${id}"]`)
+    const originalLos = document.querySelector('.play-designer-los-line').style.top
+    await choosePerspective('Offense on Top')
+    assert.equal(marker('offense-0').style.top, '30%')
+    assert.equal(document.querySelector('.play-designer-save').disabled, true)
+    await choosePerspective('Offense on bottom')
+    assert.equal(marker('offense-0').style.top, '70%')
+    assert.equal(marker('defense-0').style.top, '40%')
+    assert.equal(marker('offense-0').style.left, '46%')
+    assert.equal(marker('defense-0').style.left, '52%')
+    assert.equal(marker('offense-0').textContent, 'LT')
+    assert.equal(marker('defense-0').textContent, 'M')
+    assert.notEqual(document.querySelector('.play-designer-los-line').style.top, originalLos)
+    assert.equal(document.querySelector('.play-designer-text-annotation-wrap').style.top, '80%')
+    assert.equal(document.querySelector('.play-designer-text-annotation-wrap').style.left, '75%')
+    await choosePerspective('Offense on bottom')
+    assert.equal(marker('offense-0').style.top, '70%')
+    assert.equal(marker('offense-0').style.left, '46%')
+    await click(document.querySelector('.play-designer-save'))
+    assert.equal(saved.perspective, 'Offense on bottom')
+    assert.deepEqual(saved.markers, initialMarkers.map((item) => ({ ...item, x: 100 - item.x, y: 100 - item.y })))
+    assert.deepEqual(saved.drawings.route[0], { ...route, points: [{ dx: -5, dy: -12 }] })
+    assert.deepEqual(saved.drawings.line[0], { ...line, origin: { x: 80, y: 75 }, points: [{ dx: -10, dy: -15 }] })
+    assert.equal(saved.zones[0].x, 30)
+    assert.equal(saved.zones[0].y, 35)
+    assert.equal(saved.textAnnotations[0].x, 75)
+    assert.equal(saved.textAnnotations[0].y, 80)
+    await choosePerspective('Offense on Top')
+    assert.equal(marker('offense-0').style.top, '30%')
+    assert.equal(marker('defense-0').style.top, '60%')
+    assert.equal(marker('offense-0').style.left, '54%')
+    assert.equal(marker('defense-0').style.left, '48%')
+    assert.equal(document.querySelector('.play-designer-los-line').style.top, originalLos)
+    await click(document.querySelector('.play-designer-save'))
+    assert.equal(saved.perspective, 'Offense on Top')
+    assert.deepEqual(saved.markers, initialMarkers)
+    assert.deepEqual(saved.drawings.route[0], route)
+    assert.deepEqual(saved.drawings.line[0], line)
+    assert.equal(saved.zones[0].x, 70)
+    assert.equal(saved.zones[0].y, 65)
+    assert.equal(saved.textAnnotations[0].x, 25)
+    assert.equal(saved.textAnnotations[0].y, 20)
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+    delete globalThis.ResizeObserver
+  }
+})
+
 test('drawing history controls follow undoable and redoable paths after saving', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window

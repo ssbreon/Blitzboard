@@ -54,8 +54,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
       // Safeties
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FF (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FF (free safety)
     ],
   },
   // 2) Pro Set vs 4-3 Under
@@ -103,8 +103,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
     // 3) Pro Set vs 4-2 Nickel
@@ -152,8 +152,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 4) Pro Set vs 3-4 Base
@@ -201,8 +201,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 5) Pro Set vs 3-4 Tite
@@ -250,8 +250,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 6) Pro Set vs 3-3 Stack
@@ -447,8 +447,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
       // Safeties
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FF (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FF (free safety)
     ],
   },
   // 2) Pro-I Set vs 4-3 Under
@@ -498,8 +498,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
     // 3) Pro-I Set vs 4-2 Nickel
@@ -548,8 +548,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 4) Pro-I Set vs 3-4 Base
@@ -598,8 +598,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 5) Pro-I Set vs 3-4 Tite
@@ -648,8 +648,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 6) Pro-I Set vs 3-3 Stack
@@ -833,7 +833,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 59 },  //Quarterback
 
       // H-back / slot
-      { x: 69, y: 52 },  //H
+      { x: 60, y: 52 },  //H
 
       // Tailback
       { x: 47, y: 61 },  //F
@@ -855,8 +855,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 84, y: 50 }, // CB (right)
 
       // Safeties
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 2) Ace vs 4-3 Under
@@ -893,7 +893,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 59 },  //Quarterback
 
       // H-back / slot
-      { x: 69, y: 52 },  //H
+      { x: 60, y: 52 },  //H
 
       // Tailback
       { x: 47, y: 61 },  //F
@@ -911,8 +911,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 3) Ace vs 4-2 Nickel
@@ -949,7 +949,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 59 },  //Quarterback
 
       // H-back / slot
-      { x: 69, y: 52 },  //H
+      { x: 60, y: 52 },  //H
 
       // Tailback
       { x: 47, y: 61 },  //F
@@ -967,8 +967,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 4) Ace vs 3-4 Base
@@ -1005,7 +1005,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 59 },  //Quarterback
 
       // H-back / slot
-      { x: 69, y: 52 },  //H
+      { x: 60, y: 52 },  //H
 
       // Tailback
       { x: 47, y: 61 },  //F
@@ -1023,8 +1023,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 5) Ace vs 3-4 Tite
@@ -1061,7 +1061,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 59 },  //Quarterback
 
       // H-back / slot
-      { x: 69, y: 52 },  //H
+      { x: 60, y: 52 },  //H
 
       // Tailback
       { x: 47, y: 61 },  //F
@@ -1079,8 +1079,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 16, y: 50 }, // CB (left)
       { x: 84, y: 50 }, // CB (right)
 
-      { x: 35, y: 66 }, // SS (strong safety)
-      { x: 65, y: 66 }, // FS (free safety)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
     ],
   },
   // 6) Ace vs 3-3 Stack
@@ -1117,7 +1117,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 59 },  //Quarterback
 
       // H-back / slot
-      { x: 69, y: 52 },  //H
+      { x: 60, y: 52 },  //H
 
       // Tailback
       { x: 47, y: 61 },  //F
@@ -1131,7 +1131,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 46, y: 49 }, // SLB
       { x: 50, y: 50 }, // MLB
       { x: 54, y: 49 }, // WLB
-      { x: 68, y: 49 }, // WS (weak safety)
+      { x: 60, y: 49 }, // WS (weak safety)
 
       { x: 18, y: 54 }, // CB (left)
       { x: 50, y: 67 }, // FS (free safety)
@@ -1227,7 +1227,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 59 },  //Quarterback
 
       // H-back / slot
-      { x: 69, y: 52 },  //H
+      { x: 60, y: 52 },  //H
 
       // Tailback
       { x: 47, y: 61 },  //F
@@ -1244,8 +1244,8 @@ const PLAY_TEMPLATE_DEFINITIONS = [
 
       { x: 18, y: 53 }, // CB (left)
       { x: 82, y: 53 }, // CB (right)
-      { x: 35, y: 62 }, // SS (strong safety)
-      { x: 65, y: 62 }, // FS (free safety)
+      { x: 40, y: 62 }, // SS (strong safety)
+      { x: 60, y: 62 }, // FS (free safety)
     ],
   },
   // 1) Air Raid vs 4-3 Over
@@ -1270,12 +1270,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52, y: 50 }, // LG
       { x: 54, y: 50 }, // LT
 
-      { x: 30, y: 52 }, // Y - right slot
-      { x: 12, y: 50 }, // Z - right outsidee
-      { x: 88, y: 50 }, // X - left outside
+      { x: 40, y: 52 }, // Y - right slot
+      { x: 83, y: 50 }, // Z - right outsidee
+      { x: 17, y: 50 }, // X - left outside
 
       { x: 50, y: 59 }, // Q - QB
-      { x: 70, y: 52 }, // H - left slot
+      { x: 60, y: 52 }, // H - left slot
       { x: 47, y: 61 }, // F - RB sidecar right
     ],
     // 4-3 Over: ['E','T','T','E','S','M','W','C','C','SS','FS']
@@ -1290,12 +1290,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 57, y: 49 }, // W (Will)
 
       // CBs outside X and Z
-      { x: 11, y: 50 }, // C (left CB outside X)
-      { x: 89, y: 50 }, // C (right CB outside Z)
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
 
       // Safeties anchored to hashes
-      { x: 35, y: 66 }, // SS (strong hash)
-      { x: 65, y: 66 }, // FS (weak hash)
+      { x: 40, y: 66 }, // SS (strong hash)
+      { x: 60, y: 66 }, // FS (weak hash)
     ],
   },
   // 2) Air Raid vs 4-3 Under
@@ -1320,12 +1320,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
         { x: 52, y: 50 }, // LG
         { x: 54, y: 50 }, // LT
 
-        { x: 30, y: 52 }, // Y - right slot
-        { x: 12, y: 50 }, // Z - right outsidee
-        { x: 88, y: 50 }, // X - left outside
+        { x: 40, y: 52 }, // Y - right slot
+        { x: 83, y: 50 }, // Z - right outsidee
+        { x: 17, y: 50 }, // X - left outside
 
         { x: 50, y: 59 }, // Q - QB
-        { x: 70, y: 52 }, // H - left slot
+        { x: 60, y: 52 }, // H - left slot
         { x: 47, y: 61 }, // F - RB sidecar right
       ],
 
@@ -1343,12 +1343,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 53, y: 49 }, // W (Will weak, over guard)
 
       // CBs outside X and Z
-      { x: 11, y: 50 }, // C (left CB outside X)
-      { x: 89, y: 50 }, // C (right CB outside Z)
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
 
       // Safeties anchored to hashes
-      { x: 35, y: 66 }, // SS (strong hash)
-      { x: 65, y: 66 }, // FS (weak hash)
+      { x: 40, y: 66 }, // SS (strong hash)
+      { x: 60, y: 66 }, // FS (weak hash)
     ],
   },
 
@@ -1374,12 +1374,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52, y: 50 }, // LG
       { x: 54, y: 50 }, // LT
 
-      { x: 30, y: 52 }, // Y - right slot
-      { x: 12, y: 50 }, // Z - right outsidee
-      { x: 88, y: 50 }, // X - left outside
+      { x: 40, y: 52 }, // Y - right slot
+      { x: 83, y: 50 }, // Z - right outsidee
+      { x: 17, y: 50 }, // X - left outside
 
       { x: 50, y: 59 }, // Q - QB
-      { x: 70, y: 52 }, // H - left slot
+      { x: 60, y: 52 }, // H - left slot
       { x: 47, y: 61 }, // F - RB sidecar right
     ],
     // 4-2 Nickel: ['E','T','T','E','N','M','W','C','C','SS','FS']
@@ -1394,12 +1394,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 54, y: 49 }, // W (Will, weakside B gap)
 
       // CBs outside X and Z
-      { x: 11, y: 50 }, // C (left CB outside X)
-      { x: 89, y: 50 }, // C (right CB outside Z)
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
 
       // Safeties anchored to hashes
-      { x: 35, y: 66 }, // SS (strong hash)
-      { x: 65, y: 66 }, // FS (weak hash)
+      { x: 40, y: 66 }, // SS (strong hash)
+      { x: 60, y: 66 }, // FS (weak hash)
     ],
   },
 
@@ -1425,12 +1425,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52, y: 50 }, // LG
       { x: 54, y: 50 }, // LT
 
-      { x: 30, y: 52 }, // Y - right slot
-      { x: 12, y: 50 }, // Z - right outsidee
-      { x: 88, y: 50 }, // X - left outside
+      { x: 40, y: 52 }, // Y - right slot
+      { x: 83, y: 50 }, // Z - right outsidee
+      { x: 17, y: 50 }, // X - left outside
 
       { x: 50, y: 59 }, // Q - QB
-      { x: 70, y: 52 }, // H - left slot
+      { x: 60, y: 52 }, // H - left slot
       { x: 47, y: 61 }, // F - RB sidecar right
     ],
     // 3-4 Base: ['E','T','E','S','M','W','J','C','SS','FS','C']
@@ -1445,12 +1445,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 58, y: 42 }, // J (Jack, right edge)
 
       // CBs outside X and Z
-      { x: 11, y: 50 }, // C (left CB outside X)
-      { x: 89, y: 50 }, // C (right CB outside Z)
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
 
       // Safeties anchored to hashes
-      { x: 35, y: 66 }, // SS (strong hash)
-      { x: 65, y: 66 }, // FS (weak hash)
+      { x: 40, y: 66 }, // SS (strong hash)
+      { x: 60, y: 66 }, // FS (weak hash)
     ],
   },
 
@@ -1476,12 +1476,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52, y: 50 }, // LG
       { x: 54, y: 50 }, // LT
 
-      { x: 30, y: 52 }, // Y - right slot
-      { x: 12, y: 50 }, // Z - right outsidee
-      { x: 88, y: 50 }, // X - left outside
+      { x: 40, y: 52 }, // Y - right slot
+      { x: 83, y: 50 }, // Z - right outsidee
+      { x: 17, y: 50 }, // X - left outside
 
       { x: 50, y: 59 }, // Q - QB
-      { x: 70, y: 52 }, // H - left slot
+      { x: 60, y: 52 }, // H - left slot
       { x: 47, y: 61 }, // F - RB sidecar right
     ],
     // Tite: ['E','T','E','S','M','W','N','C','SS','FS','C']
@@ -1496,12 +1496,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 58, y: 42 }, // J (Jack, right edge)
 
       // CBs outside X and Z
-      { x: 11, y: 50 }, // C (left CB outside X)
-      { x: 89, y: 50 }, // C (right CB outside Z)
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
 
       // Safeties anchored to hashes
-      { x: 35, y: 66 }, // SS (strong hash)
-      { x: 65, y: 66 }, // FS (weak hash)
+      { x: 40, y: 66 }, // SS (strong hash)
+      { x: 60, y: 66 }, // FS (weak hash)
     ],
   },
 
@@ -1527,12 +1527,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52, y: 50 }, // LG
       { x: 54, y: 50 }, // LT
 
-      { x: 30, y: 52 }, // Y - right slot
-      { x: 12, y: 50 }, // Z - right outsidee
-      { x: 88, y: 50 }, // X - left outside
+      { x: 40, y: 52 }, // Y - right slot
+      { x: 83, y: 50 }, // Z - right outsidee
+      { x: 17, y: 50 }, // X - left outside
 
       { x: 50, y: 59 }, // Q - QB
-      { x: 70, y: 52 }, // H - left slot
+      { x: 60, y: 52 }, // H - left slot
       { x: 47, y: 61 }, // F - RB sidecar right
     ],
     // 3-3 Stack: ['E','T','E','SS','S','M','W','J','C','FS','C']
@@ -1541,11 +1541,11 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 50, y: 40 },   // T (nose)
       { x: 54, y: 40 }, // E (right end)
 
-      { x: 31, y: 49 }, // SS (over left/strong slot)
+      { x: 38, y: 49 }, // SS (over left/strong slot)
       { x: 46, y: 49 }, // SLB
       { x: 50, y: 50 }, // MLB
       { x: 54, y: 49 }, // WLB
-      { x: 69, y: 49 }, // J (Jack, over right/weak slot)
+      { x: 62, y: 49 }, // J (Jack, over right/weak slot)
 
       { x: 13, y: 54 }, // C (left CB)
       { x: 50, y: 67 }, // FS
@@ -1575,12 +1575,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52, y: 50 }, // LG
       { x: 54, y: 50 }, // LT
 
-      { x: 30, y: 52 }, // Y - right slot
-      { x: 12, y: 50 }, // Z - right outsidee
-      { x: 88, y: 50 }, // X - left outside
+      { x: 40, y: 52 }, // Y - right slot
+      { x: 83, y: 50 }, // Z - right outsidee
+      { x: 17, y: 50 }, // X - left outside
 
       { x: 50, y: 59 }, // Q - QB
-      { x: 70, y: 52 }, // H - left slot
+      { x: 60, y: 52 }, // H - left slot
       { x: 47, y: 61 }, // F - RB sidecar right
     ],
     // Bear: ['E','T','T','T','E','S','M','W','C','FS','C']
@@ -1591,13 +1591,13 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52.5, y: 40 }, // T (right 3-tech)
       { x: 55, y: 40 },   // E (5-tech right)
 
-      { x: 32, y: 49 }, // S
+      { x: 39, y: 49 }, // S
       { x: 50, y: 49 }, // M
-      { x: 68, y: 49 }, // W
+      { x: 61, y: 49 }, // W
 
-      { x: 13, y: 54 }, // C (left CB)
+      { x: 18, y: 54 }, // C (left CB)
       { x: 50, y: 67 }, // FS
-      { x: 87, y: 54 }, // C (right CB)
+      { x: 82, y: 54 }, // C (right CB)
     ],
   },
 
@@ -1623,12 +1623,12 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 52, y: 50 }, // LG
       { x: 54, y: 50 }, // LT
 
-      { x: 30, y: 52 }, // Y - right slot
-      { x: 12, y: 50 }, // Z - right outsidee
-      { x: 88, y: 50 }, // X - left outside
+      { x: 40, y: 52 }, // Y - right slot
+      { x: 83, y: 50 }, // Z - right outsidee
+      { x: 17, y: 50 }, // X - left outside
 
       { x: 50, y: 59 }, // Q - QB
-      { x: 70, y: 52 }, // H - left slot
+      { x: 60, y: 52 }, // H - left slot
       { x: 47, y: 61 }, // F - RB sidecar right
     ],
     // 5-2: ['E','T','E','S','M','W','J','C','C','SS','FS']
@@ -1643,12 +1643,844 @@ const PLAY_TEMPLATE_DEFINITIONS = [
       { x: 57, y: 40 }, // J (Jack, right edge)
 
       // CBs outside X and Z
-      { x: 12, y: 53 }, // C (left CB outside X)
-      { x: 88, y: 53 }, // C (right CB outside Z)
+      { x: 16, y: 53 }, // C (left CB outside X)
+      { x: 84, y: 53 }, // C (right CB outside Z)
 
       // Safeties anchored to hashes
-      { x: 31, y: 57 }, // SS (strong hash)
-      { x: 69, y: 57 }, // FS (weak hash)
+      { x: 39, y: 57 }, // SS (strong hash)
+      { x: 61, y: 57 }, // FS (weak hash)
+    ],
+  },
+  // 1) Trips Left vs 4-3 Over
+  {
+    id: 'trips-open-right-vs-4-3-over',
+    legacyIds: [],
+    label: 'Trips Left vs 4-3 Over',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '4-3-over',
+    defenseFrontLabel: '4-3 Over',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'E', 'S', 'M', 'W', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 45, y: 40 }, // E (left end)
+      { x: 52.5, y: 40 }, // T (3-tech)
+      { x: 49, y: 40 }, // T (1-tech)
+      { x: 55, y: 40 }, // E (right end)
+
+      // Linebackers
+      { x: 59, y: 49 }, // S (Sam)
+      { x: 51, y: 50 }, // M (Mike)
+      { x: 43, y: 49 }, // W (Will)
+
+      // Cornerbacks and safeties
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
+      { x: 60, y: 66 }, // SS (strong safety)
+      { x: 40, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 2) Trips Left vs 4-3 Under
+  {
+    id: 'trips-open-right-vs-4-3-under',
+    legacyIds: [],
+    label: 'Trips Left vs 4-3 Under',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '4-3-under',
+    defenseFrontLabel: '4-3 Under',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'E', 'S', 'M', 'W', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen (Under front shading)
+      { x: 45, y: 40 }, // E (left end)
+      { x: 47.5, y: 40 }, // T (3-tech)
+      { x: 50.5, y: 40 }, // T (1-tech)
+      { x: 54.5, y: 40 }, // E (right end)
+
+      // Linebackers
+      { x: 60, y: 42 }, // S (Sam, near LOS)
+      { x: 53, y: 49 }, // M (Mike)
+      { x: 47, y: 49 }, // W (Will)
+
+      // Cornerbacks and safeties
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
+      { x: 60, y: 66 }, // SS (strong safety)
+      { x: 40, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 3) Trips Left vs 4-2 Nickel
+  {
+    id: 'trips-open-right-vs-4-2-nickel',
+    legacyIds: [],
+    label: 'Trips Left vs 4-2 Nickel',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '4-2-nickel',
+    defenseFrontLabel: '4-2 Nickel',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'E', 'N', 'M', 'W', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 45, y: 40 }, // E (left end)
+      { x: 47.5, y: 40 }, // T (3-tech)
+      { x: 50.5, y: 40 }, // T (1-tech)
+      { x: 54.5, y: 40 }, // E (right end)
+
+      // Nickel and linebackers
+      { x: 62, y: 49 }, // N (nickel)
+      { x: 53, y: 49 }, // M (Mike)
+      { x: 47, y: 49 }, // W (Will)
+
+      // Cornerbacks and safeties
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
+      { x: 60, y: 66 }, // SS (strong safety)
+      { x: 40, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 4) Trips Left vs 3-4 Base
+  {
+    id: 'trips-open-right-vs-3-4-base',
+    legacyIds: [],
+    label: 'Trips Left vs 3-4 Base',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '3-4-base',
+    defenseFrontLabel: '3-4 Base',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'S', 'M', 'W', 'J', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 45.5, y: 40 }, // E (left end)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 54.5, y: 40 }, // E (right end)
+
+      // Linebackers
+      { x: 58, y: 42 }, // S (Sam, left edge)
+      { x: 52, y: 49 }, // M (Mike)
+      { x: 48, y: 49 }, // W (Will)
+      { x: 42, y: 42 }, // J (Jack, right edge)
+
+      // Cornerbacks and safeties
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
+      { x: 60, y: 66 }, // SS (strong safety)
+      { x: 40, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 5) Trips Left vs 3-4 Tite
+  {
+    id: 'trips-open-right-vs-3-4-tite',
+    legacyIds: [],
+    label: 'Trips Left vs 3-4 Tite',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '3-4-tite',
+    defenseFrontLabel: '3-4 Tite',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'S', 'M', 'W', 'J', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen (Tite front)
+      { x: 46.5, y: 40 }, // E (left end, 4i-tech)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 53.5, y: 40 }, // E (right end, 4i-tech)
+
+      // Linebackers
+      { x: 58, y: 42 }, // S (Sam, left edge)
+      { x: 53, y: 49 }, // M (Mike)
+      { x: 47, y: 49 }, // W (Will)
+      { x: 42, y: 42 }, // J (Jack, right edge)
+
+      // Cornerbacks and safeties
+      { x: 16, y: 50 }, // C (left CB outside X)
+      { x: 84, y: 50 }, // C (right CB outside Z)
+      { x: 60, y: 66 }, // SS (strong safety)
+      { x: 40, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 6) Trips Left vs 3-3 Stack
+  {
+    id: 'trips-open-right-vs-3-3-stack',
+    legacyIds: [],
+    label: 'Trips Left vs 3-3 Stack',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '3-3-stack',
+    defenseFrontLabel: '3-3 Stack',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'SS', 'S', 'M', 'W', 'J', 'C', 'FS', 'C'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 46, y: 40 }, // E (left end)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 54, y: 40 }, // E (right end)
+
+      // Overhangs and stacked linebackers
+      { x: 62, y: 49 }, // SS (left overhang)
+      { x: 54, y: 49 }, // S (Sam)
+      { x: 50, y: 50 }, // M (Mike)
+      { x: 46, y: 49 }, // W (Will)
+      { x: 38, y: 49 }, // J (Jack, right overhang)
+
+      // Cornerbacks and deep safety
+      { x: 17, y: 54 }, // C (left CB)
+      { x: 50, y: 67 }, // FS (free safety)
+      { x: 82, y: 54 }, // C (right CB)
+    ],
+  },
+  // 7) Trips Left vs Bear
+  {
+    id: 'trips-open-right-vs-bear',
+    legacyIds: [],
+    label: 'Trips Left vs Bear',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: 'bear',
+    defenseFrontLabel: 'Bear',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'T', 'E', 'S', 'M', 'W', 'C', 'FS', 'C'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen (Bear front)
+      { x: 45, y: 40 }, // E (left end, 5-tech)
+      { x: 47.5, y: 40 }, // T (left 3-tech)
+      { x: 50, y: 40 }, // T (nose, 0-tech)
+      { x: 52.5, y: 40 }, // T (right 3-tech)
+      { x: 55, y: 40 }, // E (right end, 5-tech)
+
+      // Linebackers
+      { x: 61, y: 49 }, // S (Sam)
+      { x: 50, y: 49 }, // M (Mike)
+      { x: 39, y: 49 }, // W (Will)
+
+      // Cornerbacks and deep safety
+      { x: 18, y: 54 }, // C (left CB)
+      { x: 50, y: 67 }, // FS (free safety)
+      { x: 82, y: 54 }, // C (right CB)
+    ],
+  },
+  // 8) Trips Left vs 5-2
+  {
+    id: 'trips-open-right-vs-5-2',
+    legacyIds: [],
+    label: 'Trips Left vs 5-2',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '5-2',
+    defenseFrontLabel: '5-2',
+    formationFamily: 'trips_open_left',
+    formationFamilyLabel: 'Trips Left',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'S', 'M', 'W', 'J', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 58, y: 52 }, // Y - right inner slot
+      { x: 83, y: 50 }, // Z - right outside
+      { x: 17, y: 50 }, // X - isolated left outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 69, y: 52 }, // H - right outer slot
+      { x: 47, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 46, y: 40 }, // E (left end, 4-tech)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 54, y: 40 }, // E (right end, 4-tech)
+
+      // Edge and inside linebackers
+      { x: 57, y: 40 }, // S (Sam, left edge on LOS)
+      { x: 52, y: 49 }, // M (Mike)
+      { x: 48, y: 49 }, // W (Will)
+      { x: 43, y: 40 }, // J (Jack, right edge on LOS)
+
+      // Cornerbacks and safeties
+      { x: 16, y: 53 }, // C (left CB outside X)
+      { x: 84, y: 53 }, // C (right CB outside Z)
+      { x: 61, y: 57 }, // SS (strong safety)
+      { x: 39, y: 57 }, // FS (free safety)
+    ],
+  },
+  // 1) Trips Right vs 4-3 Over
+  {
+    id: 'trips-open-left-vs-4-3-over',
+    legacyIds: [],
+    label: 'Trips Right vs 4-3 Over',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '4-3-over',
+    defenseFrontLabel: '4-3 Over',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'E', 'S', 'M', 'W', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 55, y: 40 }, // E (right end)
+      { x: 47.5, y: 40 }, // T (3-tech)
+      { x: 51, y: 40 }, // T (1-tech)
+      { x: 45, y: 40 }, // E (left end)
+
+      // Linebackers
+      { x: 41, y: 49 }, // S (Sam)
+      { x: 49, y: 50 }, // M (Mike)
+      { x: 57, y: 49 }, // W (Will)
+
+      // Cornerbacks and safeties
+      { x: 84, y: 50 }, // C (right CB outside X)
+      { x: 16, y: 50 }, // C (left CB outside Z)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 2) Trips Right vs 4-3 Under
+  {
+    id: 'trips-open-left-vs-4-3-under',
+    legacyIds: [],
+    label: 'Trips Right vs 4-3 Under',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '4-3-under',
+    defenseFrontLabel: '4-3 Under',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'E', 'S', 'M', 'W', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen (Under front shading)
+      { x: 55, y: 40 }, // E (right end)
+      { x: 52.5, y: 40 }, // T (3-tech)
+      { x: 49.5, y: 40 }, // T (1-tech)
+      { x: 45.5, y: 40 }, // E (left end)
+
+      // Linebackers
+      { x: 40, y: 42 }, // S (Sam, near LOS)
+      { x: 47, y: 49 }, // M (Mike)
+      { x: 53, y: 49 }, // W (Will)
+
+      // Cornerbacks and safeties
+      { x: 84, y: 50 }, // C (right CB outside X)
+      { x: 16, y: 50 }, // C (left CB outside Z)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 3) Trips Right vs 4-2 Nickel
+  {
+    id: 'trips-open-left-vs-4-2-nickel',
+    legacyIds: [],
+    label: 'Trips Right vs 4-2 Nickel',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '4-2-nickel',
+    defenseFrontLabel: '4-2 Nickel',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'E', 'N', 'M', 'W', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 55, y: 40 }, // E (right end)
+      { x: 52.5, y: 40 }, // T (3-tech)
+      { x: 49.5, y: 40 }, // T (1-tech)
+      { x: 45.5, y: 40 }, // E (left end)
+
+      // Nickel and linebackers
+      { x: 38, y: 49 }, // N (nickel)
+      { x: 47, y: 49 }, // M (Mike)
+      { x: 53, y: 49 }, // W (Will)
+
+      // Cornerbacks and safeties
+      { x: 84, y: 50 }, // C (right CB outside X)
+      { x: 16, y: 50 }, // C (left CB outside Z)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 4) Trips Right vs 3-4 Base
+  {
+    id: 'trips-open-left-vs-3-4-base',
+    legacyIds: [],
+    label: 'Trips Right vs 3-4 Base',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '3-4-base',
+    defenseFrontLabel: '3-4 Base',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'S', 'M', 'W', 'J', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 54.5, y: 40 }, // E (right end)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 45.5, y: 40 }, // E (left end)
+
+      // Linebackers
+      { x: 42, y: 42 }, // S (Sam, left edge)
+      { x: 48, y: 49 }, // M (Mike)
+      { x: 52, y: 49 }, // W (Will)
+      { x: 58, y: 42 }, // J (Jack, right edge)
+
+      // Cornerbacks and safeties
+      { x: 84, y: 50 }, // C (right CB outside X)
+      { x: 16, y: 50 }, // C (left CB outside Z)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 5) Trips Right vs 3-4 Tite
+  {
+    id: 'trips-open-left-vs-3-4-tite',
+    legacyIds: [],
+    label: 'Trips Right vs 3-4 Tite',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '3-4-tite',
+    defenseFrontLabel: '3-4 Tite',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'S', 'M', 'W', 'J', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen (Tite front)
+      { x: 53.5, y: 40 }, // E (right end, 4i-tech)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 46.5, y: 40 }, // E (left end, 4i-tech)
+
+      // Linebackers
+      { x: 42, y: 42 }, // S (Sam, left edge)
+      { x: 47, y: 49 }, // M (Mike)
+      { x: 53, y: 49 }, // W (Will)
+      { x: 58, y: 42 }, // J (Jack, right edge)
+
+      // Cornerbacks and safeties
+      { x: 84, y: 50 }, // C (right CB outside X)
+      { x: 16, y: 50 }, // C (left CB outside Z)
+      { x: 40, y: 66 }, // SS (strong safety)
+      { x: 60, y: 66 }, // FS (free safety)
+    ],
+  },
+  // 6) Trips Right vs 3-3 Stack
+  {
+    id: 'trips-open-left-vs-3-3-stack',
+    legacyIds: [],
+    label: 'Trips Right vs 3-3 Stack',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '3-3-stack',
+    defenseFrontLabel: '3-3 Stack',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'SS', 'S', 'M', 'W', 'J', 'C', 'FS', 'C'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 54, y: 40 }, // E (right end)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 46, y: 40 }, // E (left end)
+
+      // Overhangs and stacked linebackers
+      { x: 38, y: 49 }, // SS (left overhang)
+      { x: 46, y: 49 }, // S (Sam)
+      { x: 50, y: 50 }, // M (Mike)
+      { x: 54, y: 49 }, // W (Will)
+      { x: 62, y: 49 }, // J (Jack, right overhang)
+
+      // Cornerbacks and deep safety
+      { x: 83, y: 54 }, // C (right CB)
+      { x: 50, y: 67 }, // FS (free safety)
+      { x: 18, y: 54 }, // C (left CB)
+    ],
+  },
+  // 7) Trips Right vs Bear
+  {
+    id: 'trips-open-left-vs-bear',
+    legacyIds: [],
+    label: 'Trips Right vs Bear',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: 'bear',
+    defenseFrontLabel: 'Bear',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'T', 'T', 'E', 'S', 'M', 'W', 'C', 'FS', 'C'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen (Bear front)
+      { x: 55, y: 40 }, // E (right end, 5-tech)
+      { x: 52.5, y: 40 }, // T (right 3-tech)
+      { x: 50, y: 40 }, // T (nose, 0-tech)
+      { x: 47.5, y: 40 }, // T (left 3-tech)
+      { x: 45, y: 40 }, // E (left end, 5-tech)
+
+      // Linebackers
+      { x: 39, y: 49 }, // S (Sam)
+      { x: 50, y: 49 }, // M (Mike)
+      { x: 61, y: 49 }, // W (Will)
+
+      // Cornerbacks and deep safety
+      { x: 82, y: 54 }, // C (right CB)
+      { x: 50, y: 67 }, // FS (free safety)
+      { x: 18, y: 54 }, // C (left CB)
+    ],
+  },
+  // 8) Trips Right vs 5-2
+  {
+    id: 'trips-open-left-vs-5-2',
+    legacyIds: [],
+    label: 'Trips Right vs 5-2',
+    gameType: '11v11',
+    formationCategory: '10_personnel',
+    defenseFront: '5-2',
+    defenseFrontLabel: '5-2',
+    formationFamily: 'trips_open_right',
+    formationFamilyLabel: 'Trips Right',
+    position_labels: {
+      offense: ['RT', 'RG', 'C', 'LG', 'LT', 'Y', 'Z', 'X', 'Q', 'H', 'F'],
+      defense: ['E', 'T', 'E', 'S', 'M', 'W', 'J', 'C', 'C', 'SS', 'FS'],
+    },
+    offense: [
+      // Offensive line (unchanged from Trips Left)
+      { x: 46, y: 50 }, // RT
+      { x: 48, y: 50 }, // RG
+      { x: 50, y: 50 }, // C
+      { x: 52, y: 50 }, // LG
+      { x: 54, y: 50 }, // LT
+
+      // Receivers
+      { x: 42, y: 52 }, // Y - left inner slot
+      { x: 17, y: 50 }, // Z - left outside
+      { x: 83, y: 50 }, // X - isolated right outside
+
+      // Backfield and outer slot
+      { x: 50, y: 59 }, // Q - QB
+      { x: 31, y: 52 }, // H - left outer slot
+      { x: 53, y: 61 }, // F - RB sidecar
+    ],
+    defense: [
+      // Down linemen
+      { x: 54, y: 40 }, // E (right end, 4-tech)
+      { x: 50, y: 40 }, // T (nose)
+      { x: 46, y: 40 }, // E (left end, 4-tech)
+
+      // Edge and inside linebackers
+      { x: 43, y: 40 }, // S (Sam, left edge on LOS)
+      { x: 48, y: 49 }, // M (Mike)
+      { x: 52, y: 49 }, // W (Will)
+      { x: 57, y: 40 }, // J (Jack, right edge on LOS)
+
+      // Cornerbacks and safeties
+      { x: 84, y: 53 }, // C (right CB outside X)
+      { x: 16, y: 53 }, // C (left CB outside Z)
+      { x: 39, y: 57 }, // SS (strong safety)
+      { x: 61, y: 57 }, // FS (free safety)
     ],
   },
   {
@@ -1725,6 +2557,7 @@ function kickingRowY(yardsFromLos, team) {
 
 const SPECIAL_TEAMS_OFFENSE_FORMATIONS = {
   balancedKickoff: {
+    label: 'Balanced Kickoff',
     positionLabels: ['L1', 'L2', 'L3', 'L4', 'L5', 'R5', 'R4', 'R3', 'R2', 'R1', 'K'],
     positions: positionsFromRows([
       { y: kickingRowY(1, 'offense'), xPositions: [5, 15, 24, 33, 42, 58, 67, 76, 85, 95] },
@@ -1732,6 +2565,7 @@ const SPECIAL_TEAMS_OFFENSE_FORMATIONS = {
     ]),
   },
   shieldPunt: {
+    label: 'Shield Punt',
     positionLabels: ['X', 'LT', 'LG', 'C', 'RG', 'RT', 'Z', 'LU', 'PP', 'RU', 'P'],
     positions: positionsFromRows([
       { y: 48, xPositions: [35, 40, 45, 50, 55, 60, 65] },  // X, LT, LG, C, RG, RT, Z positions
@@ -1741,6 +2575,7 @@ const SPECIAL_TEAMS_OFFENSE_FORMATIONS = {
     ]),
   },
   spreadPunt: {
+    label: 'Spread Punt',
     positionLabels: ['X', 'LT', 'LG', 'C', 'RG', 'RT', 'Z', 'LU', 'PP', 'RU', 'P'],
     positions: positionsFromRows([
       { y: 48, xPositions: [18, 40, 45, 50, 55, 60, 82] },  // X, LT, LG, C, RG, RT, Z positions
@@ -1750,6 +2585,7 @@ const SPECIAL_TEAMS_OFFENSE_FORMATIONS = {
     ]),
   },
   patProtection: {
+    label: 'PAT-FG Protection',
     positionLabels: ['Y', 'LT', 'LG', 'C', 'RG', 'RT', 'Y', 'F', 'F', 'H', 'K'],
     positions: positionsFromRows([
       { y: 50, xPositions: [41, 44, 47, 50, 53, 56, 59] },
@@ -1759,6 +2595,7 @@ const SPECIAL_TEAMS_OFFENSE_FORMATIONS = {
     ]),
   },
   onsideKick: {
+    label: 'Onside Kick',
     positionLabels: ['L1', 'L2', 'L3', 'L4', 'R6', 'R5', 'R4', 'R3', 'R2', 'R1', 'K'],
     positions: positionsFromRows([
       { y: kickingRowY(1, 'offense'), xPositions: [5, 15, 24, 33, 52, 60, 68, 76, 84, 92] },
@@ -1769,6 +2606,7 @@ const SPECIAL_TEAMS_OFFENSE_FORMATIONS = {
 
 const SPECIAL_TEAMS_DEFENSE_FORMATIONS = {
   return5222: {
+    label: '5-2-2-2 Return',
     positionLabels: ['T', 'G', 'C', 'G', 'T', 'E', 'E', 'FB', 'FB', 'R1', 'R2'],
     positions: positionsFromRows([
       { y: kickingRowY(-12, 'defense'), xPositions: [18, 34, 50, 66, 82] },
@@ -1778,6 +2616,7 @@ const SPECIAL_TEAMS_DEFENSE_FORMATIONS = {
     ]),
   },
   return5321: {
+    label: '5-3-2-1 Return',
     positionLabels: ['T', 'G', 'C', 'G', 'T', 'E', 'M', 'E', 'FB', 'FB', 'RB'],
     positions: positionsFromRows([
       { y: kickingRowY(-12, 'defense'), xPositions: [18, 34, 50, 66, 82] },
@@ -1787,6 +2626,7 @@ const SPECIAL_TEAMS_DEFENSE_FORMATIONS = {
     ]),
   },
   puntReturn: {
+    label: 'Base Return',
     positionLabels: ['E', 'T', 'T', 'E', 'C', 'B', 'B', 'B', 'C', 'SS', 'R'],
     positions: positionsFromRows([
       { y: 42, xPositions: [40, 45, 55, 60] },
@@ -1796,6 +2636,7 @@ const SPECIAL_TEAMS_DEFENSE_FORMATIONS = {
     ]),
   },
   puntBlock: {
+    label: 'Punt Block',
     positionLabels: ['B', 'E', 'T', 'T', 'E', 'B', 'B','C', 'C', 'SS', 'R'],
     positions: positionsFromRows([
       { y: 42, xPositions: [35, 40, 45, 55, 60, 65, 70] },
@@ -1805,6 +2646,7 @@ const SPECIAL_TEAMS_DEFENSE_FORMATIONS = {
     ]),
   },
   baseBlock: {
+    label: 'Base Block',
     positionLabels: ['C', 'B', 'E', 'T', 'T', 'E', 'B', 'C', 'B', 'FS', 'SS' ],
     positions: positionsFromRows([
       { y: 38, xPositions: [37, 40, 43, 47, 53, 56, 60, 63] },
@@ -1813,6 +2655,7 @@ const SPECIAL_TEAMS_DEFENSE_FORMATIONS = {
     ]),
   },
   heavyBlock: {
+    label: 'Heavy Block',
     positionLabels: ['C', 'FS', 'B', 'E', 'T', 'T', 'E', 'B', 'SS', 'C', 'B' ],
     positions: positionsFromRows([
       { y: 38, xPositions: [36, 39, 42, 45, 48, 52, 55, 58, 61, 64] },
@@ -1820,6 +2663,7 @@ const SPECIAL_TEAMS_DEFENSE_FORMATIONS = {
     ]),
   },
   handsTeam: {
+    label: 'Hands Team',
     positionLabels: ['T', 'G', 'C', 'G', 'T', 'E', 'E', 'FB', 'FB', 'R1', 'R2'],
     positions: positionsFromRows([
       { y: kickingRowY(-12, 'defense'), xPositions: [18, 34, 50, 66, 82] },
@@ -1851,8 +2695,10 @@ const SPECIAL_TEAMS_TEMPLATE_DEFINITIONS = SPECIAL_TEAMS_TEMPLATE_CONFIGS.map(([
     label,
     gameType: '11v11',
     formationCategory: 'special_teams',
-    defenseFront: null,
-    defenseFrontLabel: null,
+    offenseFormation: offenseKey,
+    offenseFormationLabel: offenseFormation.label,
+    defenseFront: defenseKey,
+    defenseFrontLabel: defenseFormation.label,
     formationFamily: 'special_teams',
     formationFamilyLabel: 'Special Teams',
     categories,

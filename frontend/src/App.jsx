@@ -1600,7 +1600,7 @@ function WorkspaceApp({
     const template = findPlayTemplate(templateId) || DEFAULT_PLAY_TEMPLATE
     const templateMarkers = fitMarkersToWindow(buildMarkersFromTemplate(template), fieldWindowForPlay({ category, fieldZone, fieldOrientation }))
     const initialMarkers = applyPlayerLabelOption(templateMarkers, playerLabelOption).map((marker) =>
-      perspective === PLAY_PERSPECTIVES[1] ? { ...marker, y: 100 - marker.y } : marker,
+      perspective === PLAY_PERSPECTIVES[1] ? { ...marker, x: 100 - marker.x, y: 100 - marker.y } : marker,
     )
     let record =
       target === 'play'

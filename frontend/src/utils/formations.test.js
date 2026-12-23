@@ -71,6 +71,10 @@ test('11v11 Special Teams templates are filtered by category', () => {
     assert.deepEqual(templates.map((template) => template.label), expectedLabels)
     for (const template of templates) {
       assert.equal(template.gameType, '11v11')
+      assert.equal(template.formationFamily, 'special_teams')
+      assert.ok(template.offenseFormation)
+      assert.ok(template.defenseFront)
+      assert.equal(`${template.offenseFormationLabel} vs ${template.defenseFrontLabel}`, template.label)
       assert.equal(template.offense.length, 11)
       assert.equal(template.defense.length, 11)
       assert.equal(template.position_labels.offense.length, 11)
@@ -102,3 +106,4 @@ test('template markers retain their original labels when field labels are hidden
   assert.deepEqual(hiddenMarkers.map((marker) => marker.originalLabel), templateMarkers.map((marker) => marker.label))
   assert.ok(hiddenMarkers.every((marker) => marker.label === ''))
 })
+

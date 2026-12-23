@@ -15,6 +15,10 @@ function suggestionValues(values = []) {
   return [...new Set(values.filter((value) => typeof value === 'string').map((value) => value.trim()).filter(Boolean))]
 }
 
+function templateFormation(template) {
+  return template?.offenseFormation || template?.formationFamily
+}
+
 /** Configure a play's identity and field appearance before creating it. */
 export function NewPlayDialog({
   open,
@@ -80,15 +84,15 @@ export function NewPlayDialog({
       : []
   const perspective = SPECIAL_TEAMS_PLAY_CATEGORIES.includes(category) ? defaultPlayPerspective(category) : defaultPerspective
   const availableTemplates = getTemplatesForGameType(gameType, category)
-  const availableTemplateIds = new Set(availableTemplates.map((option) => option.id))
-  const availableTemplateGroups = Object.entries(PLAY_TEMPLATES[gameType] || {}).map(([family, templates]) => [
-    family,
-    templates.filter((option) => availableTemplateIds.has(option.id)),
-  ]).filter(([, templates]) => templates.length > 0)
+  const availableFormations = [...new Map(availableTemplates.map((option) => [templateFormation(option), {
+    value: templateFormation(option),
+    label: option.offenseFormationLabel || option.formationFamilyLabel,
+  }])).values()]
   const template = availableTemplates.find((option) => option.id === templateId)
+  const defenseTemplates = availableTemplates.filter((option) => templateFormation(option) === templateFormation(template))
   const previewMarkers = template
     ? applyPlayerLabelOption(fitMarkersToWindow(buildMarkersFromTemplate(template), fieldWindowForPlay({ category, fieldZone, fieldOrientation })), playerLabelOption).map((marker) =>
-        perspective === PLAY_PERSPECTIVES[1] ? { ...marker, y: 100 - marker.y } : marker,
+        perspective === PLAY_PERSPECTIVES[1] ? { ...marker, x: 100 - marker.x, y: 100 - marker.y } : marker,
       )
     : []
   const previewPlay = {
@@ -113,7 +117,7 @@ export function NewPlayDialog({
   function handleSubmit(event) {
     event.preventDefault()
     if (step === 1) {
-      if (!category || !gameType || !templateId) return
+      if (!category || !gameType || !template) return
       setStep(2)
       return
     }
@@ -197,18 +201,33 @@ export function NewPlayDialog({
                   </select>
                 </label>
                 <label className="dialog-field">
-                  <span>Template</span>
+                  <span>Formation</span>
                   <select
-                    value={templateId}
+                    value={templateFormation(template) || ''}
                     required
                     disabled={!category || !gameType || availableTemplates.length === 0}
-                    onChange={(event) => setTemplateId(event.target.value)}
+                    onChange={(event) => {
+                      const formations = availableTemplates.filter((option) => templateFormation(option) === event.target.value)
+                      setTemplateId((formations.find((option) => option.defenseFront === template?.defenseFront) || formations[0])?.id || '')
+                    }}
                   >
-                    <option value="">Select template</option>
-                    {availableTemplateGroups.map(([family, templates]) => (
-                      <optgroup key={family} label={templates[0].formationFamilyLabel}>
-                        {templates.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                      </optgroup>
+                    <option value="">Select formation</option>
+                    {availableFormations.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="dialog-field">
+                  <span>Front</span>
+                  <select
+                    value={template?.defenseFront || ''}
+                    required={Boolean(template?.defenseFront)}
+                    disabled={!template?.defenseFront}
+                    onChange={(event) => setTemplateId(defenseTemplates.find((option) => option.defenseFront === event.target.value)?.id || '')}
+                  >
+                    {!template?.defenseFront && <option value="">{template ? 'Default Front' : 'Select front'}</option>}
+                    {defenseTemplates.filter((option) => option.defenseFront).map((option) => (
+                      <option key={option.defenseFront} value={option.defenseFront}>{option.defenseFrontLabel}</option>
                     ))}
                   </select>
                 </label>
