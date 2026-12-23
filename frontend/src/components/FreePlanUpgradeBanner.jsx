@@ -26,6 +26,7 @@ const TEAM_LIMITS = [
   'Unlimited* Scouting Plays / Reports',
 ]
 
+// Read dismissal state for the current page area, falling back visibly if storage is unavailable.
 function readBannerDismissed(area) {
   try {
     localStorage.removeItem(LEGACY_DISMISSED_KEY)
@@ -35,6 +36,7 @@ function readBannerDismissed(area) {
   }
 }
 
+/** Show plan limits and upgrade options until dismissed for this session. */
 export function FreePlanUpgradeBanner({ onUpgrade, area = 'unknown' }) {
   const [prevArea, setPrevArea] = useState(area)
   const [dismissed, setDismissed] = useState(() => readBannerDismissed(area))
@@ -43,8 +45,11 @@ export function FreePlanUpgradeBanner({ onUpgrade, area = 'unknown' }) {
     setDismissed(readBannerDismissed(area))
   }
 
+  // Store dismissal per area so one hidden banner does not hide other contexts.
   function dismissBanner() {
-    try { sessionStorage.setItem(DISMISSED_KEY_PREFIX + area, 'true') } catch {}
+    try {
+      sessionStorage.setItem(DISMISSED_KEY_PREFIX + area, 'true')
+    } catch { }
     setDismissed(true)
   }
 

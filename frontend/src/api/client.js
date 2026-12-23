@@ -23,9 +23,14 @@ export const isEntraAuth = authMode === 'entra'
 let entraSession
 let authenticationError = null
 const inviteKey = 'blitzboard:pending-invitation'
+
+// Create the MSAL session only when an Entra-authenticated flow needs it.
 const session = () => (entraSession ??= createEntraSession(import.meta.env))
+
+/** Return the most recent Entra initialization error, if one occurred. */
 export function getAuthenticationError() { return authenticationError }
 
+/** Capture and temporarily retain a valid invitation token from the URL. */
 export function pendingInvitation() {
   try {
     const token = new URLSearchParams(location.hash.slice(1)).get('invite')
@@ -41,10 +46,14 @@ export function pendingInvitation() {
   return null
 }
 
+/** Remove any invitation token retained for a later sign-in step. */
 export function clearPendingInvitation() {
-  try { sessionStorage.removeItem(inviteKey) } catch { }
+  try {
+    sessionStorage.removeItem(inviteKey)
+  } catch { }
 }
 
+/** Initialize the configured authentication provider and record any failure. */
 export async function initializeAuthentication() {
   if (!isEntraAuth) return
   pendingInvitation()
@@ -55,9 +64,13 @@ export async function initializeAuthentication() {
   } catch (error) { authenticationError = error }
 }
 
+/** Report whether the current application session is signed out. */
 export function isSignedOut() { return signedOut }
+
+/** Return the selected local demo plan when development auth is enabled. */
 export function selectedDevelopmentPlan() { return isDevelopmentAuth ? developmentPlan : null }
 
+/** Clear browser-side session, workspace, and breadcrumb state. */
 export function resetSession() {
   signedOut = true
   try {
@@ -69,12 +82,14 @@ export function resetSession() {
   } catch { return }
 }
 
+/** End the current session and redirect through Entra when configured. */
 export function signOut() {
   resetSession()
   clearPendingInvitation()
   if (isEntraAuth) return session().signOut()
 }
 
+/** Start sign-in for the selected plan using the configured auth mode. */
 export function signIn(plan = 'free') {
   if (plan !== null && !['free', 'individual', 'team'].includes(plan)) throw new Error('Choose a subscription tier')
   if (isEntraAuth) {
@@ -106,6 +121,7 @@ export function signIn(plan = 'free') {
   } catch { return }
 }
 
+/** Build the authentication headers required for a given API path. */
 async function authenticationHeaders(path) {
   if (path === '/health') return {}
   if (signedOut) throw new Error('You are signed out')
@@ -124,6 +140,7 @@ async function authenticationHeaders(path) {
   }
 }
 
+/** Encode optional list filters as a URL query string. */
 const listQuery = (category, namePrefix, summary = false, preserveTheme = false) => {
   const params = new URLSearchParams()
   if (category) params.set('category', category)
@@ -134,6 +151,7 @@ const listQuery = (category, namePrefix, summary = false, preserveTheme = false)
   return query ? `?${query}` : ''
 }
 
+/** Merge schedule range options with an existing query string. */
 const scheduleQuery = (range, query = '') => {
   const params = new URLSearchParams(query)
   if (range?.start) params.set('start', range.start)
@@ -142,6 +160,7 @@ const scheduleQuery = (range, query = '') => {
   return params.size ? `?${params}` : ''
 }
 
+/** Send an authenticated API request, retrying transient workspace locks. */
 async function sendRequest(path, options = {}, workspaceId) {
   const { headers = {}, ...fetchOptions } = options
   const method = fetchOptions.method || 'GET'
@@ -149,11 +168,17 @@ async function sendRequest(path, options = {}, workspaceId) {
   for (let attempt = 0; ; attempt += 1) {
     const response = await fetch(`${baseUrl}/api${path}`, {
       ...fetchOptions,
-      headers: { 'Content-Type': 'application/json', ...headers, ...await authenticationHeaders(path), ...(workspaceId ? { 'X-Workspace-Id': workspaceId } : {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...headers,
+        ...await authenticationHeaders(path),
+        ...(workspaceId ? { 'X-Workspace-Id': workspaceId } : {}),
+      },
     })
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}))
       if (method === 'GET' && detail.error?.code === 'WORKSPACE_BUSY' && attempt < retryDelays.length) {
+        // Add small jitter so clients contending for the same workspace do not retry in lockstep.
         const jitter = Math.floor(Math.random() * 100)
         await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt] + jitter))
         continue
@@ -168,8 +193,11 @@ async function sendRequest(path, options = {}, workspaceId) {
   }
 }
 
+/** Create a workspace-scoped API client, optionally sharing a request cache. */
 export function createApi(workspaceId, onMutationState, sharedCache) {
   const cache = sharedCache || createBreadcrumbCache()
+
+  // Keep reads cacheable and apply successful mutations to the breadcrumb cache.
   const request = async (path, options = {}) => {
     const mutation = ['POST', 'PATCH', 'DELETE'].includes(options.method)
     if (mutation) onMutationState?.(1)
@@ -182,6 +210,8 @@ export function createApi(workspaceId, onMutationState, sharedCache) {
       if (mutation) onMutationState?.(-1)
     }
   }
+
+  // Logo uploads use raw file bodies instead of the JSON request helper.
   const logoRequest = async (method, file) => {
     const mutation = method !== 'GET'
     if (mutation) onMutationState?.(1)
@@ -209,85 +239,107 @@ export function createApi(workspaceId, onMutationState, sharedCache) {
       if (mutation) onMutationState?.(-1)
     }
   }
-  const client = {
-  breadcrumbCache: cache,
-  health: () => request('/health'),
-  me: () => request('/me'),
-  subscriptions: () => request('/admin/subscriptions'),
-  updateAdminMemberRole: (workspaceId, userId, role) => request(`/admin/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
-  inviteEarlyAccessTeam: (email) => request('/admin/invitations', { method: 'POST', body: JSON.stringify({ email }) }),
-  resendEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: '{}' }),
-  revokeEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  earlyAccessInvitationLink: (id) => request(`/admin/invitations/${encodeURIComponent(id)}/manual-link`, { method: 'POST', body: '{}' }),
-  updateProfile: (payload) => request('/me', { method: 'PATCH', body: JSON.stringify(payload) }),
-  updatePreferences: (payload) => request('/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) }),
-  workspaces: () => request('/workspaces'),
-  workspace: () => request('/workspace'),
-  updateWorkspace: (payload) => request('/workspace', { method: 'PATCH', body: JSON.stringify(payload) }),
-  workspaceLogo: () => logoRequest('GET'),
-  uploadWorkspaceLogo: (file) => logoRequest('POST', file),
-  deleteWorkspaceLogo: () => logoRequest('DELETE'),
-  members: () => request('/workspace/members'),
-  transferOwnership: (userId) => request('/workspace/ownership/transfer', { method: 'POST', body: JSON.stringify({ userId }) }),
-  invitations: () => request('/workspace/invitations'),
-  invitationLink: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/link`),
-  manualInvitationLink: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/manual-link`, { method: 'POST', body: '{}' }),
-  invite: (payload) => request('/workspace/invitations', { method: 'POST', body: JSON.stringify(payload) }),
-  revokeInvitation: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  resendInvitation: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: '{}' }),
-  previewInvitation: (token) => request('/invitations/preview', { method: 'POST', body: JSON.stringify({ token }) }),
-  requestInvitationCode: (token) => request('/invitations/verification', { method: 'POST', body: JSON.stringify({ token }) }),
-  acceptInvitation: (token, code) => request('/invitations/accept', { method: 'POST', body: JSON.stringify({ token, code }) }),
-  updateMember: (id, role) => request(`/workspace/members/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
-  removeMember: (id) => request(`/workspace/members/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  billing: () => request('/workspace/billing'),
 
-  search: (query) => request(`/search${query ? `?q=${encodeURIComponent(query)}` : ''}`),
-  listPlaybooks: (category, namePrefix, summary = false) => request(`/playbooks${listQuery(category, namePrefix, summary)}`),
-  createPlaybook: (payload) => request('/playbooks', { method: 'POST', body: JSON.stringify(payload) }),
-  getPlaybook: (id) => request(`/playbooks/${id}`),
-  updatePlaybook: (id, payload) => request(`/playbooks/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  deletePlaybook: (id) => request(`/playbooks/${id}`, { method: 'DELETE' }),
-  listPlays: (id, category, namePrefix, summary = false, preserveTheme = false) => request(`/playbooks/${id}/plays${listQuery(category, namePrefix, summary, preserveTheme)}`),
-  listPlaybookRows: (id, namePrefix, summary = false) => {
-    const query = new URLSearchParams(listQuery(undefined, namePrefix))
-    if (summary) query.set('summary', 'true')
-    return request(`/playbooks/${id}/rows${query.size ? `?${query}` : ''}`)
-  },
-  createGrouping: (id, payload) => request(`/playbooks/${id}/groupings`, { method: 'POST', body: JSON.stringify(payload) }),
-  updateGrouping: (bookId, id, payload) => request(`/playbooks/${bookId}/groupings/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  deleteGrouping: (bookId, id) => request(`/playbooks/${bookId}/groupings/${id}`, { method: 'DELETE' }),
-  createPlay: (id, payload) => request(`/playbooks/${id}/plays`, { method: 'POST', body: JSON.stringify(payload) }),
-  reorderPlays: (id, ids) => request(`/playbooks/${id}/plays/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
-  getPlay: (bookId, id) => request(`/playbooks/${bookId}/plays/${id}`),
-  updatePlay: (bookId, id, payload) => request(`/playbooks/${bookId}/plays/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  deletePlay: (bookId, id) => request(`/playbooks/${bookId}/plays/${id}`, { method: 'DELETE' }),
-  listSlides: (parentId, playId, summary = false, kind = 'play') => {
-    const path = kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}/slides` : `/playbooks/${parentId}/plays/${playId}/slides`
-    return request(`${path}${summary ? '?summary=true' : ''}`)
-  },
-  createSlide: (parentId, playId, payload, kind = 'play') => request(`${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides`, { method: 'POST', body: JSON.stringify(payload) }),
-  getSlide: (parentId, playId, slideId, kind = 'play') => request(`${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`),
-  updateSlide: (parentId, playId, slideId, payload, kind = 'play') => request(`${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  deleteSlide: (parentId, playId, slideId, kind = 'play') => request(`${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`, { method: 'DELETE' }),
-  createExport: (payload) => request('/exports', { method: 'POST', body: JSON.stringify(payload) }),
-  getExport: (id) => request(`/exports/${id}`),
-  listGamePlans: (category, namePrefix, summary = false, range) => request(`/game-plans${scheduleQuery(range, listQuery(category, namePrefix, summary))}`),
-  createGamePlan: (payload) => request('/game-plans', { method: 'POST', body: JSON.stringify(payload) }),
-  getGamePlan: (id) => request(`/game-plans/${id}`),
-  updateGamePlan: (id, payload) => request(`/game-plans/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  deleteGamePlan: (id) => request(`/game-plans/${id}`, { method: 'DELETE' }),
-  listScheduleEvents: (range) => request(`/schedule-events${scheduleQuery(range)}`),
-  getScheduleEvent: (id) => request(`/schedule-events/${id}`),
-  createScheduleEvent: (payload) => request('/schedule-events', { method: 'POST', body: JSON.stringify(payload) }),
-  updateScheduleEvent: (id, payload) => request(`/schedule-events/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  deleteScheduleEvent: (id) => request(`/schedule-events/${id}`, { method: 'DELETE' }),
-  listScoutPlays: (id, category, namePrefix, summary = false) => request(`/game-plans/${id}/scout-plays${listQuery(category, namePrefix, summary)}`),
-  createScoutPlay: (id, payload) => request(`/game-plans/${id}/scout-plays`, { method: 'POST', body: JSON.stringify(payload) }),
-  reorderScoutPlays: (id, ids) => request(`/game-plans/${id}/scout-plays/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
-  getScoutPlay: (gamePlanId, id) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`),
-  updateScoutPlay: (gamePlanId, id, payload) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  deleteScoutPlay: (gamePlanId, id) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`, { method: 'DELETE' }),
+  const client = {
+    breadcrumbCache: cache,
+
+    // Account, administration, workspace, invitation, and billing endpoints.
+    health: () => request('/health'),
+    me: () => request('/me'),
+    subscriptions: () => request('/admin/subscriptions'),
+    updateAdminMemberRole: (workspaceId, userId, role) => request(
+      `/admin/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
+      { method: 'PATCH', body: JSON.stringify({ role }) },
+    ),
+    inviteEarlyAccessTeam: (email) => request('/admin/invitations', { method: 'POST', body: JSON.stringify({ email }) }),
+    resendEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: '{}' }),
+    revokeEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    earlyAccessInvitationLink: (id) => request(`/admin/invitations/${encodeURIComponent(id)}/manual-link`, { method: 'POST', body: '{}' }),
+    updateProfile: (payload) => request('/me', { method: 'PATCH', body: JSON.stringify(payload) }),
+    updatePreferences: (payload) => request('/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) }),
+    workspaces: () => request('/workspaces'),
+    workspace: () => request('/workspace'),
+    updateWorkspace: (payload) => request('/workspace', { method: 'PATCH', body: JSON.stringify(payload) }),
+    workspaceLogo: () => logoRequest('GET'),
+    uploadWorkspaceLogo: (file) => logoRequest('POST', file),
+    deleteWorkspaceLogo: () => logoRequest('DELETE'),
+    members: () => request('/workspace/members'),
+    transferOwnership: (userId) => request('/workspace/ownership/transfer', { method: 'POST', body: JSON.stringify({ userId }) }),
+    invitations: () => request('/workspace/invitations'),
+    invitationLink: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/link`),
+    manualInvitationLink: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/manual-link`, { method: 'POST', body: '{}' }),
+    invite: (payload) => request('/workspace/invitations', { method: 'POST', body: JSON.stringify(payload) }),
+    revokeInvitation: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    resendInvitation: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: '{}' }),
+    previewInvitation: (token) => request('/invitations/preview', { method: 'POST', body: JSON.stringify({ token }) }),
+    requestInvitationCode: (token) => request('/invitations/verification', { method: 'POST', body: JSON.stringify({ token }) }),
+    acceptInvitation: (token, code) => request('/invitations/accept', { method: 'POST', body: JSON.stringify({ token, code }) }),
+    updateMember: (id, role) => request(`/workspace/members/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+    removeMember: (id) => request(`/workspace/members/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    billing: () => request('/workspace/billing'),
+
+    // Search, playbook, play, slide, and export endpoints.
+    search: (query) => request(`/search${query ? `?q=${encodeURIComponent(query)}` : ''}`),
+    listPlaybooks: (category, namePrefix, summary = false) => request(`/playbooks${listQuery(category, namePrefix, summary)}`),
+    createPlaybook: (payload) => request('/playbooks', { method: 'POST', body: JSON.stringify(payload) }),
+    getPlaybook: (id) => request(`/playbooks/${id}`),
+    updatePlaybook: (id, payload) => request(`/playbooks/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    deletePlaybook: (id) => request(`/playbooks/${id}`, { method: 'DELETE' }),
+    listPlays: (id, category, namePrefix, summary = false, preserveTheme = false) => request(`/playbooks/${id}/plays${listQuery(category, namePrefix, summary, preserveTheme)}`),
+    listPlaybookRows: (id, namePrefix, summary = false) => {
+      const query = new URLSearchParams(listQuery(undefined, namePrefix))
+      if (summary) query.set('summary', 'true')
+      return request(`/playbooks/${id}/rows${query.size ? `?${query}` : ''}`)
+    },
+    createGrouping: (id, payload) => request(`/playbooks/${id}/groupings`, { method: 'POST', body: JSON.stringify(payload) }),
+    updateGrouping: (bookId, id, payload) => request(`/playbooks/${bookId}/groupings/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    deleteGrouping: (bookId, id) => request(`/playbooks/${bookId}/groupings/${id}`, { method: 'DELETE' }),
+    createPlay: (id, payload) => request(`/playbooks/${id}/plays`, { method: 'POST', body: JSON.stringify(payload) }),
+    reorderPlays: (id, ids) => request(`/playbooks/${id}/plays/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    getPlay: (bookId, id) => request(`/playbooks/${bookId}/plays/${id}`),
+    updatePlay: (bookId, id, payload) => request(`/playbooks/${bookId}/plays/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    deletePlay: (bookId, id) => request(`/playbooks/${bookId}/plays/${id}`, { method: 'DELETE' }),
+    listSlides: (parentId, playId, summary = false, kind = 'play') => {
+      const path = kind === 'scoutPlay'
+        ? `/game-plans/${parentId}/scout-plays/${playId}/slides`
+        : `/playbooks/${parentId}/plays/${playId}/slides`
+      return request(`${path}${summary ? '?summary=true' : ''}`)
+    },
+    createSlide: (parentId, playId, payload, kind = 'play') => request(
+      `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+    getSlide: (parentId, playId, slideId, kind = 'play') => request(
+      `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`,
+    ),
+    updateSlide: (parentId, playId, slideId, payload, kind = 'play') => request(
+      `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+    ),
+    deleteSlide: (parentId, playId, slideId, kind = 'play') => request(
+      `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`,
+      { method: 'DELETE' },
+    ),
+    createExport: (payload) => request('/exports', { method: 'POST', body: JSON.stringify(payload) }),
+    getExport: (id) => request(`/exports/${id}`),
+
+    // Game plan, schedule, and scouting endpoints.
+    listGamePlans: (category, namePrefix, summary = false, range) => request(`/game-plans${scheduleQuery(range, listQuery(category, namePrefix, summary))}`),
+    createGamePlan: (payload) => request('/game-plans', { method: 'POST', body: JSON.stringify(payload) }),
+    getGamePlan: (id) => request(`/game-plans/${id}`),
+    updateGamePlan: (id, payload) => request(`/game-plans/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    deleteGamePlan: (id) => request(`/game-plans/${id}`, { method: 'DELETE' }),
+    listScheduleEvents: (range) => request(`/schedule-events${scheduleQuery(range)}`),
+    getScheduleEvent: (id) => request(`/schedule-events/${id}`),
+    createScheduleEvent: (payload) => request('/schedule-events', { method: 'POST', body: JSON.stringify(payload) }),
+    updateScheduleEvent: (id, payload) => request(`/schedule-events/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    deleteScheduleEvent: (id) => request(`/schedule-events/${id}`, { method: 'DELETE' }),
+    listScoutPlays: (id, category, namePrefix, summary = false) => request(`/game-plans/${id}/scout-plays${listQuery(category, namePrefix, summary)}`),
+    createScoutPlay: (id, payload) => request(`/game-plans/${id}/scout-plays`, { method: 'POST', body: JSON.stringify(payload) }),
+    reorderScoutPlays: (id, ids) => request(`/game-plans/${id}/scout-plays/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    getScoutPlay: (gamePlanId, id) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`),
+    updateScoutPlay: (gamePlanId, id, payload) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    deleteScoutPlay: (gamePlanId, id) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`, { method: 'DELETE' }),
   }
   if (!sharedCache) client.breadcrumbs = createApi(workspaceId, onMutationState, cache)
   return client

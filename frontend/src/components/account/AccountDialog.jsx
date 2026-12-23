@@ -5,7 +5,18 @@ import { ErrorDialog } from '../ErrorDialog'
 const TITLES = { profile: 'Profile', settings: 'Settings', team: 'Team', billing: 'Membership & Billing', administration: 'Administrative Tools' }
 const ICONS = { profile: UserRound, settings: Settings, team: Users, billing: CreditCard, administration: ShieldCheck }
 
-export function AccountDialog({ view, workspace, onDismiss, saving = false, loading = false, error, notice, className = '', children }) {
+/** Provide shared dialog chrome and workspace context for account views. */
+export function AccountDialog({
+  view,
+  workspace,
+  onDismiss,
+  saving = false,
+  loading = false,
+  error,
+  notice,
+  className = '',
+  children,
+}) {
   const HeadingIcon = ICONS[view] || Building2
   return <div className="dialog-overlay account-dialog-overlay" role="presentation" onClick={() => onDismiss?.()} onKeyDown={(event) => {
     if (event.key === 'Escape') {

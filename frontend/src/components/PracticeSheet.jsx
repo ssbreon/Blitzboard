@@ -26,8 +26,24 @@ import './GamePlanWorkspace.css'
 const newActivity = () => ({ id: crypto.randomUUID(), name: '', group: 'Team', coach: '' })
 const newPeriod = (startTime = '', duration = '', name = '') => ({ id: crypto.randomUUID(), name, startTime, duration, groupBreakdown: 'No', activities: [newActivity()] })
 
-// Render the practice plan and manage its editing, loading, and save lifecycle.
-export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], breadcrumbSettingsTarget, onEditEvent, onSaved, onGuardChange, requestLeave, onEventLoaded, playbooks, playbooksLoading = false, onCreatePracticeScript, onOpenScript, onPrintAttachments }) {
+/** Render a practice plan and manage its editing, loading, and save lifecycle. */
+export function PracticeSheet({
+  api,
+  eventId,
+  canEdit,
+  periodSuggestions = [],
+  breadcrumbSettingsTarget,
+  onEditEvent,
+  onSaved,
+  onGuardChange,
+  requestLeave,
+  onEventLoaded,
+  playbooks,
+  playbooksLoading = false,
+  onCreatePracticeScript,
+  onOpenScript,
+  onPrintAttachments,
+}) {
   const [event, setEvent] = useState(null)
   const [sheet, setSheet] = useState({ periods: [] })
   const [dirty, setDirty] = useState(false)
@@ -179,6 +195,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     setDirty(true)
   }
 
+  // Add a period after the valid schedule end and scroll it into view.
   function addPeriod() {
     const period = periods.length ? newPeriod(practicePeriodEndTime(lastPeriod?.startTime, lastPeriod?.duration)) : newPeriod(defaultPracticePeriodStart(event.startTime), '15', 'STRETCH')
     pendingPeriodScrollRef.current = period.id
@@ -193,6 +210,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     pendingPeriodScrollRef.current = null
   }
 
+  // Apply period edits and recalculate later start times after timing changes.
   function changePeriod(index, patch) {
     changePeriods((periods) => {
       const next = periods.map((period, current) => current === index ? { ...period, ...patch } : period)
@@ -222,6 +240,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     setPeriodDropTarget((current) => current?.id === targetId && current.after === after ? current : { id: targetId, index: targetIndex, after })
   }
 
+  // Reorder a period from the native drag payload or the tracked drag state.
   function dropPeriod(event, targetIndex) {
     event.preventDefault()
     // Native drag data survives the pointer interaction; state is the fallback for browsers without it.
@@ -274,6 +293,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     setAttachmentDialogOpen(true)
   }
 
+  // Print directly when no attachments exist; otherwise let the user choose them.
   function requestPrintSheet() {
     setMenuOpen(false)
     if (!attachedPlaybooks.length) {
@@ -284,6 +304,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     setPrintDialogOpen(true)
   }
 
+  // Start printing, then append selected attachments after the browser print event.
   function confirmPrintSheet() {
     setPrintDialogOpen(false)
     window.setTimeout(() => {
@@ -307,6 +328,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     setAttachmentDropTarget(targetId)
   }
 
+  // Reorder attached playbooks and clear the active drag target.
   function dropAttachment(input, targetId) {
     input.preventDefault()
     const sourceId = input.dataTransfer.getData('text/plain') || draggingAttachmentId
@@ -322,6 +344,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     setAttachmentDropTarget(null)
   }
 
+  // Reorder an attachment with the same ordering rules used by drag and drop.
   function moveAttachmentWithKeyboard(playbookId, direction) {
     const currentIds = attachedPlaybooks.map((playbook) => playbook.id)
     const sourceIndex = currentIds.indexOf(playbookId)
@@ -332,6 +355,7 @@ export function PracticeSheet({ api, eventId, canEdit, periodSuggestions = [], b
     updateAttachmentOrder(nextIds)
   }
 
+  // Persist link changes and the attachment order as part of the practice sheet.
   async function saveAttachments() {
     if (busy) return
     setBusy(true)

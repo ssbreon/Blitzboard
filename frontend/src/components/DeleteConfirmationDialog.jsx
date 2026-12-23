@@ -3,7 +3,19 @@ import { Trash2 } from 'lucide-react'
 import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
 
-export function DeleteConfirmationDialog({ message, onCancel, onConfirm, title = 'Delete item?', confirmLabel = 'Delete', pendingLabel = 'Deleting...', icon: Icon = Trash2, confirmClassName = 'dialog-delete', overlayClassName = '', errorMessage = "We couldn't finish deleting the selected items. Please check the list before trying again." }) {
+/** Confirm a deletion and display progress or errors returned by the action. */
+export function DeleteConfirmationDialog({
+  message,
+  onCancel,
+  onConfirm,
+  title = 'Delete item?',
+  confirmLabel = 'Delete',
+  pendingLabel = 'Deleting...',
+  icon: Icon = Trash2,
+  confirmClassName = 'dialog-delete',
+  overlayClassName = '',
+  errorMessage = "We couldn't finish deleting the selected items. Please check the list before trying again.",
+}) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState(null)
   const [progress, setProgress] = useState(null)
@@ -17,6 +29,7 @@ export function DeleteConfirmationDialog({ message, onCancel, onConfirm, title =
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [deleting, onCancel])
 
+  // Forward optional progress updates while keeping the dialog open until completion.
   async function confirmDelete() {
     if (deleting) return
     setDeleting(true)

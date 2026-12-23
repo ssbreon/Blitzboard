@@ -6,10 +6,12 @@ import { DialogCloseButton } from './DialogCloseButton'
 const ErrorQueueContext = createContext(null)
 const ErrorVisibilityContext = createContext(true)
 
+/** Suppress error dialogs for descendants while a higher-level view is inactive. */
 export function ErrorDialogScope({ active, children }) {
   return <ErrorVisibilityContext value={active}>{children}</ErrorVisibilityContext>
 }
 
+/** Enqueue an error for display by the nearest error-dialog provider. */
 export function ErrorDialog({ error, message = 'Something went wrong. Please try again.' }) {
   const enqueue = useContext(ErrorQueueContext)
   const active = useContext(ErrorVisibilityContext)
@@ -17,6 +19,7 @@ export function ErrorDialog({ error, message = 'Something went wrong. Please try
   const reportedError = useRef(null)
 
   useEffect(() => {
+    // Avoid enqueuing the same error repeatedly during unrelated renders.
     if (!error) reportedError.current = null
     else if (active && reportedError.current !== error) {
       reportedError.current = error
@@ -27,6 +30,7 @@ export function ErrorDialog({ error, message = 'Something went wrong. Please try
   return null
 }
 
+/** Display queued errors one at a time and restore focus after dismissal. */
 export function ErrorDialogProvider({ children }) {
   const [queue, setQueue] = useState([])
   const buttonRef = useRef(null)
@@ -46,6 +50,7 @@ export function ErrorDialogProvider({ children }) {
     const previousFocus = document.activeElement
     const root = document.getElementById('root')
     const wasInert = root?.inert
+    // Keep background content out of the interaction and focus order while the alert is open.
     if (root) root.inert = true
     buttonRef.current?.focus()
 

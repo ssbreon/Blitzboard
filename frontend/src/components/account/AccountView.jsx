@@ -5,6 +5,7 @@ import { TeamView } from './TeamView'
 
 const VIEWS = { profile: ProfileView, settings: SettingsView, team: TeamView, billing: BillingView }
 
+/** Select the account panel for the current view, if that view is supported. */
 export function AccountViews(props) {
   const View = VIEWS[props.view]
   return View ? <View {...props} /> : null

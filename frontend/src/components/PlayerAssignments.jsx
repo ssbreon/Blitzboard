@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { BookOpen, Check, ChevronDown, ClipboardList, ExternalLink, GripVertical, PanelBottom, Plus, X } from 'lucide-react'
 import { appendSimulatorRule, appliedSimulatorRules, assignmentMarkerLabel, assignmentPanelPosition, assignmentPopoverPlayers, assignmentTeam, removeSimulatorRule, simulatorRulesForContext } from '../utils/playerAssignments'
 
+// Provide example simulator rules that match the selected unit and play category.
 function simulatorRulesPlaceholder(parentCategory, category, markerTeam) {
   if (parentCategory === 'Special Teams') {
     if (['Kickoff', 'Onside Kick', 'Kickoff Return', 'Hands Team'].includes(category)) {
@@ -29,7 +30,28 @@ function simulatorRulesPlaceholder(parentCategory, category, markerTeam) {
   return 'DEF_READ_RUN_PASS__READ_STEP_FOOTWORK\nDEF_VS_RUN__FIT_INSIDE_OUT_TACKLE\nDEF_VS_PASS__UNDERNEATH_PASS_DROP'
 }
 
-export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open, markers, selectedMarkerId, parentCategory, category, perspective, readOnly, saving, undocked, onUndockedChange, onOpenChange, onSelectMarker, onChange, onAlignmentChange, onSimulatorRulesChange }) {
+/** Edit player assignments in a docked popover or movable panel. */
+export function PlayerAssignments({
+  id,
+  sectionRef,
+  anchorRef,
+  fieldHeight,
+  open,
+  markers,
+  selectedMarkerId,
+  parentCategory,
+  category,
+  perspective,
+  readOnly,
+  saving,
+  undocked,
+  onUndockedChange,
+  onOpenChange,
+  onSelectMarker,
+  onChange,
+  onAlignmentChange,
+  onSimulatorRulesChange,
+}) {
   const [position, setPosition] = useState({ x: 12, y: 12 })
   const [popoverPosition, setPopoverPosition] = useState({ left: 12, top: 12, pointerX: 32, pointerSide: 'bottom' })
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false)
@@ -41,6 +63,8 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
 
   useEffect(() => {
     if (!cheatSheetOpen) return undefined
+
+    // Close the rules cheat sheet when the user clicks outside its control.
     function handlePointerDown(event) {
       if (cheatSheetRef.current && !cheatSheetRef.current.contains(event.target)) {
         setCheatSheetOpen(false)
@@ -49,6 +73,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
     document.addEventListener('pointerdown', handlePointerDown)
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [cheatSheetOpen])
+
   const activeTeam = assignmentTeam(parentCategory, perspective)
   const rows = assignmentPopoverPlayers(markers, parentCategory, perspective)
   const selectedMarker = rows.find((marker) => marker.id === selectedMarkerId) || rows[0] || null
@@ -64,6 +89,7 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
     row.scrollIntoView?.({ block: 'nearest', behavior })
   }, [open, selectedMarkerId, undocked, sectionRef])
 
+  // Clamp a requested panel position to the current viewport.
   function boundedPosition(next) {
     const panel = sectionRef.current?.getBoundingClientRect()
     return panel ? assignmentPanelPosition(next, panel, { width: window.innerWidth, height: window.innerHeight }) : next
@@ -124,12 +150,14 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
     return () => window.removeEventListener('resize', keepInViewport)
   }, [undocked, sectionRef])
 
+  // Place the floating panel near the right edge before switching layouts.
   function undock() {
     const width = Math.min(640, window.innerWidth - 24)
     setPosition({ x: Math.max(12, window.innerWidth - width - 24), y: Math.min(120, Math.max(12, window.innerHeight / 5)) })
     onUndockedChange(true)
   }
 
+  // Capture the pointer offset so dragging does not jump to the cursor.
   function startDrag(event) {
     if (event.button !== 0) return
     const panel = sectionRef.current?.getBoundingClientRect()
@@ -140,18 +168,21 @@ export function PlayerAssignments({ id, sectionRef, anchorRef, fieldHeight, open
     dragRef.current = { pointerId: event.pointerId, x: event.clientX - panel.left, y: event.clientY - panel.top }
   }
 
+  // Update the floating panel while keeping it within the viewport.
   function moveDrag(event) {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     setPosition(boundedPosition({ x: event.clientX - drag.x, y: event.clientY - drag.y }))
   }
 
+  // Release drag state and pointer capture when movement ends.
   function endDrag(event) {
     if (dragRef.current?.pointerId !== event.pointerId) return
     dragRef.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
 
+  // Move the panel with arrow keys, using Shift for a larger step.
   function moveWithKeyboard(event) {
     const offsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
     const offset = offsets[event.key]

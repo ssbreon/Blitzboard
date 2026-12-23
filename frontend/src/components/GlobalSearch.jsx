@@ -14,6 +14,7 @@ const COLUMNS = [
 ]
 const ICONS = { Playbook: BookOpen, Game: CalendarDays, Install: BookOpenCheck, 'Practice Script': ClipboardList, 'Scouting Report': ScanSearch, 'Scout Play': ScanSearch, Play: PlayDiagramIcon }
 
+/** Search across workspace records and open a selected result. */
 export function GlobalSearch({ api, onOpen, disabled }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -31,6 +32,8 @@ export function GlobalSearch({ api, onOpen, disabled }) {
   useLayoutEffect(() => {
     if (!showResults) return undefined
     const results = resultsRef.current
+
+    // Keep the result panel aligned to the search field as the viewport changes.
     function resizeResults() {
       results.style.width = window.innerWidth > 1100
         ? `${document.documentElement.clientWidth - results.getBoundingClientRect().left}px`
@@ -49,6 +52,8 @@ export function GlobalSearch({ api, onOpen, disabled }) {
   useEffect(() => {
     if (!term || !open) return undefined
     let active = true
+
+    // Debounce keystrokes and ignore responses for a query that is no longer active.
     const timer = setTimeout(async () => {
       setResult({ query: searchKey, items: [], loading: true, error: null })
       try {
@@ -62,6 +67,7 @@ export function GlobalSearch({ api, onOpen, disabled }) {
   }, [api, term, open, searchKey])
 
   useEffect(() => {
+    // Close the search results when a pointer press lands outside the control.
     function dismiss(event) {
       if (!containerRef.current?.contains(event.target)) setOpen(false)
     }
@@ -69,6 +75,7 @@ export function GlobalSearch({ api, onOpen, disabled }) {
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [])
 
+  // Clear stale results before opening the selected record.
   function openRow(row) {
     if (disabled) return
     setQuery('')

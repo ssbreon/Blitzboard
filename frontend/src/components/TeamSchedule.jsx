@@ -21,6 +21,8 @@ import { generatedPracticeScriptPayload } from '../utils/gamePlanWorkspace'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const SCHEDULE_VIEWS = Object.values(ScheduleView)
 const EVENT_INDICATORS = { Practice: '\u25cf', Game: '\u25a0', 'Team Meeting': '\u25b2', 'Team Meal': '\u25b2', 'Film Review': '\u25c6', Other: '\u25cb' }
+
+// Restore the last selected schedule view, using the month view as a safe fallback.
 function savedScheduleView() {
   try {
     const saved = localStorage.getItem('teamScheduleView')
@@ -71,7 +73,19 @@ const scheduleGridColumns = [
   { key: 'notes', header: 'Notes', render: (value) => value || '—' },
 ]
 
-export function ScheduleEventDialog({ api, initialEvent, initialDate, canEdit, canCreateGame, canDelete, locationSuggestions = [], onCancel, onSave, onDelete }) {
+/** Create or edit a scheduled event and its related game-plan links. */
+export function ScheduleEventDialog({
+  api,
+  initialEvent,
+  initialDate,
+  canEdit,
+  canCreateGame,
+  canDelete,
+  locationSuggestions = [],
+  onCancel,
+  onSave,
+  onDelete,
+}) {
   const defaultEventDate = initialEvent?.eventDate || initialEvent?.gameDate || initialDate || dateKey(new Date())
   const isFridayDefault = !initialEvent && parseDate(defaultEventDate).getDay() === 5
   const [eventType, setEventType] = useState(initialEvent?.kind === 'game' ? 'Game' : initialEvent?.eventType || (isFridayDefault && canCreateGame ? 'Game' : 'Practice'))
@@ -118,6 +132,7 @@ export function ScheduleEventDialog({ api, initialEvent, initialDate, canEdit, c
     return () => { active = false }
   }, [api, eventDate, initialEvent, showRelatedGame])
 
+  // Keep the current related-game link while adding or removing the selected one.
   async function submit(event) {
     event.preventDefault()
     if (loadingRelatedGames) return
@@ -201,6 +216,7 @@ export function ScheduleEventDialog({ api, initialEvent, initialDate, canEdit, c
   )
 }
 
+// Render one calendar event with its details and optional drag handle.
 function CalendarEventPill({ event, canEdit, movingEventKey, onOpenEvent, onContextMenu, onDragEvent, onDragEnd }) {
   const eventKey = `${event.kind}-${event.id}`
   const eventClass = `schedule-event schedule-event-${event.kind === 'game' ? 'game' : event.eventType.toLowerCase().replaceAll(' ', '-')}`
@@ -220,6 +236,7 @@ function CalendarEventPill({ event, canEdit, movingEventKey, onOpenEvent, onCont
   </div>
 }
 
+// Provide accessible event actions with keyboard navigation and viewport dismissal.
 function ScheduleEventContextMenu({ event, position, canEdit, canDelete, onClose, onOpen, onDuplicate, onDelete }) {
   const menuRef = useRef(null)
 
@@ -308,6 +325,7 @@ function ScheduleDays({ month, mode, eventsByDate, canEdit, draggedEvent, dropTa
   </>
 }
 
+/** Render the month grid for the selected schedule date. */
 export function MonthCalendar({ month, showHeading = false, highlightCurrent = false, ...props }) {
   const weeks = buildCalendarDays(month, 'month').length / 7
   return <section className={`schedule-calendar schedule-month schedule-month-${weeks}-weeks${highlightCurrent ? ' schedule-centered-month' : ''}`} aria-label={month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}>
@@ -316,6 +334,7 @@ export function MonthCalendar({ month, showHeading = false, highlightCurrent = f
   </section>
 }
 
+/** Render a year overview with event indicators and month navigation. */
 export function YearCalendar({ date, eventsByDate, onSelectMonth }) {
   const today = dateKey(new Date())
   return <div className="schedule-year">
@@ -336,7 +355,33 @@ export function YearCalendar({ date, eventsByDate, onSelectMonth }) {
   </div>
 }
 
-export function TeamSchedule({ api, displayMode, onDisplayModeChange, canEdit, canDelete, canCreateGame, onCreateGame, onOpenGame, onWorkspaceUpdated, locationSuggestions = [], periodSuggestions = [], practiceId, practiceBreadcrumbSettingsTarget, onOpenPractice, onClosePractice, onGuardChange, requestLeave, onPracticeLoaded, onCreateScoutPlay, onOpenScoutPlay, onOpenScript, onCreatePracticeScript, onPrintPracticeAttachments, practiceSheetRevisionToken }) {
+/** Coordinate calendar views, scheduled events, and the selected practice sheet. */
+export function TeamSchedule({
+  api,
+  displayMode,
+  onDisplayModeChange,
+  canEdit,
+  canDelete,
+  canCreateGame,
+  onCreateGame,
+  onOpenGame,
+  onWorkspaceUpdated,
+  locationSuggestions = [],
+  periodSuggestions = [],
+  practiceId,
+  practiceBreadcrumbSettingsTarget,
+  onOpenPractice,
+  onClosePractice,
+  onGuardChange,
+  requestLeave,
+  onPracticeLoaded,
+  onCreateScoutPlay,
+  onOpenScoutPlay,
+  onOpenScript,
+  onCreatePracticeScript,
+  onPrintPracticeAttachments,
+  practiceSheetRevisionToken,
+}) {
   const cacheVersion = useSyncExternalStore(api.breadcrumbCache.subscribe, api.breadcrumbCache.getSnapshot)
   const [calendarDate, setCalendarDate] = useState(() => new Date())
   const [mode, setMode] = useState(savedScheduleView)

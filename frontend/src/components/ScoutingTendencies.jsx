@@ -2,12 +2,27 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ExternalLink, GripVertical, PanelBottom, ScanSearch } from 'lucide-react'
 import { assignmentPanelPosition } from '../utils/playerAssignments'
 
-export function ScoutingTendencies({ id, sectionRef, anchorRef, fieldHeight, open, rows, readOnly, saving, undocked, onUndockedChange, onOpenChange, onChange }) {
+/** Edit scouting tendencies in a docked popover or movable panel. */
+export function ScoutingTendencies({
+  id,
+  sectionRef,
+  anchorRef,
+  fieldHeight,
+  open,
+  rows,
+  readOnly,
+  saving,
+  undocked,
+  onUndockedChange,
+  onOpenChange,
+  onChange,
+}) {
   const [position, setPosition] = useState({ x: 12, y: 12 })
   const [popoverPosition, setPopoverPosition] = useState({ left: 12, top: 12, pointerX: 32, pointerSide: 'bottom' })
   const dragRef = useRef(null)
   const wasUndockedRef = useRef(false)
 
+  // Clamp a requested panel position to the current viewport.
   function boundedPosition(next) {
     const panel = sectionRef.current?.getBoundingClientRect()
     return panel ? assignmentPanelPosition(next, panel, { width: window.innerWidth, height: window.innerHeight }) : next
@@ -65,6 +80,7 @@ export function ScoutingTendencies({ id, sectionRef, anchorRef, fieldHeight, ope
     return () => window.removeEventListener('resize', keepInViewport)
   }, [undocked, sectionRef])
 
+  // Place the floating panel near the right edge before switching layouts.
   function undock() {
     const width = Math.min(640, window.innerWidth - 24)
     setPosition({ x: Math.max(12, window.innerWidth - width - 24), y: Math.min(120, Math.max(12, window.innerHeight / 5)) })
@@ -72,6 +88,7 @@ export function ScoutingTendencies({ id, sectionRef, anchorRef, fieldHeight, ope
     onOpenChange(true)
   }
 
+  // Capture the pointer offset so dragging does not jump to the cursor.
   function startDrag(event) {
     if (event.button !== 0) return
     const panel = sectionRef.current?.getBoundingClientRect()
@@ -82,18 +99,21 @@ export function ScoutingTendencies({ id, sectionRef, anchorRef, fieldHeight, ope
     dragRef.current = { pointerId: event.pointerId, x: event.clientX - panel.left, y: event.clientY - panel.top }
   }
 
+  // Update the floating panel while keeping it within the viewport.
   function moveDrag(event) {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     setPosition(boundedPosition({ x: event.clientX - drag.x, y: event.clientY - drag.y }))
   }
 
+  // Release drag state and pointer capture when movement ends.
   function endDrag(event) {
     if (dragRef.current?.pointerId !== event.pointerId) return
     dragRef.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
 
+  // Move the panel with arrow keys, using Shift for a larger step.
   function moveWithKeyboard(event) {
     const offsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
     const offset = offsets[event.key]

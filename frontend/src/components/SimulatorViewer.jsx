@@ -12,7 +12,20 @@ const PLAYBACK_SPEEDS = [0.5, 1, 1.5]
  * Communicates with the embedded Unity build over `window.postMessage` and also
  * lets coaches copy or download the v1.0 play JSON for Unity Editor testing.
  */
-export function SimulatorViewer({ open, onClose, subjectName, record, category, fieldZone, perspective, losPercent, losYards, fieldLengthYards, markers, drawings }) {
+export function SimulatorViewer({
+  open,
+  onClose,
+  subjectName,
+  record,
+  category,
+  fieldZone,
+  perspective,
+  losPercent,
+  losYards,
+  fieldLengthYards,
+  markers,
+  drawings,
+}) {
   const iframeRef = useRef(null)
   const optionsMenuRef = useRef(null)
   const isScrubbingRef = useRef(false)
@@ -96,6 +109,7 @@ export function SimulatorViewer({ open, onClose, subjectName, record, category, 
     return () => window.removeEventListener('message', handleMessage)
   }, [open])
 
+  // Send commands only to the currently mounted simulator frame.
   function postToUnity(type, extra = {}) {
     const target = iframeRef.current?.contentWindow
     if (!target) return
@@ -117,6 +131,7 @@ export function SimulatorViewer({ open, onClose, subjectName, record, category, 
     postToUnity('SetMarkerLabelsVisible', { visible: showLabels })
   }, [open, simReady, showLabels])
 
+  // Copy the same serialized payload used to initialize the simulator.
   async function handleCopyJson() {
     try {
       await navigator.clipboard.writeText(payloadJson)
@@ -127,6 +142,7 @@ export function SimulatorViewer({ open, onClose, subjectName, record, category, 
     }
   }
 
+  // Download the simulation payload as a local JSON fixture.
   function handleDownloadJson() {
     const blob = new Blob([payloadJson], { type: 'application/json' })
     const url = URL.createObjectURL(blob)

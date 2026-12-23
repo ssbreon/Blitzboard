@@ -25,18 +25,21 @@ const PLAYS_PER_PAGE = [1, 2, 4]
 const DESIGNER_MARKER_SIZE = 28
 const PRINT_MARKER_SIZES = { 1: 17, 2: 13, 4: 10 }
 
+// Convert page dimensions from inches to CSS pixels and apply orientation.
 function sheetPixels(pageSize, orientation) {
   const width = (pageSize.width - PAGE_MARGIN_IN * 2) * DPI
   const height = (pageSize.height - PAGE_MARGIN_IN * 2) * DPI
   return orientation === 'landscape' ? { width: height, height: width } : { width, height }
 }
 
+// Split a list into pages containing at most the requested number of items.
 function chunk(items, size) {
   const pages = []
   for (let i = 0; i < items.length; i += size) pages.push(items.slice(i, i + size))
   return pages
 }
 
+// Preserve grouping pages while chunking ordinary plays by the page capacity.
 function buildPrintPages(items, perPage, includeGroupings) {
   if (!includeGroupings) return chunk(items.filter((item) => item.rowType !== 'grouping'), perPage).map((plays) => ({ type: 'plays', plays }))
 
@@ -66,7 +69,17 @@ function gridColumns(perPage, orientation) {
   return 2
 }
 
-export function PrintPreviewDialog({ api, play, plays, collection, parentCollectionName, onClose, autoPrint = false, onAfterPrint }) {
+/** Configure and preview printable plays, collections, and attached content. */
+export function PrintPreviewDialog({
+  api,
+  play,
+  plays,
+  collection,
+  parentCollectionName,
+  onClose,
+  autoPrint = false,
+  onAfterPrint,
+}) {
   const items = play ? [play] : plays || []
   const [printedDate] = useState(() => new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date()))
   const [pageSizeId, setPageSizeId] = useState(PAGE_SIZES[0].id)
@@ -86,6 +99,7 @@ export function PrintPreviewDialog({ api, play, plays, collection, parentCollect
 
   useEffect(() => {
     if (!autoPrint) return undefined
+    // Keep the callback current while waiting for the browser's print event.
     const handleAfterPrint = () => afterPrintCallback.current?.()
     window.addEventListener('afterprint', handleAfterPrint, { once: true })
     const timer = window.setTimeout(() => window.print(), 0)
@@ -147,6 +161,7 @@ export function PrintPreviewDialog({ api, play, plays, collection, parentCollect
     return () => observer.disconnect()
   }, [sheet.width, sheet.height])
 
+  // Wrap page content with its scaled sheet and footer metadata.
   function renderPage(key, children) {
     return (
       <div key={key} className="print-page" style={{ width: sheet.width * scale, height: sheet.height * scale }}>

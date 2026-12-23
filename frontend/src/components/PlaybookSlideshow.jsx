@@ -6,6 +6,7 @@ import { loadSlideshowDetails, loadSlideshowRows } from '../utils/slideshow'
 import { PlayFieldView } from './PlayFieldView'
 import { LoadingIndicator } from './LoadingIndicator'
 
+/** Present active plays and their adjustments one at a time. */
 export function PlaybookSlideshow({ api, collection }) {
   const [plays, setPlays] = useState(null)
   const [index, setIndex] = useState(0)
@@ -23,7 +24,10 @@ export function PlaybookSlideshow({ api, collection }) {
         setIndex(0)
       }
     }).catch((failure) => { if (active) setError(failure) })
-    return () => { active = false }
+    return () => {
+      // Discard results if the collection changes or the slideshow closes.
+      active = false
+    }
   }, [api, collection, retry])
 
   useEffect(() => {
@@ -34,7 +38,10 @@ export function PlaybookSlideshow({ api, collection }) {
         if (active) setDetails(result)
       })
       .catch((failure) => { if (active) setError(failure) })
-    return () => { active = false }
+    return () => {
+      // Prevent details from an earlier play replacing the currently selected play.
+      active = false
+    }
   }, [api, collection, row])
 
   const adjustment = details?.adjustments.find((slide) => slide.id === adjustmentId)
@@ -52,6 +59,7 @@ export function PlaybookSlideshow({ api, collection }) {
     perspective: adjustment?.perspective || details.play.perspective || defaultPlayPerspective(collection.category),
   }
 
+  // Clear selection-specific state before changing the active play.
   function navigate(nextIndex) {
     setDetails(null)
     setAdjustmentId(null)
@@ -59,6 +67,7 @@ export function PlaybookSlideshow({ api, collection }) {
     setIndex(nextIndex)
   }
 
+  // Reset loading state and repeat the slideshow request after an error.
   function reload() {
     setPlays(null)
     navigate(0)

@@ -1,5 +1,6 @@
 import { getCategoryBadgeStyle } from '../utils/categoryBadge'
 
+/** Render a category label using the shared category color tokens. */
 export function CategoryBadge({ value }) {
   const label = value == null ? '' : String(value).trim()
   if (!label) return '—'

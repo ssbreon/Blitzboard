@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
+/** Show a loading status overlay anchored to the supplied layout position. */
 export function LoadingIndicator({ label = 'Loading...', compact = false, className = '' }) {
   const anchorRef = useRef(null)
   const overlayRef = useRef(null)
 
   useLayoutEffect(() => {
+    // Hide the portaled overlay when any containing layout is hidden.
     function updateVisibility() {
       overlayRef.current.hidden = Boolean(anchorRef.current.closest('[hidden]')) || !anchorRef.current.checkVisibility({ visibilityProperty: true })
     }

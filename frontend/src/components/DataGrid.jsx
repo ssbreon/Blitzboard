@@ -13,6 +13,7 @@ import { LoadingIndicator } from './LoadingIndicator'
 
 const PAGE_SIZE = 50
 
+// Render status cells with a consistent icon while leaving other values untouched.
 function renderGridCell(column, row) {
   const value = column.render ? column.render(row[column.key], row) : row[column.key]
   if (column.header !== 'Status' || (value !== 'Active' && value !== 'Archived')) return value
@@ -26,7 +27,48 @@ function renderGridCell(column, row) {
   )
 }
 
-export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType, categoryOptions, filterRows, localSearchFields, searchLabel = 'Search by name', searchPlaceholder = 'Search name', statusFilter = false, reloadToken = 0, fetchRows, onNew, newLabel = 'New', onSecondaryNew, secondaryNewLabel = 'New', menuItems = [], viewMenuItems = [], toolbarContent, footerContent, rowActions, rowClassName, onRowDoubleClick, onRowClick, items, compact = false, busy = false, rowActionLabel, showPage = false, pageLabel = 'Page', suppressOpenHint = false, openHintKey, hidePager = false, hideToolbar = false, hideToolbarMenu = false, onReorder, canReorderRows, className = '' }) {
+/** Render a paginated, searchable grid with optional grouping and row actions. */
+export function DataGrid({
+  title,
+  columns,
+  rowIcon: RowIcon,
+  getRowIcon,
+  rowType,
+  categoryOptions,
+  filterRows,
+  localSearchFields,
+  searchLabel = 'Search by name',
+  searchPlaceholder = 'Search name',
+  statusFilter = false,
+  reloadToken = 0,
+  fetchRows,
+  onNew,
+  newLabel = 'New',
+  onSecondaryNew,
+  secondaryNewLabel = 'New',
+  menuItems = [],
+  viewMenuItems = [],
+  toolbarContent,
+  footerContent,
+  rowActions,
+  rowClassName,
+  onRowDoubleClick,
+  onRowClick,
+  items,
+  compact = false,
+  busy = false,
+  rowActionLabel,
+  showPage = false,
+  pageLabel = 'Page',
+  suppressOpenHint = false,
+  openHintKey,
+  hidePager = false,
+  hideToolbar = false,
+  hideToolbarMenu = false,
+  onReorder,
+  canReorderRows,
+  className = '',
+}) {
   const breadcrumbCache = useContext(BreadcrumbCacheContext)
   const openHintStorageKey = openHintKey ? `blitzboard:data-grid-open-hint:${openHintKey}` : null
   const [fetchedRows, setRows] = useState([])
@@ -66,6 +108,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
   const rowMenuTriggerRef = useRef(null)
   const hasLoadedRows = useRef(false)
 
+  // Persist the user's dismissal so the same grid does not repeat the hint.
   function dismissOpenHint() {
     setShowOpenHint(false)
     if (!openHintStorageKey) return
@@ -76,6 +119,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     }
   }
 
+  // Briefly signal that opening a row may take a moment to complete.
   function showDrillthroughWaitCursor() {
     document.documentElement.classList.add('is-drilling-through')
     window.setTimeout(() => {
@@ -83,12 +127,14 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     }, 1000)
   }
 
+  // Close the portaled action menu and clear its viewport position.
   function closeRowMenu() {
     setOpenRowMenuId(null)
     setRowMenuPosition(null)
   }
 
   useEffect(() => {
+    // Close toolbar and row menus when a pointer press lands outside them.
     function handleClickOutside(event) {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
         setMenuOpen(false)
@@ -119,7 +165,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     return () => clearTimeout(timeout)
   }, [searchName])
 
-  // Loading/error/rows are driven by an async fetch, not derivable from props during render.
+  // Loading, errors, and fetched rows come from the request lifecycle, not render-time props.
   useEffect(() => {
     if (items !== undefined) return undefined
     let cancelled = false
@@ -136,16 +182,18 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
         if (!cancelled) setError(err)
       })
       .finally(() => {
-          if (!cancelled) {
-            setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
           setRefreshingRows(false)
-          }
+        }
       })
     return () => {
+      // Ignore responses from this effect after dependencies change or the grid unmounts.
       cancelled = true
     }
   }, [fetchRows, refreshToken, reloadToken, namePrefix, items])
 
+  // Apply category filters and reset selection and pagination to the new result set.
   function toggleCategory(option) {
     setSelectedCategories((current) => current.includes(option) ? current.filter((c) => c !== option) : [...current, option])
     setSelectedRowIds(new Set())
@@ -153,6 +201,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     setPage(0)
   }
 
+  // Support single, additive, and anchored range selection within the visible page.
   function selectRow(event, row) {
     if (event.target.closest?.('button, a, input, select, textarea, [data-grid-no-select]')) return
     const rowIndex = pageRows.findIndex((item) => item.id === row.id)
@@ -179,6 +228,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     }
   }
 
+  // Expand or collapse the rows that belong to a grouping.
   function toggleGrouping(groupingId) {
     setCollapsedGroupingIds((current) => {
       const next = new Set(current)
@@ -189,10 +239,12 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
   }
 
   const searchTerm = searchName.trim().toLowerCase()
-  const filteredRows = rows.filter((row) => (!filterRows || filterRows(row))
+  const filteredRows = rows.filter((row) => (
+    (!filterRows || filterRows(row))
     && (!localSearchFields || localSearchFields.some((field) => String(row[field] ?? '').toLowerCase().includes(searchTerm)))
     && (!selectedCategories.length || !row.category || selectedCategories.includes(row.category))
-    && (!statusFilter || selectedStatus === (row.recordStatus ?? 'Active')))
+    && (!statusFilter || selectedStatus === (row.recordStatus ?? 'Active'))
+  ))
   const selectedRowCount = filteredRows.filter((row) => !row._gridDeleted && selectedRowIds.has(row.id)).length
   const visibleRows = []
   let followingCollapsedGroup = false
@@ -210,11 +262,19 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
   const firstVisibleRow = showAllPages ? (visibleRows.length ? 1 : 0) : currentPage * PAGE_SIZE + 1
   const lastVisibleRow = showAllPages ? visibleRows.length : Math.min(visibleRows.length, (currentPage + 1) * PAGE_SIZE)
   // Page order is only meaningful against the full, unfiltered list.
-  const canReorder = Boolean(onReorder) && !busy && !reordering && !selectedCategories.length && !namePrefix && !searchName && filteredRows.length === rows.length && !rows.some((row) => row._gridDeleted)
+  const canReorder = Boolean(onReorder)
+    && !busy
+    && !reordering
+    && !selectedCategories.length
+    && !namePrefix
+    && !searchName
+    && filteredRows.length === rows.length
+    && !rows.some((row) => row._gridDeleted)
   const canOpenRowsByDoubleClick = !className.split(/\s+/).includes('editable-data-grid')
   const hasRowIcons = Boolean(RowIcon || getRowIcon)
   const leadingColumns = (showPage ? 1 : 0) + (hasRowIcons ? 1 : 0)
 
+  // Optimistically reorder rows and roll back if the new order cannot be saved.
   async function moveRow(rowId, toIndex) {
     const fromIndex = rows.findIndex((row) => row.id === rowId)
     if (fromIndex < 0 || toIndex < 0 || toIndex >= rows.length || fromIndex === toIndex) return
@@ -237,6 +297,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     }
   }
 
+  // Refresh fetched rows and invalidate cached data before requesting them again.
   function refreshRows() {
     if (refreshingRows || items !== undefined) return
     setRefreshingRows(true)
@@ -244,6 +305,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     setRefreshToken((token) => token + 1)
   }
 
+  // Resolve a drag target into a row index and persist the reordered list.
   function handleDrop(event, targetRow) {
     event.preventDefault()
     const sourceId = dragId
@@ -258,6 +320,7 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     moveRow(sourceId, fromIndex < insertAt ? insertAt - 1 : insertAt)
   }
 
+  // Build row actions, including bulk delete and eligible reorder actions.
   function rowMenuItems(row) {
     const selectedRows = rows.filter((item) => !item._gridDeleted && selectedRowIds.has(item.id))
     if (selectedRowIds.has(row.id) && selectedRows.length > 1) {
@@ -283,14 +346,27 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     if (!onReorder) return actions
     const index = rows.findIndex((item) => item.id === row.id)
     const moves = [
-      { key: 'move-up', label: 'Move Up', icon: ArrowUp, disabled: !canReorder || index <= 0 || Boolean(canReorderRows && !canReorderRows(row, rows[index - 1])), onClick: () => moveRow(row.id, index - 1) },
-      { key: 'move-down', label: 'Move Down', icon: ArrowDown, disabled: !canReorder || index >= rows.length - 1 || Boolean(canReorderRows && !canReorderRows(row, rows[index + 1])), onClick: () => moveRow(row.id, index + 1) },
+      {
+        key: 'move-up',
+        label: 'Move Up',
+        icon: ArrowUp,
+        disabled: !canReorder || index <= 0 || Boolean(canReorderRows && !canReorderRows(row, rows[index - 1])),
+        onClick: () => moveRow(row.id, index - 1),
+      },
+      {
+        key: 'move-down',
+        label: 'Move Down',
+        icon: ArrowDown,
+        disabled: !canReorder || index >= rows.length - 1 || Boolean(canReorderRows && !canReorderRows(row, rows[index + 1])),
+        onClick: () => moveRow(row.id, index + 1),
+      },
     ]
     const destructiveIndex = actions.findIndex((item) => item.destructive)
     const insertAt = row.rowType === 'grouping' || destructiveIndex < 0 ? actions.length : destructiveIndex
     return [...actions.slice(0, insertAt), ...moves, ...actions.slice(insertAt)]
   }
 
+  // Position the action menu beside its trigger while keeping it inside the viewport.
   function openRowMenu(row, trigger, point) {
     if (!trigger || trigger.disabled) return false
     const items = rowMenuItems(row)
@@ -305,7 +381,10 @@ export function DataGrid({ title, columns, rowIcon: RowIcon, getRowIcon, rowType
     return true
   }
 
-  const dropdownItems = [{ label: 'Refresh', icon: RefreshCw, disabled: refreshingRows || items !== undefined, onClick: refreshRows }, ...menuItems]
+  const dropdownItems = [
+    { label: 'Refresh', icon: RefreshCw, disabled: refreshingRows || items !== undefined, onClick: refreshRows },
+    ...menuItems,
+  ]
   const dropdownActions = dropdownItems.map((item) => (
     <button
       key={item.label}

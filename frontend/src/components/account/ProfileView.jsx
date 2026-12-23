@@ -10,6 +10,7 @@ const PROFILE_TABS = [
   { id: 'defaults', label: 'My Defaults', icon: SlidersHorizontal },
 ]
 
+/** Edit the user's profile and personal play-design defaults. */
 export function ProfileView({ user, workspace, api, onUserUpdated, onGuardChange, onDismiss, onSaved }) {
   const [form, setForm] = useState(() => ({ name: user.name || '', coachingTitle: user.coachingTitle || '' }))
   const [savedForm, setSavedForm] = useState(form)
@@ -23,6 +24,7 @@ export function ProfileView({ user, workspace, api, onUserUpdated, onGuardChange
   const defaultsDirty = JSON.stringify(defaults) !== JSON.stringify(savedDefaults)
   const dirty = formDirty || defaultsDirty
 
+  // Save profile and preference changes independently, retaining the current form on failure.
   async function save(event) {
     event?.preventDefault()
     if (!dirty) {
@@ -55,6 +57,7 @@ export function ProfileView({ user, workspace, api, onUserUpdated, onGuardChange
     return () => onGuardChange(null)
   })
 
+  // Update one profile field and clear stale save feedback.
   function change(key, value) {
     setForm((current) => ({ ...current, [key]: value }))
     setNotice('')

@@ -3,6 +3,7 @@ import { Copy } from 'lucide-react'
 import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
 
+/** Collect a new name and duplicate the selected item. */
 export function DuplicateItemDialog({ onCancel, onDuplicate }) {
   const [name, setName] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -16,6 +17,7 @@ export function DuplicateItemDialog({ onCancel, onDuplicate }) {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [onCancel, submitting])
 
+  // Trim the name and prevent duplicate submissions while the request is pending.
   async function handleSubmit(event) {
     event.preventDefault()
     const trimmedName = name.trim()

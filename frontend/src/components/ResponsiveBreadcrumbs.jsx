@@ -1,6 +1,7 @@
 import { Children, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Ellipsis } from 'lucide-react'
 
+/** Keep the breadcrumb trail compact and move overflow items into a keyboard menu. */
 export function ResponsiveBreadcrumbs({ children }) {
   const items = Children.toArray(children)
   const barRef = useRef(null)
@@ -16,6 +17,8 @@ export function ResponsiveBreadcrumbs({ children }) {
 
   useLayoutEffect(() => {
     const bar = barRef.current
+
+    // Measure cloned breadcrumb items so layout calculations do not disturb the live list.
     const measure = () => {
       const measurement = document.createElement('ol')
       measurement.className = 'breadcrumb-measurement'
@@ -80,10 +83,13 @@ export function ResponsiveBreadcrumbs({ children }) {
     }
   }, [open])
 
+  // Close the overflow menu and return focus to its trigger.
   const closeMenu = () => {
     setOpen(false)
     triggerRef.current?.focus()
   }
+
+  // Move focus to the first or last enabled breadcrumb in the overflow menu.
   const focusItem = (last = false) => {
     const controls = menuRef.current.querySelectorAll('button:not(:disabled)')
     controls[last ? controls.length - 1 : 0]?.focus()

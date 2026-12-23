@@ -3,6 +3,7 @@ import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
 import { COLLECTION_CATEGORIES } from '../utils/playDialogOptions'
 
+/** Create a playbook collection with its name, category, and season. */
 export function NewCollectionDialog({ title, titleIcon: TitleIcon, onCancel, onCreate }) {
   const [name, setName] = useState('')
   const [category, setCategory] = useState('Defense')
@@ -10,6 +11,7 @@ export function NewCollectionDialog({ title, titleIcon: TitleIcon, onCancel, onC
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
+  // Validate the name before converting the selected year and calling the parent action.
   async function handleSubmit(event) {
     event.preventDefault()
     const trimmedName = name.trim()

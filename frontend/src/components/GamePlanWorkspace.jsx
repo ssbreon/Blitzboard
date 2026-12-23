@@ -14,21 +14,33 @@ import { scoutingTendencyRows, scoutingTemplatesForUnit } from '../utils/scoutin
 import './GamePlanWorkspace.css'
 import './PracticeSheet.css'
 
+// Return today's local calendar date in the API's YYYY-MM-DD format.
 const today = () => {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
-const dateLabel = (value) => value ? new Date(`${value}T00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Date not set'
-const timeLabel = (value) => value ? new Date(`2000-01-01T${value}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Time not set'
+// Format event dates and times consistently with the workspace locale.
+const dateLabel = (value) => value
+  ? new Date(`${value}T00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  : 'Date not set'
+const timeLabel = (value) => value
+  ? new Date(`2000-01-01T${value}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  : 'Time not set'
+
 const byEventStart = (a, b) => `${a.eventDate || ''} ${a.startTime || ''}`.localeCompare(`${b.eventDate || ''} ${b.startTime || ''}`)
+
+// Show the event type using the matching shared icon.
 function EventTypeIcon({ type, size }) {
   const Icon = EVENT_TYPE_ICONS[type] || CalendarDays
   return <span role="img" aria-label={type} title={type} className="gp-event-icon"><Icon size={size} aria-hidden="true" /></span>
 }
+
+// Render a compact action button for event-level tools.
 function ToolButton({ icon: Icon, label, onClick, disabled, destructive }) {
   return <button type="button" className={`gp-tool${destructive ? ' is-destructive' : ''}`} title={label} aria-label={label} onClick={onClick} disabled={disabled}><Icon size={17} aria-hidden="true" /></button>
 }
 
+/** Display the selected game's identity, schedule, and result. */
 export function GamePlanHeader({ game, onBack }) {
   const days = game.gameDate ? Math.round((new Date(`${game.gameDate}T00:00`) - new Date(`${today()}T00:00`)) / 86400000) : null
   const opponent = (game.opponent || game.name || '').replace(/^Game vs\.\s*/i, '')
@@ -36,6 +48,7 @@ export function GamePlanHeader({ game, onBack }) {
   return <header className="gp-header"><div><p className="gp-eyebrow">Game Plan {game.gameSite && ` / ${game.gameSite}`}</p><h1>{game.gameSite === 'Away' ? '@' : 'vs.'} {opponent}</h1><div className="gp-header-info-overlay"><p className="gp-game-details"><CalendarDays size={16} aria-hidden="true" />{dateLabel(game.gameDate)}<span>{timeLabel(game.startTime)}</span>{game.location && <span>{game.location}</span>}{days !== null && <span className="gp-countdown">{days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} to game time!` : days === 0 ? 'Game day' : 'Past game'}</span>}{days < 0 && game.result && <span className={`gp-result gp-result-${game.result[0].toLowerCase()}`} aria-label={`Result: ${game.result}`}>{game.result}</span>}</p></div></div><div className="gp-header-right">{onBack && <button type="button" className="gp-back-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to Game Plan</button>}</div></header>
 }
 
+/** Render category-colored unit filters for the Game Plan summary. */
 export function GamePlanUnitFilter({ selectedUnits, onToggle }) {
   return <div className="data-grid-category-filter gp-unit-filter" role="group" aria-label="Filter by unit">{GAME_UNITS.map((unit) => {
     const active = selectedUnits.includes(unit)
@@ -43,7 +56,36 @@ export function GamePlanUnitFilter({ selectedUnits, onToggle }) {
   })}</div>
 }
 
-export function GamePlanWorkspace({ api, game, reloadToken, readOnly, canCreate, canDuplicate, canDelete, cards, onAdd, onOpen, onSlideshow, onDuplicate, onDelete, onNewReport, onOpenReport, reportActions, scoutingTendencies = {}, practiceId, practiceBreadcrumbSettingsTarget, onOpenPractice, onGuardChange, requestLeave, onPracticeLoaded, onCreateScoutPlay, onOpenScoutPlay, onPrintPracticeAttachments, practiceSheetRevisionToken }) {
+/** Load and manage a game's plays, scouting reports, practices, and linked events. */
+export function GamePlanWorkspace({
+  api,
+  game,
+  reloadToken,
+  readOnly,
+  canCreate,
+  canDuplicate,
+  canDelete,
+  cards,
+  onAdd,
+  onOpen,
+  onSlideshow,
+  onDuplicate,
+  onDelete,
+  onNewReport,
+  onOpenReport,
+  reportActions,
+  scoutingTendencies = {},
+  practiceId,
+  practiceBreadcrumbSettingsTarget,
+  onOpenPractice,
+  onGuardChange,
+  requestLeave,
+  onPracticeLoaded,
+  onCreateScoutPlay,
+  onOpenScoutPlay,
+  onPrintPracticeAttachments,
+  practiceSheetRevisionToken,
+}) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [revision, setRevision] = useState(0)
@@ -63,9 +105,13 @@ export function GamePlanWorkspace({ api, game, reloadToken, readOnly, canCreate,
         if (active) { setData({ books: books.items.filter((item) => !item._gridDeleted), reports: reports.items.filter((item) => !item._gridDeleted), events: events.items.filter((item) => !item._gridDeleted) }); setError(null) }
       })
       .catch((failure) => { if (active) setError(failure) })
-    return () => { active = false }
+    return () => {
+      // Ignore results from requests that finish after this game or view changes.
+      active = false
+    }
   }, [api, game.id, reloadToken, revision])
 
+  // Run a workspace mutation while keeping busy, error, and reload state in sync.
   async function mutate(action) {
     if (busy) return
     setBusy(true)
@@ -89,12 +135,14 @@ export function GamePlanWorkspace({ api, game, reloadToken, readOnly, canCreate,
   const selectedReportTemplate = reportTemplates.some((template) => template.id === reportTemplate) ? reportTemplate : reportTemplates[0]?.id || ''
   const cardFor = (item) => cards.find((card) => card.id === item.gameCardId)
 
+  // Open the matching creation flow, asking for a practice link when required.
   function addItem(kind, practiceEventId) {
     if (kind === 'scout' && !practices.length) { setLinkOpen(true); return }
     const card = cards.find((item) => item.unit === selectedUnit && item.tab === kind)
     onAdd?.(card, practices, practiceEventId)
   }
 
+  // Toggle a unit filter without mutating the existing selection.
   function toggleUnit(unit) {
     setSelectedUnits((current) => current.includes(unit)
       ? current.filter((value) => value !== unit)
@@ -103,6 +151,7 @@ export function GamePlanWorkspace({ api, game, reloadToken, readOnly, canCreate,
 
   const availableEvents = linkableGamePlanActivities(game.gameDate, data?.events || [])
 
+  // Close the event-link dialog and reset its temporary selection.
   function closeLinkDialog() {
     setLinkOpen(false)
     setLinkIds(new Set())

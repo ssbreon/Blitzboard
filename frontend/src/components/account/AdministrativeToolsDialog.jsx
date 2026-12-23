@@ -9,8 +9,10 @@ const TABS = [
   { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
   { id: 'invitations', label: 'Invitations', icon: Mail },
 ]
+// Render valid timestamps using the user's locale; omit invalid or missing values.
 const dateTime = (value) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : ''
 
+/** Manage global subscription records and Early Access Team invitations. */
 export function AdministrativeToolsDialog({ api, onDismiss }) {
   const [activeTab, setActiveTab] = useState('subscriptions')
   const [items, setItems] = useState([])
@@ -37,6 +39,7 @@ export function AdministrativeToolsDialog({ api, onDismiss }) {
     return () => { active = false }
   }, [api])
 
+  // Perform the requested invitation action, then refresh the authoritative list.
   async function action(kind, invite) {
     if (saving) return
     setSaving(true)
@@ -68,6 +71,7 @@ export function AdministrativeToolsDialog({ api, onDismiss }) {
     }
   }
 
+  // Update a team member's role and refresh the admin subscription snapshot.
   async function changeOwnership(member, role) {
     setSaving(true)
     setNotice('')
@@ -82,6 +86,7 @@ export function AdministrativeToolsDialog({ api, onDismiss }) {
     }
   }
 
+  // Keep keyboard focus inside the admin dialog unless a nested dialog is open.
   function trapFocus(event) {
     if (event.key !== 'Tab' || confirmation || error) return
     const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not(:disabled), [tabindex="0"]')].filter((control) => !control.closest('[hidden]'))

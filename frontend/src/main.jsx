@@ -12,6 +12,7 @@ import { initializeAuthentication } from './api/client'
 
 enableDraggableDialogs()
 
+// Resolve redirect-based authentication before rendering routes that depend on the session.
 initializeAuthentication().then(() => {
   createRoot(document.getElementById('root')).render(
     <StrictMode>

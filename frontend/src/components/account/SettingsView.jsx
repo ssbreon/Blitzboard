@@ -21,10 +21,12 @@ const SUGGESTION_FIELDS = [
 ]
 const SCOUTING_TEMPLATE_COUNT = SCOUTING_TEMPLATE_GROUPS.reduce((count, group) => count + group.templates.length, 0)
 const DEFAULT_SCOUTING_TEMPLATE = SCOUTING_TEMPLATE_GROUPS[0].templates[0].id
+// Accept legacy string settings while normalizing new values to a template map.
 const normalizeScoutingTendencies = (value) => typeof value === 'string'
   ? { [DEFAULT_SCOUTING_TEMPLATE]: value }
   : value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 
+/** Edit workspace defaults, suggestion lists, and scouting tendencies. */
 export function SettingsView({ workspace, api, onWorkspaceUpdated, onGuardChange, onDismiss, onSaved }) {
   const [form, setForm] = useState(() => ({ ...workspace.defaults }))
   const [savedForm, setSavedForm] = useState(form)
@@ -46,6 +48,7 @@ export function SettingsView({ workspace, api, onWorkspaceUpdated, onGuardChange
   const tabs = workspace.kind === 'team' ? SETTINGS_TABS : SETTINGS_TABS.filter((item) => item.id !== 'defaults')
   const selectedField = SUGGESTION_FIELDS.find(({ id }) => id === suggestionField)?.label || 'Field'
 
+  // Save only changed settings and normalize suggestion text into unique entries.
   async function save(event) {
     event?.preventDefault()
     if (!dirty) {
@@ -87,6 +90,7 @@ export function SettingsView({ workspace, api, onWorkspaceUpdated, onGuardChange
     return () => onGuardChange(null)
   })
 
+  // Update one default and clear stale save feedback.
   function change(key, value) {
     setForm((current) => ({ ...current, [key]: value }))
     setNotice('')

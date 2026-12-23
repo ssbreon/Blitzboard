@@ -20,6 +20,7 @@ const SHOWCASE = [
   { title: 'Plan', description: 'Connect practices, game plans, and your coaching staff in one place.', image: '/coaches_desk_banner.png', alt: 'Coach desk with play diagrams and planning notes' },
 ]
 
+/** Render sign-in, plan selection, and product information before authentication. */
 export function StartupPage({ development = false, cloudAuth = false, invitation = false, onSignIn, busy = false }) {
   const [firstVisit] = useState(() => {
     try { return localStorage.getItem('blitzboard:welcome-seen') !== 'true' } catch { return true }
@@ -50,11 +51,13 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
     }
   }, [menuOpen])
 
+  // Persist that the welcome screen was visited before handing off to authentication.
   function continueToSignIn(selectedPlan = plan) {
     try { localStorage.setItem('blitzboard:welcome-seen', 'true') } catch { }
     onSignIn(selectedPlan)
   }
 
+  // Scroll to plan details when available, otherwise continue without a requested plan.
   function handlePurchaseSubscription() {
     setMenuOpen(false)
     const membership = document.getElementById('startup-membership')
@@ -65,6 +68,7 @@ export function StartupPage({ development = false, cloudAuth = false, invitation
     continueToSignIn(null)
   }
 
+  // Clear accessible site data only after explicit confirmation.
   async function handleClearSiteCache() {
     setMenuOpen(false)
     if (!window.confirm('Clear this site\'s browser data? You may need to sign in again, and local preferences will be removed.')) return

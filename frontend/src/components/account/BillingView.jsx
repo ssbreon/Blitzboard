@@ -6,9 +6,12 @@ import { AccountTabs } from './AccountTabs'
 const BILLING_TABS = [{ id: 'membership', label: 'Membership', icon: CreditCard }, { id: 'usage', label: 'Workspace Usage', icon: Gauge }]
 const LABELS = { playbooks: 'Playbooks', gamePlans: 'Games', plays: 'Plays', scoutPlays: 'Scouting plays / reports' }
 const PLAN_LABELS = { free: 'Free', individual: 'Personal', team: 'Team' }
+// Convert integer cents to a localized USD amount.
 const money = (cents) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100)
+// Format a billing date in the user's preferred timezone when one is available.
 const date = (value, timeZone) => value ? new Date(value).toLocaleDateString(undefined, timeZone ? { timeZone } : undefined) : 'Not started'
 
+/** Load and display membership details and workspace usage. */
 export function BillingView({ user, workspace, api, onGuardChange, onDismiss }) {
   const [billing, setBilling] = useState(null)
   const [tab, setTab] = useState('membership')
@@ -18,6 +21,8 @@ export function BillingView({ user, workspace, api, onGuardChange, onDismiss }) 
 
   useEffect(() => {
     let active = true
+
+    // Load billing details once and ignore a response after this view unmounts.
     async function load() {
       try {
         const result = await api.billing()

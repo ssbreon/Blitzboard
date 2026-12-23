@@ -42,6 +42,7 @@ export function PlayFieldView({ play, className = '', drawingSizeScale = 1, thum
   useEffect(() => {
     const el = fieldRef.current
     if (!el) return
+    // Measure the responsive field so diagram caps and labels retain their intended pixel size.
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
       const marker = el.querySelector('.play-designer-marker')

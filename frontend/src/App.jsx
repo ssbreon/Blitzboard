@@ -79,6 +79,7 @@ const GAME_SCOUT_PLAY_COLUMNS = [
   { key: 'preview', header: 'Plays', render: (_, play) => <div className="schedule-grid-play-preview" role="img" aria-label={`${play.name} play diagram`}><PlayFieldView play={play} thumbnail /></div> },
 ]
 
+/** Load adjustment titles for rows that do not already include them. */
 async function withAdjustmentTitles(api, playbookId, rows) {
   return Promise.all(rows.map(async (row) => {
     if (row.rowType === 'grouping' || Array.isArray(row.adjustments)) return row
@@ -86,6 +87,7 @@ async function withAdjustmentTitles(api, playbookId, rows) {
     if (!sourcePlaybookId) return { ...row, adjustments: [] }
     try {
       const { items = [] } = await api.listSlides(sourcePlaybookId, row.id, true)
+      // Keep the main grid usable if optional adjustment metadata cannot be loaded.
       return { ...row, adjustments: items.map((slide) => slide.title || 'Adjustment') }
     } catch {
       return { ...row, adjustments: [] }
@@ -93,6 +95,7 @@ async function withAdjustmentTitles(api, playbookId, rows) {
   }))
 }
 
+// Remove fields used only by the grid before opening a record editor.
 function withoutGridOnlyFields(row, preserveTheme = false) {
   const gridRow = { ...row }
   delete gridRow.createdAt
@@ -100,6 +103,7 @@ function withoutGridOnlyFields(row, preserveTheme = false) {
   return gridRow
 }
 
+// Build the compact breadcrumb label used for a game plan.
 function gameBreadcrumbLabel(game) {
   const opponent = game.opponent || game.name
   const date = game.gameDate
@@ -108,11 +112,13 @@ function gameBreadcrumbLabel(game) {
   return `Game vs. ${opponent}${date ? ` - ${date}` : ''}`
 }
 
+// Use the browser's local date rather than UTC for game-result eligibility.
 function localDateKey() {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+// Validate the score format and ensure the result agrees with the scores.
 function gameResultValidationError(value) {
   if (!value) return ''
   const match = /^([WLT]) (\d{2})-(\d{2})$/.exec(value)
@@ -127,14 +133,17 @@ function gameResultValidationError(value) {
 
 const ROOT_VIEWS = ['playbooks', 'teamSchedule']
 
+// Breadcrumb state is optional and may be absent or malformed in session storage.
 function readStoredBreadcrumb(key) {
   try { return JSON.parse(sessionStorage.getItem(key)) } catch { return null }
 }
 
+// Pair an icon with breadcrumb text while keeping the label accessible.
 function BreadcrumbLabel({ icon: Icon, children }) {
   return <><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span className="breadcrumb-label-text">{children}</span></>
 }
 
+// Summarize the selected game's key details above its workspace.
 function GamePlanBanner({ game }) {
   const opponent = (game.opponent || game.name || '').replace(/^Game vs\.\s*/i, '').trim() || '\u2014'
   const date = game.gameDate
@@ -162,6 +171,7 @@ function GamePlanBanner({ game }) {
   </section>
 }
 
+// Create the suggested name for an install or practice script.
 function gameCardItemDefaultName(game, card, unit = card.unit) {
   const opponent = (game.opponent || game.name || '').replace(/^Game vs\.\s*/i, '').trim()
   if (card.tab === 'installs') return `${opponent ? `${opponent} ` : ''}${unit} Install`
@@ -170,11 +180,13 @@ function gameCardItemDefaultName(game, card, unit = card.unit) {
   return [opponent, label, game.year || new Date().getFullYear()].filter(Boolean).join(' ')
 }
 
+// Create a suggested name for a scouting report.
 function scoutingReportDefaultName(game, unit) {
   const opponent = (game.opponent || game.name || '').replace(/^Game vs\.\s*/i, '').trim()
   return `${unit || 'Game'} Scouting Report${opponent ? ` for ${opponent}` : ''}`
 }
 
+/** Collect details for creating an install or practice script. */
 function GameCardItemDialog({ game, card, initialName, practices = [], initialPracticeEventId, onCancel, onCreate }) {
   const [name, setName] = useState(initialName)
   const [unit, setUnit] = useState(card.unit)
@@ -183,6 +195,7 @@ function GameCardItemDialog({ game, card, initialName, practices = [], initialPr
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
+  // Validate the name before submitting the selected unit and practice link.
   async function submit(event) {
     event.preventDefault()
     if (!name.trim() || saving) return
@@ -217,12 +230,14 @@ function GameCardItemDialog({ game, card, initialName, practices = [], initialPr
   </div>
 }
 
+/** Create or edit a grouping in a playbook or scouting collection. */
 function GroupingDialog({ grouping, scoutGrouping = false, onCancel, onSave }) {
   const [name, setName] = useState(grouping?.name || '')
   const [description, setDescription] = useState(grouping?.description || '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
+  // Trim both fields so saved grouping metadata has a consistent shape.
   async function submit(event) {
     event.preventDefault()
     if (!name.trim() || saving) return
@@ -252,22 +267,40 @@ function GroupingDialog({ grouping, scoutGrouping = false, onCancel, onSave }) {
   </div>
 }
 
+// Read tags from either the current field or its legacy singular value.
 function playTags(play) {
   const value = play.tags ?? play.tag
   if (Array.isArray(value)) return value.map((tag) => String(tag).trim()).filter(Boolean)
   return typeof value === 'string' ? value.split(/[;,]/).map((tag) => tag.trim()).filter(Boolean) : []
 }
 
+// Resolve a stored formation identifier to its display label.
 function formationLabel(play) {
   const value = play.formation || play.template
   return findPlayTemplate(value)?.label || value || '—'
 }
 
+// Apply the user's timezone only to columns that render formatted dates.
 function timezoneColumns(columns, timezone) {
   return columns.map((column) => column.render === formatDate ? { ...column, render: (value) => formatDate(value, timezone) } : column)
 }
 
-function AppBar({ activeView, onNavigate, user, workspace, onWorkspaceChange, onSignOut, onAbout, onAdministration, busy, switchingSubscription, searchApi, onSearchOpen, searchBusy }) {
+/** Render primary navigation, global search, and account actions. */
+function AppBar({
+  activeView,
+  onNavigate,
+  user,
+  workspace,
+  onWorkspaceChange,
+  onSignOut,
+  onAbout,
+  onAdministration,
+  busy,
+  switchingSubscription,
+  searchApi,
+  onSearchOpen,
+  searchBusy,
+}) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -281,12 +314,14 @@ function AppBar({ activeView, onNavigate, user, workspace, onWorkspaceChange, on
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  // Route navigation through the parent after preventing native hash navigation.
   function navigate(event, view) {
     event.preventDefault()
     setMenuOpen(false)
     onNavigate(view)
   }
 
+  // Support Escape and arrow-key navigation through the account menu.
   function menuKeys(event) {
     if (event.key === 'Escape') {
       setMenuOpen(false)
@@ -383,6 +418,7 @@ function AppBar({ activeView, onNavigate, user, workspace, onWorkspaceChange, on
   )
 }
 
+/** Select eligible plays to add to the current install list. */
 function AddPlaysDialog({ api, category, installedPlays, onCancel, onAdd }) {
   const [playbooks, setPlaybooks] = useState([])
   const [playbookId, setPlaybookId] = useState('')
@@ -422,6 +458,7 @@ function AddPlaysDialog({ api, category, installedPlays, onCancel, onAdd }) {
   const installedIds = new Set(installedPlays.map((selection) => `${selection.playbookId}:${selection.playId}`))
   const visiblePlays = plays.filter((play) => play.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
 
+  // Persist the selected plays only after confirming the dialog is still editable.
   async function submit(event) {
     event.preventDefault()
     if (submitting || !selectedIds.length) return
@@ -474,7 +511,62 @@ function AddPlaysDialog({ api, category, installedPlays, onCancel, onAdd }) {
   </div>
 }
 
-function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onParentUpdated, updateParent, api, title, rowIcon, rowType, fetchRows, reloadToken, busy, onReorder, onNew, onNewGrouping, onEditGrouping, onDeleteGrouping, newLabel, onOpenPlay, onPrintAll, onSlideshow, rowActions, onGuardChange, requestLeave, readOnly, timezone, breadcrumbSettingsTarget, openSettingsOnMount = false, onSettingsClosed, gameCard, gamePlanUnit, gamePlanTab, onAddGameCardItem, onOpenGameCardItem, onDuplicateGameCardItem, onDeleteGameCardItem, canAddGameCardItem, canDuplicateGameCardItem, canDeleteGameCardItem, practiceId, practiceBreadcrumbSettingsTarget, onOpenPractice, onPracticeLoaded, onCreateScoutPlay, onOpenScoutPlay, onPrintPracticeAttachments, practiceSheetRevisionToken, showFreePlanUpgrade = false, onFreePlanUpgrade, upgradeBannerArea = 'gamePlan', locationSuggestions = [], suggestionLists = {}, scoutingTendencies = {} }) {
+/** Render a collection or game-plan drillthrough and its play-management tools. */
+function PlaysDrillthroughView({
+  active = true,
+  parentRecord,
+  parentLabel,
+  onParentUpdated,
+  updateParent,
+  api,
+  title,
+  rowIcon,
+  rowType,
+  fetchRows,
+  reloadToken,
+  busy,
+  onReorder,
+  onNew,
+  onNewGrouping,
+  onEditGrouping,
+  onDeleteGrouping,
+  newLabel,
+  onOpenPlay,
+  onPrintAll,
+  onSlideshow,
+  rowActions,
+  onGuardChange,
+  requestLeave,
+  readOnly,
+  timezone,
+  breadcrumbSettingsTarget,
+  openSettingsOnMount = false,
+  onSettingsClosed,
+  gameCard,
+  gamePlanUnit,
+  gamePlanTab,
+  onAddGameCardItem,
+  onOpenGameCardItem,
+  onDuplicateGameCardItem,
+  onDeleteGameCardItem,
+  canAddGameCardItem,
+  canDuplicateGameCardItem,
+  canDeleteGameCardItem,
+  practiceId,
+  practiceBreadcrumbSettingsTarget,
+  onOpenPractice,
+  onPracticeLoaded,
+  onCreateScoutPlay,
+  onOpenScoutPlay,
+  onPrintPracticeAttachments,
+  practiceSheetRevisionToken,
+  showFreePlanUpgrade = false,
+  onFreePlanUpgrade,
+  upgradeBannerArea = 'gamePlan',
+  locationSuggestions = [],
+  suggestionLists = {},
+  scoutingTendencies = {},
+}) {
   const isGamePlan = parentRecord.kind === 'gamePlan'
   const installMode = !isGamePlan && Boolean(parentRecord.gameCardId) && gameCard?.tab === 'installs'
   const selectedUnit = isGamePlan ? gamePlanUnit : gameCard?.unit || 'Offense'
@@ -591,11 +683,12 @@ function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onPar
   const currentTags = [...new Set(availablePlays.flatMap(playTags))].sort((a, b) => a.localeCompare(b))
   const currentFormations = [...new Set(availablePlays.map((play) => play.formation || play.template).filter(Boolean))]
   const currentCategories = [...new Set(availablePlays.map((play) => play.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
-  const filteredInstallPlays = availablePlays.filter((play) =>
+  const filteredInstallPlays = availablePlays.filter((play) => (
     (!formationFilter || (play.formation || play.template) === formationFilter)
     && (!installCategoryFilter || play.category === installCategoryFilter)
     && (!tagFilter || playTags(play).includes(tagFilter))
-    && (!playSearchTerm || play.name.toLocaleLowerCase().includes(playSearchTerm.toLocaleLowerCase())))
+    && (!playSearchTerm || play.name.toLocaleLowerCase().includes(playSearchTerm.toLocaleLowerCase()))
+  ))
   const selectedInstallCards = selectedInstallPlays.map((selection) => ({
     selection,
     play: (playbookPlays[selection.playbookId] || []).find((play) => play.id === selection.playId),
@@ -625,6 +718,7 @@ function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onPar
     setInstallError(null)
   }
 
+  // Persist an install selection and restore local state if the update fails.
   async function saveInstallSelection(nextPlays) {
     if (readOnly || installSaving) return
     setInstallSaving(true)
@@ -643,6 +737,7 @@ function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onPar
     }
   }
 
+  // Reorder only selected plays while retaining entries outside the current grid.
   async function reorderInstallPlays(ids) {
     const rowsById = new Map(installGridItems.map((row) => [row.id, row]))
     const orderedSelections = ids
@@ -658,6 +753,7 @@ function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onPar
     if (JSON.stringify(nextPlays) !== selectedInstallSignature) await saveInstallSelection(nextPlays)
   }
 
+  // Assign an install play to a grouping and keep the grid order in sync.
   async function moveInstallPlayToGrouping(row, groupingId) {
     const nextPlays = selectedInstallPlays.map((selection) =>
       selection.playId === row.id && selection.playbookId === row.sourcePlaybookId
@@ -708,6 +804,7 @@ function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onPar
     }
   }
 
+  // Validate and save the parent record's settings before closing the form.
   async function handleSettingsSave(event) {
     event.preventDefault()
     if (!draftName.trim() || readOnly || saving || busy || (canEditResult && resultValidationError)) return
@@ -758,6 +855,7 @@ function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onPar
     return () => clearTimeout(timeout)
   }, [active, openSettingsOnMount])
 
+  // Seed the settings form from the latest persisted parent record.
   function openSettings() {
     setError(null)
     setDraftName(name)
@@ -1057,6 +1155,7 @@ function PlaysDrillthroughView({ active = true, parentRecord, parentLabel, onPar
   )
 }
 
+// Preserve each view's scroll position while switching between breadcrumb levels.
 function BreadcrumbView({ active, children }) {
   const scroll = useRef({ x: 0, y: 0 })
   useLayoutEffect(() => {
@@ -1067,7 +1166,20 @@ function BreadcrumbView({ active, children }) {
   return <div className="breadcrumb-view" hidden={!active}><ErrorDialogScope active={active}>{children}</ErrorDialogScope></div>
 }
 
-function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdated, onWorkspaceUpdated, onGuardChange, onSignOut, requestLeave, busy, switchingSubscription }) {
+/** Coordinate workspace navigation, record workflows, and shared dialogs. */
+function WorkspaceApp({
+  authUser,
+  workspace,
+  api,
+  onWorkspaceChange,
+  onUserUpdated,
+  onWorkspaceUpdated,
+  onGuardChange,
+  onSignOut,
+  requestLeave,
+  busy,
+  switchingSubscription,
+}) {
   const viewApi = api.breadcrumbs
   const cacheVersion = useSyncExternalStore(api.breadcrumbCache.subscribe, api.breadcrumbCache.getSnapshot)
   useEffect(() => {
@@ -1138,6 +1250,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
   const fetchCardPlaybookPlays = useCallback(async ({ namePrefix }) => withAdjustmentTitles(viewApi, cardPlaybookId, (await viewApi.listPlays(cardPlaybookId, undefined, namePrefix, true, true)).items), [viewApi, cardPlaybookId])
   const fetchCardPlaybookRows = useCallback(({ namePrefix }) => viewApi.listPlaybookRows(cardPlaybookId, namePrefix).then((result) => result.items), [viewApi, cardPlaybookId])
 
+  // Create a collection, refresh its list, and synchronize workspace quotas.
   async function handleCreatePlaybook(payload) {
     await api.createPlaybook(payload)
     setPlaybooksReloadToken((token) => token + 1)
@@ -1149,6 +1262,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     return api.createGamePlan(payload)
   }
 
+  // Create an install or practice script in the selected game-plan card.
   async function handleCreateGameCardItem(name, unit, practiceEventId) {
     const card = GAME_CARD_VIEWS.find((item) => item.unit === unit && item.tab === newDialog.card.tab)
     await api.createPlaybook({
@@ -1172,6 +1286,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     } })
   }
 
+  // Duplicate a game-card item and its active scout plays as one operation.
   async function duplicateGameCardItem(item, name) {
     const duplicate = await api.createPlaybook({
       name,
@@ -1206,6 +1321,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
         }
       }
     } catch (failure) {
+      // Remove the partially created collection if copying one of its plays fails.
       await api.deletePlaybook(duplicate.id).catch(() => {})
       throw failure
     }
@@ -1223,6 +1339,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     setPlaybooksReloadToken((token) => token + 1)
   }
 
+  // Confirm and report progress when deleting one or more collections.
   function handleDeleteCollection(row) {
     const selectedRows = Array.isArray(row) ? row : [row]
     const message = selectedRows.length === 1
@@ -1256,12 +1373,14 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     }
   }
 
+  // Queue attachment print jobs so each browser print dialog runs sequentially.
   function handlePrintPracticeAttachments(playbooks) {
     const [first, ...remaining] = playbooks
     setPracticePrintQueue(remaining)
     if (first) showPracticeAttachmentPrint(first)
   }
 
+  // Advance the queue after the current attachment print completes.
   function printNextPracticeAttachment() {
     const [next, ...remaining] = practicePrintQueue
     setPracticePrintQueue(remaining)
@@ -1347,6 +1466,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     })
   }
 
+  // Resolve the related game or ask the coach to choose one before creating a Scout Play.
   async function handleCreatePracticeScoutPlay({ event, periodId, script, gamePlanId }) {
     try {
       if (gamePlanId) {
@@ -1399,6 +1519,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     }
   }
 
+  // Load the selected grouping's rows and pass them to the print preview.
   async function handlePrintGrouping(parentId, grouping, collection) {
     try {
       const { items } = await api.listPlaybookRows(parentId)
@@ -1412,6 +1533,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     }
   }
 
+  // Archive or restore the requested record and refresh its owning grid.
   async function handleRecordStatus(kind, row, parentId) {
     const restoring = row.recordStatus === 'Archived'
     if (!restoring && !window.confirm(`Archive "${row.name}"? It will be hidden from the default Active grid view. Its data will remain intact in the database and can be restored later.`)) return
@@ -1463,6 +1585,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     await api.reorderPlays(parentId, rows.map((item) => item.id))
   }
 
+  // Create a play or scout play, link any originating script row, then open its designer.
   async function handleCreatePlay(name, gameType, templateId, theme, category, fieldDecoration, fieldOrientation, fieldZone, playerLabelOption, selectedPerspective) {
     const { target, parentId, unit, groupingId, practiceScriptRef, practiceScriptDraft, scoutingTendencies } = newDialog
     if (!practiceScriptRef) setNewDialog(null)
@@ -1484,40 +1607,40 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
         ? await api.createPlay(parentId, {
           name: playName,
           gameType,
-            template: templateId,
-            theme,
-            category,
-            fieldDecoration,
-            fieldOrientation,
-            fieldZone,
-            perspective,
-            markers: initialMarkers,
-            ...(practiceScriptDraft && {
-              hash: practiceScriptDraft.hash,
-              offFormation: practiceScriptDraft.offFormation,
-              offPlay: practiceScriptDraft.offPlay,
-              defFront: practiceScriptDraft.defFront,
-              defStunt: practiceScriptDraft.defStunt,
-              defCoverage: practiceScriptDraft.defCoverage,
-              notes: practiceScriptDraft.notes,
-            }),
-          })
+          template: templateId,
+          theme,
+          category,
+          fieldDecoration,
+          fieldOrientation,
+          fieldZone,
+          perspective,
+          markers: initialMarkers,
+          ...(practiceScriptDraft && {
+            hash: practiceScriptDraft.hash,
+            offFormation: practiceScriptDraft.offFormation,
+            offPlay: practiceScriptDraft.offPlay,
+            defFront: practiceScriptDraft.defFront,
+            defStunt: practiceScriptDraft.defStunt,
+            defCoverage: practiceScriptDraft.defCoverage,
+            notes: practiceScriptDraft.notes,
+          }),
+        })
         : await api.createScoutPlay(parentId, {
-            name,
+          name,
           gameType,
-            template: templateId,
-            theme,
-            category,
-            fieldDecoration,
-            fieldOrientation,
-            fieldZone,
-            perspective,
-            unit: playUnit,
-            markers: initialMarkers,
-            ...(newDialog.scoutingReport && { scoutingTendencies }),
-          })
+          template: templateId,
+          theme,
+          category,
+          fieldDecoration,
+          fieldOrientation,
+          fieldZone,
+          perspective,
+          unit: playUnit,
+          markers: initialMarkers,
+          ...(newDialog.scoutingReport && { scoutingTendencies }),
+        })
     if (target === 'play' && groupingId) {
-          await appendPlayToGrouping(parentId, groupingId, record.id)
+      await appendPlayToGrouping(parentId, groupingId, record.id)
       record = await api.getPlay(parentId, record.id)
       setPlaysReloadToken((token) => token + 1)
     }
@@ -1567,7 +1690,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
       fieldDecoration: record.fieldDecoration,
       fieldOrientation: record.fieldOrientation,
       fieldZone: record.fieldZone,
-        perspective: record.perspective || perspective,
+      perspective: record.perspective || perspective,
     })
   }
 
@@ -1596,6 +1719,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     })
   }
 
+  // Fetch the complete play record and surface failures through the shared status dialog.
   async function loadPlayDetails(kind, parentId, row) {
     try {
       return kind === 'play' ? await api.getPlay(parentId, row.id) : await api.getScoutPlay(parentId, row.id)
@@ -1605,6 +1729,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     }
   }
 
+  // Load the complete record and construct the designer's initial state.
   async function openDesignerForRow(kind, parentId, row, collection = parent, readOnly = false) {
     setLoadingPlay(true)
     try {
@@ -1641,6 +1766,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     }
   }
 
+  // Resolve search results to their parent context before opening the selected record.
   function handleSearchOpen(result) {
     requestLeave(async () => {
       setSearchOpening(true)
@@ -1685,6 +1811,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     }, `Open ${result.name}`)
   }
 
+  // Duplicate a play with its full design and keep it beside its original grouping.
   async function duplicatePlay(kind, parentId, row, name) {
     row = kind === 'play' ? await api.getPlay(parentId, row.id) : await api.getScoutPlay(parentId, row.id)
     let groupingId
@@ -1719,6 +1846,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     }
   }
 
+  // Delete selected plays or groupings while reporting batch progress.
   function handleDeletePlay(kind, parentId, row) {
     const selectedRows = Array.isArray(row) ? row : [row]
     setDeleteConfirmation({
@@ -1739,6 +1867,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
     })
   }
 
+  // Restore the deepest saved workspace location whose records still exist.
   const restoreBreadcrumb = useEffectEvent(async (isActive) => {
     const { parent: storedParent, gameCardId, cardPlaybookId, designer: storedDesigner } = storedBreadcrumb
     try {
@@ -2207,6 +2336,7 @@ function WorkspaceApp({ authUser, workspace, api, onWorkspaceChange, onUserUpdat
   )
 }
 
+/** Own authentication, workspace loading, invitations, and leave guards. */
 function AppContent() {
   const [signedOut, setSignedOut] = useState(isSignedOut)
   const [user, setUser] = useState(null)
@@ -2224,11 +2354,13 @@ function AppContent() {
   const entryRef = useRef(null)
   const selectedWorkspaceId = entry?.workspace.id
 
+  // Track concurrent API mutations so workspace switching can be guarded.
   function mutationState(delta) {
     pending.current += delta
     setMutations(pending.current)
   }
 
+  // Ignore stale workspace responses when a newer selection has already started loading.
   async function loadWorkspace(id) {
     const current = ++generation.current
     setLoading(true)
@@ -2252,6 +2384,7 @@ function AppContent() {
     }
   }
 
+  // Recover from lost access by selecting another workspace the user can still open.
   async function recoverWorkspace(unavailableId) {
     entryRef.current = null
     setEntry(null)
@@ -2295,6 +2428,7 @@ function AppContent() {
     return () => { active = false; generation.current += 1 }
   }, [signedOut])
 
+  // Leave through the unsaved-changes guard before clearing the active session.
   function handleSignOut() {
     requestLeave(() => {
       try { Promise.resolve(signOut()).catch(setError) } catch (failure) { setError(failure) }
@@ -2319,6 +2453,7 @@ function AppContent() {
     return () => window.removeEventListener('pageshow', restore)
   }, [])
 
+  // Prevent duplicate sign-in redirects and handle local development auth separately.
   async function handleSignIn(plan) {
     if (signingIn) return
     setSigningIn(true)
@@ -2337,6 +2472,7 @@ function AppContent() {
     }
   }
 
+  // Delay navigation while work is pending or the current view has unsaved changes.
   function requestLeave(action, title) {
     if (pending.current || savingLeave || loading) return
     if (guard.current?.dirty) setLeave({ action, title, canSave: Boolean(guard.current.save) && guard.current.canSave !== false })
@@ -2351,6 +2487,7 @@ function AppContent() {
     setUser((identity) => ({ ...identity, workspaces: identity.workspaces.map((item) => item.id === workspace.id ? workspace : item) }))
   }
 
+  // Refresh workspace state only when no mutation or loading operation is underway.
   const refreshWorkspace = useEffectEvent(async () => {
     const selected = entryRef.current
     if (!selected || pending.current || loading) return
@@ -2382,6 +2519,7 @@ function AppContent() {
     return () => window.removeEventListener('beforeunload', beforeUnload)
   }, [])
 
+  // Run the active view's save guard before continuing the deferred navigation.
   async function saveAndLeave() {
     setSavingLeave(true)
     try {
@@ -2392,6 +2530,7 @@ function AppContent() {
     }
   }
 
+  // Request the verification code required by some invitation flows.
   async function requestInviteCode() {
     setSavingLeave(true)
     setError(null)
@@ -2406,6 +2545,7 @@ function AppContent() {
     }
   }
 
+  // Accept the invitation, update identity, and load the newly joined workspace.
   async function acceptInvite(code) {
     setSavingLeave(true)
     setError(null)
@@ -2424,6 +2564,7 @@ function AppContent() {
     }
   }
 
+  // Clear both in-memory and stored invitation state when the flow is dismissed.
   function cancelInvite() {
     setInviteToken(null)
     clearPendingInvitation()
@@ -2452,6 +2593,7 @@ function AppContent() {
   </>
 }
 
+/** Mount the application inside the shared error-dialog provider. */
 export default function App() {
   return <ErrorDialogProvider><AppContent /></ErrorDialogProvider>
 }

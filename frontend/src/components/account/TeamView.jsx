@@ -10,6 +10,7 @@ const TEAM_TABS = [
   { id: 'staff', label: 'Staff', icon: UserRound },
   { id: 'invitations', label: 'Invitations', icon: Mail },
 ]
+// Format member and invitation timestamps, with a caller-specific fallback.
 const localDateTime = (value, fallback = 'Not available') => Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
   : fallback
@@ -23,6 +24,8 @@ const compareInvitationSent = (first, second) => {
   const secondTime = invitationSentTime(second)
   return firstTime === secondTime ? 0 : firstTime < secondTime ? -1 : 1
 }
+
+// Pair the invitation type icon with a delivery-status indicator.
 function invitationRowIcon(StatusIcon, status, label, detail) {
   return function InvitationRowIcon() {
     return <span className="account-invitation-row-icons">
@@ -41,6 +44,7 @@ const INVITATION_ROW_ICONS = {
 }
 const getInvitationRowIcon = (invite) => INVITATION_ROW_ICONS[invite.deliveryStatus] || INVITATION_ROW_ICONS.unavailable
 
+/** Manage team details, staff membership, invitations, and the workspace logo. */
 export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChange, onDismiss, onSaved }) {
   const [form, setForm] = useState(() => ({ name: workspace.name }))
   const [savedForm, setSavedForm] = useState(form)
@@ -70,6 +74,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   const canTransfer = workspace.kind === 'team' && Boolean(workspace.permissions?.includes('workspace.transfer_ownership'))
   const ownerCount = members.filter((member) => member.role === 'owner').length
 
+  // Revoke the previous object URL before displaying a replacement preview.
   function replaceLogoPreview(file) {
     if (logoPreviewUrl.current) URL.revokeObjectURL(logoPreviewUrl.current)
     logoPreviewUrl.current = file ? URL.createObjectURL(file) : null
@@ -82,6 +87,8 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
 
   useEffect(() => {
     let active = true
+
+    // Load related team resources in sequence and ignore results after unmount.
     async function load() {
       try {
         const memberResult = await api.members()
@@ -107,6 +114,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
     return () => { active = false }
   }, [api, canInvite])
 
+  // Persist workspace details and any staged logo upload or removal.
   async function save(event) {
     event?.preventDefault()
     if (inviteEmail) return false
@@ -151,6 +159,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
     setNotice('')
   }
 
+  // Validate an image before creating a preview or staging it for upload.
   function selectTeamLogo(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -170,6 +179,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
     replaceLogoPreview(file)
   }
 
+  // Clear the preview and mark a stored logo for removal on save.
   function removeTeamLogo() {
     setError(null)
     setNotice('')
@@ -178,6 +188,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
     replaceLogoPreview(null)
   }
 
+  // Apply a membership action, then refresh members and workspace permissions.
   async function memberAction(member, action, role) {
     if (action === 'role' && member.role === 'owner' && role === 'coach' && !window.confirm('Demote yourself to Coach? You will lose workspace management access.')) return
     setSaving(true)
@@ -196,6 +207,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
     }
   }
 
+  // Send, resend, or revoke an invitation and refresh its delivery status.
   async function inviteAction(action, invite) {
     if (action === 'revoke' && !window.confirm(`Revoke invitation to ${invite.email}?`)) return
     setSaving(true)
@@ -217,6 +229,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
     }
   }
 
+  // Create and copy a short-lived manual invitation link.
   async function copyInvitation(invite) {
     setInvitationCopyFeedback(null)
     setError(null)

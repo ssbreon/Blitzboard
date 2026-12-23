@@ -25,9 +25,29 @@ const SUGGESTION_LIST_FIELDS = {
 }
 const HASHES = ['L', 'R', 'M']
 // Read a script field, falling back to its legacy property name when needed.
-const readField = (row, key) => row[key] ?? (SCRIPT_FIELDS.find((field) => field.key === key)?.legacy ? row[SCRIPT_FIELDS.find((field) => field.key === key).legacy] : '') ?? ''
-// Load, edit, reorder, and render scout plays in a practice-script grid.
-export function PracticeScriptPlayGrid({ api, playbookId, title, printTitle = title, fetchRows, reloadToken, busy, canEdit, suggestionLists = {}, onReorder, onOpenPlay, onCreatePlay, onNewGrouping, rowActions, menuItems = [] }) {
+const readField = (row, key) => {
+  const field = SCRIPT_FIELDS.find((item) => item.key === key)
+  return row[key] ?? (field?.legacy ? row[field.legacy] : '') ?? ''
+}
+
+/** Load, edit, reorder, and render scout plays in a practice-script grid. */
+export function PracticeScriptPlayGrid({
+  api,
+  playbookId,
+  title,
+  printTitle = title,
+  fetchRows,
+  reloadToken,
+  busy,
+  canEdit,
+  suggestionLists = {},
+  onReorder,
+  onOpenPlay,
+  onCreatePlay,
+  onNewGrouping,
+  rowActions,
+  menuItems = [],
+}) {
   const [scriptView, setScriptView] = useState('design')
   const [rows, setRows] = useState([])
   const [loadedToken, setLoadedToken] = useState(null)
@@ -42,7 +62,10 @@ export function PracticeScriptPlayGrid({ api, playbookId, title, printTitle = ti
       .then((items) => { if (active) { setRows(items.filter((row) => !row._gridDeleted)); setDrafts({}); setError(null) } })
       .catch((failure) => { if (active) setError(failure) })
       .finally(() => { if (active) setLoadedToken(reloadToken) })
-    return () => { active = false }
+    return () => {
+      // Discard fetched rows if the source or reload token changes.
+      active = false
+    }
   }, [fetchRows, reloadToken])
 
   // Insert an unsaved scout-play row, optionally within a grouping.

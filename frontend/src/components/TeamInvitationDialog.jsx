@@ -3,6 +3,7 @@ import { Users } from 'lucide-react'
 import { DialogCloseButton } from './DialogCloseButton'
 import { ErrorDialog } from './ErrorDialog'
 
+/** Preview a team invitation and guide the signed-in user through verification and acceptance. */
 export function TeamInvitationDialog({ api, token, user, saving, onAccept, onCancel, onRequestCode }) {
   const [invitation, setInvitation] = useState(null)
   const [previewError, setPreviewError] = useState(null)
@@ -16,13 +17,18 @@ export function TeamInvitationDialog({ api, token, user, saving, onAccept, onCan
     api.previewInvitation(token)
       .then((result) => { if (active) setInvitation(result) })
       .catch((failure) => { if (active) setPreviewError(failure) })
-    return () => { active = false }
+    return () => {
+      // Ignore a preview response if the invitation changes or the dialog closes.
+      active = false
+    }
   }, [api, token])
 
+  // Request or resend the verification code for invitations that require one.
   async function requestCode() {
     if (await onRequestCode()) setCodeSent(true)
   }
 
+  // Retry acceptance with the entered code after the API requests verification.
   async function accept() {
     if (await onAccept(needsCode ? code : undefined) === 'code-required') setNeedsCode(true)
   }

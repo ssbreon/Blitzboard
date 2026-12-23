@@ -1,6 +1,7 @@
 import { PLAY_THEMES } from '../../utils/themes'
 import { DEFAULT_GAME_TYPE, gameTypeLabel, PLAY_TEMPLATES } from '../../utils/formations'
 
+/** Render the personal and workspace defaults shared by account settings. */
 export function DefaultsFields({ values, onChange }) {
   return <>
     <label className="dialog-field"><span>Default Game Type</span>

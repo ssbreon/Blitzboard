@@ -141,7 +141,19 @@ const ZONE_HANDLES = [
 ]
 
 // Render and manage the interactive play-designing workspace.
-export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDelete = true, onGuardChange, onNameSaved, onNameApplied, breadcrumbSettingsTarget, parentSettingsBreadcrumbTarget, parentSettingsLabel, onEditParentSettings }) {
+export function PlayDesigner({
+  record,
+  api = defaultApi,
+  readOnly = false,
+  canDelete = true,
+  onGuardChange,
+  onNameSaved,
+  onNameApplied,
+  breadcrumbSettingsTarget,
+  parentSettingsBreadcrumbTarget,
+  parentSettingsLabel,
+  onEditParentSettings,
+}) {
   const textAppearanceRef = useRef(null)
   const drawingMaskId = useId()
   const assignmentsId = `${drawingMaskId}-assignments`
@@ -172,7 +184,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const [error, setError] = useState(null)
   const [markers, setMarkers] = useState(record.initialMarkers || [])
   const [drawings, setDrawings] = useState(normalizeDrawings(record.initialDrawings))
-    const [textAnnotations, setTextAnnotations] = useState(normalizeTextAnnotations(record.initialTextAnnotations))
+  const [textAnnotations, setTextAnnotations] = useState(normalizeTextAnnotations(record.initialTextAnnotations))
   const [zones, setZones] = useState(normalizeZones(record.initialZones))
   const [gameType, setGameType] = useState(initialGameType)
   const [templateId, setTemplateId] = useState(initialTemplateId)
@@ -218,6 +230,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const [draftCategory, setDraftCategory] = useState(initialCategory)
   const settingsTemplates = getTemplatesForGameType(draftGameType, draftCategory)
   const settingsTemplateIds = new Set(settingsTemplates.map((template) => template.id))
+  // Keep the menu groups limited to templates valid for the current draft selection.
   const settingsTemplateGroups = Object.entries(PLAY_TEMPLATES[draftGameType] || {}).map(([family, templates]) => [
     family,
     templates.filter((template) => settingsTemplateIds.has(template.id)),
@@ -295,6 +308,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   useEffect(() => {
     if (!layoutOpen && !menuOpen) return undefined
 
+    // Keep each fixed-position dropdown aligned with its trigger and inside the viewport.
     function dropdownPosition(button, dropdown, fallbackWidth) {
       const buttonRect = button?.getBoundingClientRect()
       const dropdownRect = dropdown?.getBoundingClientRect()
@@ -310,6 +324,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
       return { left, top }
     }
 
+    // Recalculate both open menus after scrolling or resizing the viewport.
     function updateDropdownPositions() {
       if (layoutOpen) setLayoutPosition(dropdownPosition(layoutButtonRef.current, layoutDropdownRef.current, 900))
       if (menuOpen) setActionsPosition(dropdownPosition(actionsButtonRef.current, actionsDropdownRef.current, 440))
@@ -338,6 +353,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   }, [])
 
   useEffect(() => {
+    // A lost focus or hidden tab must not leave Shift-based selection locked on.
     const handleWindowKeyDown = (event) => {
       if (event.key === 'Shift' || event.shiftKey) setShiftKeyDown(true)
     }
@@ -873,6 +889,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     setShiftKeyDown((current) => (current === nextShift ? current : nextShift))
   }
 
+  // Check whether a field object belongs to the current Shift-locked selection.
   function isItemSelectedForLock({ markerId = null, drawing = null, zoneId = null, textId = null } = {}) {
     if (markerId !== null) return markerId === selectedId || multiSelectedIds.includes(markerId)
     if (drawing !== null) return selectedDrawing?.type === drawing.type && selectedDrawing?.id === drawing.id
@@ -881,6 +898,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     return false
   }
 
+  // Prevent Shift-locked interactions from changing objects outside the selection.
   function isBlockedByShiftLock(event, item = {}) {
     const shiftDown = Boolean(event?.shiftKey) || shiftKeyDown
     if (activeTool !== 'select' || !shiftDown || !hasSelectedItem) return false
@@ -1119,6 +1137,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     setCursorPos(null)
   }
 
+  // Clear all selection modes together when the user clicks an empty field.
   function clearSelection() {
     setSelectedId(null)
     setMultiSelectedIds([])
@@ -1212,6 +1231,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
     finishDrawingPath(true)
   }
 
+  // Finish a path at the context-menu position when a drawing is in progress.
   function handleFieldContextMenu(event) {
     if (!activeChain) return
     event.preventDefault()
@@ -1473,6 +1493,7 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
       setSelectedZoneId(null)
     }
   }
+
   // Calculate the rendered T-bar cap geometry for the current field size.
   function tbarCap(points) {
     return tbarCapPoints(points, fieldPxSize)
@@ -1511,10 +1532,12 @@ export function PlayDesigner({ record, api = defaultApi, readOnly = false, canDe
   const isEmpty = markers.length === 0 && allDrawings.length === 0 && textAnnotations.length === 0 && zones.length === 0
   const assignmentsAvailable = record.kind === 'play' && Boolean(assignmentTeam(record.parentCategory, perspective))
 
+  // Update one scouting-tendency cell without replacing the other row values.
   function changeScoutingTendency(index, key, value) {
     setScoutingTendencies((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row))
   }
 
+  // Keep the scouting panel open when it changes between docked and floating layouts.
   function handleScoutingTendenciesUndockedChange(undocked) {
     setScoutingTendenciesUndocked(undocked)
     setScoutingTendenciesOpen(true)

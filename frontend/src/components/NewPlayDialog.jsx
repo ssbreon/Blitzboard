@@ -10,11 +10,28 @@ const DEFAULT_FIELD_DECORATION = FIELD_DECORATIONS[2]
 const DEFAULT_PLAYER_LABEL_OPTION = PLAYER_LABEL_OPTIONS[0]
 const DEFAULT_PLAY_NAME = 'New Play'
 
+// Normalize and de-duplicate optional play-name suggestions.
 function suggestionValues(values = []) {
   return [...new Set(values.filter((value) => typeof value === 'string').map((value) => value.trim()).filter(Boolean))]
 }
 
-export function NewPlayDialog({ open, titleLabel, titleIcon: TitleIcon, onCancel, onCreate, initialName = '', defaultGameType = DEFAULT_GAME_TYPE, defaultTheme = DEFAULT_THEME_ID, defaultFieldOrientation = FIELD_ORIENTATIONS[0], defaultPerspective = PLAY_PERSPECTIVES[0], categoryOptions = PLAY_CATEGORIES, showPlayerLabelOptions = true, suggestionLists = {}, suggestionCategory }) {
+/** Configure a play's identity and field appearance before creating it. */
+export function NewPlayDialog({
+  open,
+  titleLabel,
+  titleIcon: TitleIcon,
+  onCancel,
+  onCreate,
+  initialName = '',
+  defaultGameType = DEFAULT_GAME_TYPE,
+  defaultTheme = DEFAULT_THEME_ID,
+  defaultFieldOrientation = FIELD_ORIENTATIONS[0],
+  defaultPerspective = PLAY_PERSPECTIVES[0],
+  categoryOptions = PLAY_CATEGORIES,
+  showPlayerLabelOptions = true,
+  suggestionLists = {},
+  suggestionCategory,
+}) {
   const [step, setStep] = useState(1)
   const [name, setName] = useState(initialName)
   const [gameType, setGameType] = useState(defaultGameType)
@@ -92,6 +109,7 @@ export function NewPlayDialog({ open, titleLabel, titleIcon: TitleIcon, onCancel
 
   if (!open) return null
 
+  // Validate setup first, then submit and reset the wizard to its initial state.
   function handleSubmit(event) {
     event.preventDefault()
     if (step === 1) {
@@ -114,6 +132,7 @@ export function NewPlayDialog({ open, titleLabel, titleIcon: TitleIcon, onCancel
     setThemeId(defaultTheme)
   }
 
+  // Reset local wizard state before notifying the caller that the dialog closed.
   function handleCancel() {
     setStep(1)
     setName(initialName)
