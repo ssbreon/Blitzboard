@@ -1,5 +1,11 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useState } from 'react'
 
+/** Load adjustment slides and keep their editable titles in sync. */
 export function usePlayDesignerSlides({ record, api, setError }) {
   const [slides, setSlides] = useState([])
   const [slidesLoadError, setSlidesLoadError] = useState(false)
@@ -27,6 +33,7 @@ export function usePlayDesignerSlides({ record, api, setError }) {
       })
 
     return () => {
+      // Ignore a pending response after the selected play or designer unmounts.
       cancelled = true
     }
   }, [record.kind, record.parentId, record.id, api, setError])

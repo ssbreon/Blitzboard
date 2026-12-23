@@ -7,6 +7,7 @@ export const ScheduleView = Object.freeze({ WEEK: 'week', MONTH: 'month', QUARTE
 const pad = (value) => String(value).padStart(2, '0')
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
+/** Copy only the supported fields when duplicating a schedule event. */
 export function duplicateScheduleEventPayload(event, name) {
   return {
     name,
@@ -22,6 +23,7 @@ export function duplicateScheduleEventPayload(event, name) {
   }
 }
 
+/** Return the inclusive date window used to find games related to a practice. */
 export function practiceGamePlanRange(practiceDate) {
   const firstGameDate = new Date(`${practiceDate}T00:00:00Z`)
   const lastGameDate = new Date(firstGameDate)
@@ -32,16 +34,19 @@ export function practiceGamePlanRange(practiceDate) {
   }
 }
 
+/** Filter to active games scheduled between a practice and the following week. */
 export function practiceGamePlans(practiceDate, gamePlans) {
   const { end } = practiceGamePlanRange(practiceDate)
   return gamePlans
     .filter((game) => game.gameDate >= practiceDate && game.gameDate <= end && game.recordStatus !== 'Archived')
 }
 
+/** Select a related game automatically only when the choice is unambiguous. */
 export function defaultRelatedGameId(games) {
   return games.length === 1 ? games[0].id : ''
 }
 
+/** Build the dates shown in a week or month calendar grid. */
 export function buildCalendarDays(date, mode) {
   if (mode === ScheduleView.WEEK) {
     const first = new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay())
@@ -54,6 +59,7 @@ export function buildCalendarDays(date, mode) {
   return Array.from({ length: weekCount * 7 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index))
 }
 
+/** Resolve the months represented by a calendar view. */
 export function scheduleMonths(date, mode) {
   const year = date.getFullYear()
   const month = date.getMonth()
@@ -62,6 +68,7 @@ export function scheduleMonths(date, mode) {
     : (mode === ScheduleView.QUARTER ? [-1, 0, 1] : [0]).map((offset) => new Date(year, month + offset, 1))
 }
 
+/** Return the date bounds for the selected schedule period. */
 export function schedulePeriod(date, mode) {
   if (mode === ScheduleView.WEEK) {
     const days = buildCalendarDays(date, mode)
@@ -72,6 +79,7 @@ export function schedulePeriod(date, mode) {
   return { start: dateKey(months[0]), end: dateKey(new Date(last.getFullYear(), last.getMonth() + 1, 0)) }
 }
 
+/** Expand calendar loads to include adjacent days visible in the grid. */
 export function scheduleLoadPeriod(date, mode, displayMode) {
   if (displayMode !== 'calendar' || mode === ScheduleView.WEEK || mode === ScheduleView.YEAR) return schedulePeriod(date, mode)
   const months = scheduleMonths(date, mode)
@@ -80,6 +88,7 @@ export function scheduleLoadPeriod(date, mode, displayMode) {
   return { start: dateKey(firstDays[0]), end: dateKey(lastDays[lastDays.length - 1]) }
 }
 
+/** Move the selected schedule date by one view-sized interval. */
 export function shiftScheduleDate(date, mode, direction) {
   if (mode === ScheduleView.WEEK) return new Date(date.getFullYear(), date.getMonth(), date.getDate() + direction * 7)
   if (mode === ScheduleView.YEAR) return new Date(date.getFullYear() + direction, date.getMonth(), 1)

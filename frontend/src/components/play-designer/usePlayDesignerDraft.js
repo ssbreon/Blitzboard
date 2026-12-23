@@ -1,6 +1,12 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useRef, useState } from 'react'
 import { adjustmentDesign } from './playDesignerUtils.js'
 
+/** Manage editable play drafts, persistence, and unsaved-navigation guards. */
 export function usePlayDesignerDraft({
   record,
   api,
@@ -30,17 +36,22 @@ export function usePlayDesignerDraft({
   const etagRef = useRef(record._etag)
   const slideDraftsRef = useRef({})
 
+  // Preserve the active title and name alongside the current design fields.
   function captureCurrentDraft() {
     return { ...currentDesign, name, title: activeSlideTitle }
   }
 
+  // Compare a cached draft with the saved baseline for its slide or base play.
   function draftIsDirty(slideId, draft) {
     const savedSlide = slides.find((slide) => slide.id === slideId)
     const baseline = slideId === 'base' ? savedBaseDesign : adjustmentDesign(savedSlide || {}, savedBaseDesign)
-    return Object.keys(currentDesign).some((property) => JSON.stringify(draft[property]) !== JSON.stringify(baseline[property]))
+    return Object.keys(currentDesign).some(
+      (property) => JSON.stringify(draft[property]) !== JSON.stringify(baseline[property]),
+    )
       || (slideId === 'base' ? draft.name !== savedName : draft.title !== (savedSlide?.title || 'Adjustment'))
   }
 
+  // Include settings and inactive slide drafts in the leave guard.
   function navigationIsDirty() {
     return !readOnly && (
       isDirty
@@ -49,6 +60,7 @@ export function usePlayDesignerDraft({
     )
   }
 
+  // Save the active base play or adjustment and refresh its ETag baseline.
   async function handleSave() {
     if (readOnly || savingRef.current) return false
     savingRef.current = true
@@ -98,6 +110,7 @@ export function usePlayDesignerDraft({
     }
   }
 
+  // Persist every dirty cached draft before allowing navigation away.
   async function saveNavigationDrafts() {
     if (readOnly || settingsOpen || savingRef.current) return false
     savingRef.current = true
@@ -142,6 +155,7 @@ export function usePlayDesignerDraft({
   })
 
   useEffect(() => {
+    // Keep browser reload/close from silently discarding any active or cached draft.
     function beforeUnload(event) {
       if (navigationIsDirty()) {
         event.preventDefault()

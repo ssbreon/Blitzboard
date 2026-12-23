@@ -5,6 +5,7 @@
  */
 const listPath = /^\/(?:playbooks|game-plans|schedule-events)(?:\/[^/]+\/(?:plays|rows|groupings|scout-plays)(?:\/[^/]+\/slides)?)?$/
 
+/** Create a workspace-scoped cache for list reads and mutation updates. */
 export function createBreadcrumbCache() {
   const lists = new Map()
   const pending = new Map()
@@ -12,11 +13,13 @@ export function createBreadcrumbCache() {
   const listeners = new Set()
   let version = 0
 
+  // Notify subscribers whenever a cached list or its owning data changes.
   function notify() {
     version += 1
     listeners.forEach((listener) => listener())
   }
 
+  // Patch cached list rows and counts when an API mutation succeeds.
   function apply(path, method, payload, record) {
     const parts = path.split('/').filter(Boolean)
     const creating = method === 'POST' && listPath.test(path)
@@ -89,6 +92,7 @@ export function createBreadcrumbCache() {
       if (lists.has(path)) return { ...lists.get(path) }
       if (!pending.has(path)) {
         const loadList = async () => {
+          // Retry reads that overlapped a mutation so stale responses are not cached.
           const startedAt = version
           const result = await load()
           if (startedAt !== version) return loadList()

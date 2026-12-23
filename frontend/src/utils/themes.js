@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 // Add a new entry here (plus a matching `fieldClass` rule in App.css) to introduce another play theme.
 export const PLAY_THEMES = [
   {
@@ -26,14 +31,17 @@ export const PLAY_THEMES = [
 
 export const DEFAULT_THEME_ID = PLAY_THEMES[0].id
 
+/** Return a supported theme ID, falling back to the default for unknown values. */
 export function normalizeThemeId(id) {
   return PLAY_THEMES.some((theme) => theme.id === id) ? id : DEFAULT_THEME_ID
 }
 
+/** Resolve a theme definition, using the default theme when the ID is unknown. */
 export function getTheme(id) {
   return PLAY_THEMES.find((theme) => theme.id === id) || PLAY_THEMES[0]
 }
 
+/** Return the display label for a theme ID. */
 export function themeLabel(id) {
   return getTheme(id).label
 }

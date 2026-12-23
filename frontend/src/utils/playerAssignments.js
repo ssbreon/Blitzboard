@@ -1,9 +1,16 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { PLAY_PERSPECTIVES } from './playGeometry.js'
 
+/** Return the display label preserved for a player marker. */
 export function assignmentMarkerLabel(marker, index) {
   return marker.label || marker.originalLabel || `Player ${index + 1}`
 }
 
+/** Resolve the team whose assignments apply to the current field perspective. */
 export function assignmentTeam(parentCategory, perspective) {
   if (parentCategory === 'Offense') return 'offense'
   if (parentCategory === 'Defense') return 'defense'
@@ -12,12 +19,14 @@ export function assignmentTeam(parentCategory, perspective) {
   return null
 }
 
+/** Select markers belonging to the active offense or defense. */
 export function assignmentPlayers(markers, parentCategory, perspective) {
   const team = assignmentTeam(parentCategory, perspective)
   if (!team) return []
   return (markers || []).filter((marker) => (marker.team || 'offense') === team)
 }
 
+/** Order the active team's markers first in the assignments panel. */
 export function assignmentPopoverPlayers(markers, parentCategory, perspective) {
   const list = Array.isArray(markers) ? markers : []
   const primaryTeam = assignmentTeam(parentCategory, perspective)
@@ -31,6 +40,7 @@ export function assignmentPopoverPlayers(markers, parentCategory, perspective) {
   return [...primary, ...secondary]
 }
 
+// Store empty assignment values as absent properties to preserve compact records.
 function updatePlayerText(markers, markerId, property, value) {
   return markers.map((marker) => {
     if (marker.id !== markerId) return marker
@@ -41,14 +51,17 @@ function updatePlayerText(markers, markerId, property, value) {
   })
 }
 
+/** Update one marker's player assignment. */
 export function updatePlayerAssignment(markers, markerId, assignment) {
   return updatePlayerText(markers, markerId, 'assignment', assignment)
 }
 
+/** Update one marker's blocking or coverage alignment. */
 export function updatePlayerAlignment(markers, markerId, alignment) {
   return updatePlayerText(markers, markerId, 'alignment', alignment)
 }
 
+/** Update one marker's serialized simulator rules. */
 export function updatePlayerSimulatorRules(markers, markerId, simulatorRules) {
   return updatePlayerText(markers, markerId, 'simulatorRules', simulatorRules)
 }
@@ -523,11 +536,12 @@ export function simulatorRulesForContext({ parentCategory, category, perspective
 export function appendSimulatorRule(currentValue, rule) {
   const existing = typeof currentValue === 'string' ? currentValue.trimEnd() : ''
   if (!existing) return rule
-  const lines = existing.split(/\r?\n/).map((l) => l.trim())
+  const lines = existing.split(/\r?\n/).map((line) => line.trim())
   if (lines.includes(rule)) return existing
   return `${existing}\n${rule}`
 }
 
+// Match parameterized variants by their parameter keys and values.
 function simulatorRuleMatcher(rule) {
   const entry = parseSimulatorRules(rule)[0]
   if (!entry) return () => false
@@ -538,11 +552,13 @@ function simulatorRuleMatcher(rule) {
     && [...variantKeys].every((key) => assigned.params[key]?.toUpperCase() === entry.params[key]?.toUpperCase())
 }
 
+/** Return catalog rules that are already present in a marker's saved text. */
 export function appliedSimulatorRules(currentValue, entries) {
   const assigned = parseSimulatorRules(currentValue)
   return new Set(entries.filter((entry) => assigned.some(simulatorRuleMatcher(entry.rule))).map((entry) => entry.rule))
 }
 
+/** Remove the selected rule while preserving unrelated rule lines. */
 export function removeSimulatorRule(currentValue, rule) {
   if (typeof currentValue !== 'string') return ''
   const matches = simulatorRuleMatcher(rule)
@@ -552,6 +568,7 @@ export function removeSimulatorRule(currentValue, rule) {
   })
 }
 
+/** Split player assignments into printable pages sized for the current sheet. */
 export function assignmentPrintPages(markers, parentCategory, { width, height }) {
   const charactersPerLine = Math.max(12, Math.floor((width - 160) / 8))
   const linesPerPage = Math.max(4, Math.floor((height - 110) / 18))
@@ -577,7 +594,12 @@ export function assignmentPrintPages(markers, parentCategory, { width, height })
         remaining = linesPerPage
       }
       const count = Math.min(lines.length - offset, remaining - 1)
-      rows.push({ id: `${marker.id}-${offset}`, label: assignmentMarkerLabel(marker, index), text: lines.slice(offset, offset + count).join('\n'), continued: offset > 0 })
+      rows.push({
+        id: `${marker.id}-${offset}`,
+        label: assignmentMarkerLabel(marker, index),
+        text: lines.slice(offset, offset + count).join('\n'),
+        continued: offset > 0,
+      })
       offset += count
       remaining -= count + 1
     }
@@ -586,6 +608,7 @@ export function assignmentPrintPages(markers, parentCategory, { width, height })
   return pages
 }
 
+/** Clamp a floating assignments panel position to the visible viewport. */
 export function assignmentPanelPosition(position, panel, viewport) {
   return {
     x: Math.max(12, Math.min(position.x, viewport.width - panel.width - 12)),

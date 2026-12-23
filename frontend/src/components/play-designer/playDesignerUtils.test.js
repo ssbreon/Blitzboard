@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { adjustmentDesign, gameTypeLabel } from './playDesignerUtils.js'

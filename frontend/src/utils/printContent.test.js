@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { appendPrintContentPages, printContentOptions } from './printContent.js'

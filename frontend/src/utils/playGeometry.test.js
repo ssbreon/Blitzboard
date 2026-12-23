@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_FIELD_ZONE, FIELD_ZONES, KICKING_PLAY_CATEGORIES, fieldWindowForPlay, fieldZoneForCategory, fieldZoneOptionDisabled } from './playGeometry.js'

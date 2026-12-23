@@ -1,15 +1,23 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 const HANDLE_SELECTOR = '.dialog-panel > h2, .print-dialog-header, .schedule-dialog-header'
 
+// Read the panel's persisted drag translation from data attributes.
 function getOffset(panel) {
   return { x: Number(panel.dataset.dragX) || 0, y: Number(panel.dataset.dragY) || 0 }
 }
 
+// Apply a translated position while keeping the panel inside the viewport.
 function setOffset(panel, x, y) {
   panel.dataset.dragX = x
   panel.dataset.dragY = y
   panel.style.transform = `translate(${x}px, ${y}px)`
 }
 
+// Clamp a coordinate while handling panels larger than the available range.
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), Math.max(min, max))
 }
@@ -25,6 +33,7 @@ function handlePointerDown(event) {
   if (event.button !== 0) return
   const handle = event.target.closest(HANDLE_SELECTOR)
   if (!handle || event.target.closest('button')) return
+  // Resolve the complete dialog for schedule headers; other headers own their panel.
   const panel = handle.closest('.schedule-dialog') || handle.parentElement
 
   event.preventDefault()
@@ -64,6 +73,7 @@ function handleResize() {
   })
 }
 
+/** Register global pointer and resize handlers for draggable dialog panels. */
 export function enableDraggableDialogs() {
   document.addEventListener('pointerdown', handlePointerDown)
   window.addEventListener('resize', handleResize)

@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 var canvas = document.querySelector("#unity-canvas");
 var buildUrl = "Build";
 var loaderUrl = buildUrl + "/simulator.loader.js";
@@ -14,11 +19,16 @@ var config = {
 var unityInstanceRef = null;
 var pendingMessages = [];
 
+// Translate same-origin browser messages into Unity bridge commands.
 function dispatchToUnity(data) {
   if (!data || typeof data !== "object" || !unityInstanceRef) return;
   switch (data.type) {
     case "LoadPlay":
-      unityInstanceRef.SendMessage("SimulationBridge", "LoadPlay", JSON.stringify(data.payload || {}));
+      unityInstanceRef.SendMessage(
+        "SimulationBridge",
+        "LoadPlay",
+        JSON.stringify(data.payload || {})
+      );
       break;
     case "PlaySimulation":
       unityInstanceRef.SendMessage("SimulationBridge", "PlaySimulation", "");
@@ -45,10 +55,12 @@ function dispatchToUnity(data) {
 }
 
 window.addEventListener("message", (event) => {
+  // Ignore messages from outside this page's origin before they reach Unity.
   if (event.origin !== window.location.origin) return;
   const data = event.data;
   if (!data || typeof data !== "object") return;
   if (!unityInstanceRef) {
+    // Preserve commands received during WebGL startup and replay them once ready.
     pendingMessages.push(data);
     return;
   }

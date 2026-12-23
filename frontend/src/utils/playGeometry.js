@@ -32,6 +32,8 @@ const YARD_NUMBER_BOTTOM_EDGE_FEET = {
   NFL: 36,
 }
 
+/** Return hash-mark positions measured from each sideline. */
+/** Return the horizontal field percentages for each hash mark. */
 export function hashMarkXPositions(fieldOrientation) {
   const feet = HASH_MARK_DISTANCE_FEET[fieldOrientation] || HASH_MARK_DISTANCE_FEET['High School']
   const percent = (feet / FIELD_WIDTH_FEET) * 100
@@ -60,12 +62,15 @@ export const DEFAULT_FIELD_ZONE = 'Green Zone'
 const GOLD_ZONE_CATEGORIES = new Set(['PAT/FG', 'PAT/FG Block'])
 export const KICKING_PLAY_CATEGORIES = ['Kickoff', 'Kickoff Return', 'Punt', 'Punt Return', 'Onside Kick', 'Hands Team']
 
+/** Resolve a category's required field zone or retain its selected zone. */
 export function fieldZoneForCategory(category, fieldZone = DEFAULT_FIELD_ZONE) {
   if (GOLD_ZONE_CATEGORIES.has(category)) return 'Gold Zone'
   if (KICKING_PLAY_CATEGORIES.includes(category)) return DEFAULT_FIELD_ZONE
   return fieldZone || DEFAULT_FIELD_ZONE
 }
 
+/** Disable field-zone options that do not apply to a selected play category. */
+/** Report whether a field-zone option is unavailable for a category. */
 export function fieldZoneOptionDisabled(category, fieldZone) {
   return KICKING_PLAY_CATEGORIES.includes(category) || (GOLD_ZONE_CATEGORIES.has(category) && fieldZone !== 'Gold Zone')
 }
@@ -73,6 +78,8 @@ export function fieldZoneOptionDisabled(category, fieldZone) {
 export const PLAY_PERSPECTIVES = ['Offense on Top', 'Offense on bottom']
 export const DEFAULT_PLAY_PERSPECTIVE = PLAY_PERSPECTIVES[0]
 
+/** Choose the default drawing perspective for a play category. */
+/** Choose the default offense orientation for the selected category. */
 export function defaultPlayPerspective(category) {
   return ['Offense', 'Kickoff', 'Punt', 'PAT/FG', 'Onside Kick'].includes(category)
     ? PLAY_PERSPECTIVES[1]
@@ -115,6 +122,7 @@ const DEEP_BACKFIELD_WINDOW_YARDS = { defenseSide: 20, offenseSide: 15 }
 // Layout space of the formation templates: a 40-yard window with the LOS 25 yards from the defense edge.
 const TEMPLATE_WINDOW = { top: 35, los: 60, yards: 40 }
 
+/** Return the line-of-scrimmage yard for a supported field zone. */
 export function fieldZoneLosYards(fieldZone) {
   return FIELD_ZONE_LOS_YARDS[fieldZone] ?? FIELD_ZONE_LOS_YARDS[DEFAULT_FIELD_ZONE]
 }
@@ -138,6 +146,7 @@ export function fieldWindowForZone(fieldZone, perspective = DEFAULT_PLAY_PERSPEC
   return buildFieldWindow(top, bottom, los, perspective)
 }
 
+// Build a normalized window and convert its line of scrimmage to screen coordinates.
 function buildFieldWindow(top, bottom, los, perspective) {
   const yards = bottom - top
   return { top, bottom, los, yards, losPercent: screenFieldPercent(((los - top) / yards) * 100, perspective) }
@@ -223,6 +232,7 @@ export function endZoneBandsForWindow(window, perspective = DEFAULT_PLAY_PERSPEC
   return bands
 }
 
+/** Return visible goal-line positions as field percentages. */
 export function goalLinePositionsForWindow(window, perspective = DEFAULT_PLAY_PERSPECTIVE) {
   return [0, FIELD_LENGTH_YARDS]
     .filter((yard) => yard >= window.top && yard <= window.bottom)
@@ -254,10 +264,12 @@ export const DRAWING_TOOLS = [
 
 export const EMPTY_DRAWINGS = { block: [], dtb: [], route: [], blitz: [], coverage: [], motion: [], line: [] }
 
+/** Fill any missing drawing collections with empty arrays. */
 export function normalizeDrawings(source) {
   return { ...EMPTY_DRAWINGS, ...(source || {}) }
 }
 
+/** Normalize optional text annotations to an array. */
 export function normalizeTextAnnotations(source) {
   return Array.isArray(source) ? source : []
 }
@@ -277,10 +289,12 @@ export const ZONE_SHAPES = [
 export const DEFAULT_ZONE_FILL = 'transparent'
 export const MIN_ZONE_SIZE = 4
 
+/** Normalize optional field zones to an array. */
 export function normalizeZones(source) {
   return Array.isArray(source) ? source : []
 }
 
+/** Resolve a zone's fill identifier to its CSS color. */
 export function zoneFillColor(zone) {
   return (ZONE_FILLS.find((fill) => fill.id === zone.fill) || ZONE_FILLS.find((fill) => fill.id === DEFAULT_ZONE_FILL)).color
 }
@@ -295,10 +309,12 @@ export function zoneBoxStyle(zone) {
   }
 }
 
+/** Resolve a drawing tool's color from its theme and default color. */
 export function toolColor(tool, theme) {
   return theme.strokeColor || tool.color
 }
 
+/** Resolve a drawing tool's dash pattern, including per-line overrides. */
 export function toolDash(tool, theme, drawing) {
   if (tool.id === 'line') {
     const spacing = Number.isFinite(drawing?.dashSpacing) ? Math.min(20, Math.max(2, drawing.dashSpacing)) : 4
@@ -309,10 +325,12 @@ export function toolDash(tool, theme, drawing) {
   return theme.toolDash && tool.id in theme.toolDash ? theme.toolDash[tool.id] : tool.dash
 }
 
+/** Convert field points into the SVG path command string. */
 export function pathData(points) {
   return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
 }
 
+/** Resolve a drawing's screen anchor while preventing circular dependencies. */
 export function drawingAnchor(drawing, drawings, markers, ancestors = new Set()) {
   if (!drawing) return null
   const identity = `${drawing.type}:${drawing.id}`
@@ -336,6 +354,7 @@ export function drawingAnchor(drawing, drawings, markers, ancestors = new Set())
   return markers.find((marker) => marker.id === drawing.anchorId)
 }
 
+/** Return a drawing's absolute points after resolving its anchor. */
 export function drawingPoints(drawing, drawings, markers) {
   const anchor = drawingAnchor(drawing, drawings, markers)
   if (!anchor) return null
@@ -345,10 +364,12 @@ export function drawingPoints(drawing, drawings, markers) {
   ]
 }
 
+/** Flatten grouped drawing collections and attach each drawing's type. */
 export function flattenDrawings(drawings) {
   return Object.entries(drawings).flatMap(([type, list]) => list.map((drawing) => ({ ...drawing, type })))
 }
 
+/** Collect all drawings that depend directly or indirectly on root IDs. */
 export function drawingIdsWithDependents(drawings, rootIds) {
   const removedIds = new Set(rootIds)
   let changed
@@ -364,6 +385,7 @@ export function drawingIdsWithDependents(drawings, rootIds) {
   return removedIds
 }
 
+/** Remove root drawings and every path anchored to them. */
 export function removeDrawingDependents(drawings, rootIds) {
   const removedIds = drawingIdsWithDependents(drawings, rootIds)
   return Object.fromEntries(Object.entries(drawings).map(([type, list]) => [

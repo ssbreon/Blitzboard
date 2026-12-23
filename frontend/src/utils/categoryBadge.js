@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 const CATEGORY_COLORS = {
   Offense: { hue: 142, saturation: '58%' },
   Defense: { hue: 215, saturation: '72%' },
@@ -22,6 +27,11 @@ const CATEGORY_COLORS = {
 }
 
 export function getCategoryBadgeStyle(category) {
-  const color = CATEGORY_COLORS[category] || (typeof category === 'string' && category.startsWith('Game - ') ? CATEGORY_COLORS.Game : CATEGORY_COLORS['Play Call'])
+  // Game subcategories share the Game color; unknown labels use the neutral play color.
+  const color = CATEGORY_COLORS[category] || (
+    typeof category === 'string' && category.startsWith('Game - ')
+      ? CATEGORY_COLORS.Game
+      : CATEGORY_COLORS['Play Call']
+  )
   return { '--badge-hue': color.hue, '--badge-saturation': color.saturation }
 }

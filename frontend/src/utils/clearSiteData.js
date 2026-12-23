@@ -1,3 +1,9 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
+/** Best-effort removal of site data available to the current browser context. */
 export async function clearSiteData(browser = globalThis) {
   let incomplete = false
 
@@ -5,6 +11,7 @@ export async function clearSiteData(browser = globalThis) {
     try { browser[storageName].clear() } catch { incomplete = true }
   }
 
+  // Expire cookies across likely path and domain scopes; HttpOnly cookies remain inaccessible.
   try {
     const paths = ['/']
     const segments = browser.location.pathname.split('/').filter(Boolean)
@@ -26,6 +33,7 @@ export async function clearSiteData(browser = globalThis) {
     }
   } catch { incomplete = true }
 
+  // Remove cache storage when supported by the browser.
   try {
     if (browser.caches) {
       for (const key of await browser.caches.keys()) {
@@ -34,6 +42,7 @@ export async function clearSiteData(browser = globalThis) {
     }
   } catch { incomplete = true }
 
+  // Unregister service workers when the current browser exposes the API.
   try {
     if (browser.navigator?.serviceWorker) {
       for (const registration of await browser.navigator.serviceWorker.getRegistrations()) {

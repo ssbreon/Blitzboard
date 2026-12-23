@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 export const SCOUTING_TEMPLATE_GROUPS = [
   { id: 'offense', label: 'OFFENSE', unit: 'Offense', templates: [
     { id: 'offense.formation', label: 'Formation' },
@@ -22,10 +27,12 @@ export const SCOUTING_TEMPLATE_GROUPS = [
   ] },
 ]
 
+/** Return the tendency templates available to a unit. */
 export function scoutingTemplatesForUnit(unit) {
   return SCOUTING_TEMPLATE_GROUPS.find((group) => group.unit === unit)?.templates || []
 }
 
+/** Convert saved multiline tendency text into printable rows. */
 export function scoutingTendencyRows(templateId, tendencies) {
   const savedTendencies = typeof tendencies === 'string'
     ? { 'offense.formation': tendencies }

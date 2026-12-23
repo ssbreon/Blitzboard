@@ -1,14 +1,14 @@
+import hashlib
 import json
 import logging
 import os
-import secrets
-import hashlib
 import re
+import secrets
 import threading
-from functools import wraps
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
+from functools import wraps
 from time import time
 from uuid import uuid4
 
@@ -44,6 +44,7 @@ accounts.validate_environment(COSMOS_ENDPOINT)
 
 
 def with_record_status(entity_type, record):
+    """Normalize legacy status fields before returning a stored record."""
     if record is None:
         return None
     if entity_type in {"playbooks", "scoutPlays"}:
@@ -54,11 +55,13 @@ def with_record_status(entity_type, record):
 
 
 def validate_record_status(entity_type, payload):
+    """Reject unsupported record-status values for status-aware entities."""
     if entity_type in STATUS_TYPES and "recordStatus" in payload and payload["recordStatus"] not in ("Active", "Archived"):
         raise accounts.AccountError("VALIDATION_ERROR", "recordStatus must be Active or Archived")
 
 
 def validate_game_plan_result(result, game_date):
+    """Validate the result format and require the game date to be in the past."""
     if not isinstance(result, str):
         raise accounts.AccountError("VALIDATION_ERROR", "Result must be a string")
     try:
@@ -84,6 +87,7 @@ def validate_game_plan_result(result, game_date):
 
 
 def schedule_range(req):
+    """Parse optional inclusive schedule bounds from an HTTP request."""
     bounds = {key: req.params.get(key) for key in ("start", "end")}
     for key, value in bounds.items():
         if value is None:
@@ -100,8 +104,22 @@ def schedule_range(req):
 
 
 class Storage:
+    """Provide Cosmos-backed storage with an in-memory local/test implementation."""
+
     def __init__(self):
-        self.memory = {entity: {} for entity in (*CONTENT_TYPES, "profiles", "workspaces", "memberships", "invitations", "outbox", "invitationChallenges", "searchRateLimits")}
+        self.memory = {
+            entity: {}
+            for entity in (
+                *CONTENT_TYPES,
+                "profiles",
+                "workspaces",
+                "memberships",
+                "invitations",
+                "outbox",
+                "invitationChallenges",
+                "searchRateLimits",
+            )
+        }
         self.usage = {}
         self.lock = threading.RLock()
         self.container = None
@@ -128,7 +146,20 @@ class Storage:
             database = client.get_database_client(COSMOS_DATABASE)
             self.container = database.get_container_client(COSMOS_CONTAINER)
 
-    def list(self, entity_type, parent_id=None, category=None, name_prefix=None, owner_id=None, workspace_id=None, fields=None, parent_ids=None, start=None, end=None):
+    def list(
+        self,
+        entity_type,
+        parent_id=None,
+        category=None,
+        name_prefix=None,
+        owner_id=None,
+        workspace_id=None,
+        fields=None,
+        parent_ids=None,
+        start=None,
+        end=None,
+    ):
+        """List scoped records with optional projection, filters, and date bounds."""
         scope = workspace_id or (request_workspace.get()["id"] if owner_id and request_workspace.get() else None)
         date_field = {"scheduleEvents": "eventDate", "gamePlans": "gameDate"}.get(entity_type)
         if self.container:
@@ -160,16 +191,25 @@ class Storage:
         else:
             records = list(self.memory[entity_type].values())
         workspace = self.get("workspaces", scope) if scope else None
-        records = [with_record_status(entity_type, record) for record in records if (not parent_id or record.get("parentId") == parent_id)
+        records = [
+            with_record_status(entity_type, record)
+            for record in records
+            if (not parent_id or record.get("parentId") == parent_id)
             and (parent_ids is None or record.get("parentId") in parent_ids)
-                and (category is None or record.get("category") == category)
-                and (not name_prefix or (record.get("name") or "").casefold().startswith(name_prefix.casefold()))
-                and (not date_field or not start or (record.get(date_field) or "") >= start)
-                and (not date_field or not end or bool(record.get(date_field)) and record[date_field] <= end)
-                and (accounts.belongs(record, workspace) if workspace else (not scope and (not owner_id or record.get("ownerId") == owner_id)))]
+            and (category is None or record.get("category") == category)
+            and (not name_prefix or (record.get("name") or "").casefold().startswith(name_prefix.casefold()))
+            and (not date_field or not start or (record.get(date_field) or "") >= start)
+            and (not date_field or not end or bool(record.get(date_field)) and record[date_field] <= end)
+            and (
+                accounts.belongs(record, workspace)
+                if workspace
+                else (not scope and (not owner_id or record.get("ownerId") == owner_id))
+            )
+        ]
         return [{key: record[key] for key in fields if key in record} for record in records] if fields else records
 
     def get(self, entity_type, item_id):
+        """Return a record from the configured backend, or None if absent."""
         if self.container:
             try:
                 return with_record_status(entity_type, self.container.read_item(item=item_id, partition_key=entity_type))
@@ -178,6 +218,7 @@ class Storage:
         return with_record_status(entity_type, self.memory[entity_type].get(item_id))
 
     def save(self, entity_type, record):
+        """Create or replace a record and preserve optimistic-concurrency errors."""
         record["entityType"] = entity_type
         record["partitionKey"] = entity_type
         if self.container:
@@ -205,6 +246,7 @@ class Storage:
         return record
 
     def delete(self, entity_type, item_id):
+        """Delete a record and update workspace usage when it consumes capacity."""
         workspace = request_workspace.get()
         record = self.get(entity_type, item_id)
         counted = workspace and entity_type in accounts.LIMITS and record is not None
@@ -220,6 +262,7 @@ class Storage:
             self.adjust_usage(workspace, entity_type, -1)
 
     def usage_counts(self, workspace):
+        """Reconcile and return the usage ledger for a workspace."""
         workspace_id = workspace["id"]
         counts = accounts.count_usage(self, workspace)
         if self.container:
@@ -236,6 +279,7 @@ class Storage:
         return self.usage[workspace_id]
 
     def adjust_usage(self, workspace, entity_type, delta):
+        """Apply a usage delta after enforcing the configured content limit."""
         ledger = self.usage_counts(workspace)
         current = ledger["counts"].get(entity_type, 0)
         limit = accounts.limits_for_workspace(workspace)[entity_type]
@@ -246,6 +290,7 @@ class Storage:
             self.container.replace_item(item="usage", body=ledger, etag=ledger["_etag"], match_condition=MatchConditions.IfNotModified)
 
     def delete_tree(self, entity_type, item_id):
+        """Delete a record and all descendants within the active workspace."""
         child_type = {"playbooks": "plays", "plays": "slides", "gamePlans": "scoutPlays", "scoutPlays": "slides"}.get(entity_type)
         if child_type:
             for child in self.list(child_type, parent_id=item_id, workspace_id=request_workspace.get()["id"]):
@@ -253,6 +298,7 @@ class Storage:
         self.delete(entity_type, item_id)
 
     def claim_legacy_records(self, owner_id):
+        """Assign owner IDs to legacy personal records that predate workspaces."""
         for entity_type in CONTENT_TYPES:
             if self.container:
                 records = self.container.query_items(
@@ -269,6 +315,7 @@ class Storage:
 
     @contextmanager
     def guard(self, scope):
+        """Serialize local work and use a distributed lease when Cosmos is active."""
         with self.lock:
             if not self.container:
                 yield
@@ -291,6 +338,7 @@ if AUTH_MODE == "development":
 
 
 def response(payload, status=200):
+    """Build the API's standard JSON response with security headers."""
     return func.HttpResponse(
         json.dumps(payload),
         status_code=status,
@@ -300,6 +348,7 @@ def response(payload, status=200):
 
 
 def cors_response(handler):
+    """Wrap an HTTP handler with safe error conversion and origin filtering."""
     @wraps(handler)
     def wrapped(req):
         try:
@@ -349,6 +398,7 @@ def cors_response(handler):
 
 
 def check_search_rate(user_id):
+    """Atomically enforce the per-user search request window."""
     timestamp = time()
     window = int(timestamp // SEARCH_WINDOW_SECONDS)
     counter_id = hashlib.sha256(user_id.encode()).hexdigest()
@@ -364,6 +414,7 @@ def check_search_rate(user_id):
 
 
 def body(req):
+    """Parse a JSON object request body, returning an empty object when absent."""
     try:
         payload = req.get_json()
     except ValueError:
@@ -388,6 +439,7 @@ def forbidden():
 
 
 def authenticate_request(req):
+    """Authenticate the request using the configured Entra or development mode."""
     if AUTH_MODE == "entra":
         try:
             return authentication.authenticate_entra(req.headers), None
@@ -414,12 +466,14 @@ def authenticate_request(req):
 
 
 def with_child_count(record, entity_type, owner_id):
+    """Attach the current child-record count to a parent record."""
     record = dict(record)
     record["playCount"] = len(storage.list(entity_type, record["id"], owner_id=owner_id))
     return record
 
 
 def with_owner_name(record):
+    """Resolve an owner's display name for grid responses."""
     profile = storage.get("profiles", record.get("ownerId")) or {}
     return {**record, "ownerName": profile.get("name") or record.get("ownerId", "")}
 
@@ -428,6 +482,7 @@ PAGED_TYPES = {"plays", "playGroupings", "scoutPlays"}
 
 
 def paged_siblings(entity_type, parent_id):
+    """Load and order the page-bearing siblings for a parent record."""
     workspace_id = request_workspace.get()["id"]
     if entity_type in {"plays", "playGroupings"}:
         records = storage.list("plays", parent_id, workspace_id=workspace_id)
@@ -439,6 +494,7 @@ def paged_siblings(entity_type, parent_id):
 
 
 def renumber_pages(entity_type, records):
+    """Persist contiguous page numbers for records in their current order."""
     for index, record in enumerate(records, start=1):
         if record.get("page") != index:
             record["page"] = index
@@ -447,6 +503,7 @@ def renumber_pages(entity_type, records):
 
 
 def list_paged(entity_type, parent_id, category, name_prefix):
+    """Return ordered sibling records after category and name-prefix filtering."""
     records = renumber_pages(entity_type, paged_siblings(entity_type, parent_id))
     return [with_owner_name(record) for record in records if record.get("entityType") == entity_type
             if (category is None or record.get("category") == category)
@@ -454,6 +511,7 @@ def list_paged(entity_type, parent_id, category, name_prefix):
 
 
 def without_grid_only_fields(record, preserve_theme=False):
+    """Remove metadata omitted from compact grid results."""
     omitted = {"createdAt"}
     if not preserve_theme:
         omitted.add("theme")
@@ -461,6 +519,7 @@ def without_grid_only_fields(record, preserve_theme=False):
 
 
 def list_playbook_rows(parent_id, name_prefix, summary=False):
+    """Return ordered playbook rows, optionally without heavy design payloads."""
     records = renumber_pages("plays", paged_siblings("plays", parent_id))
     rows = [with_owner_name({**record, **({"rowType": "grouping"} if record.get("entityType") == "playGroupings" else {})})
             for record in records
@@ -479,6 +538,7 @@ def list_playbook_rows(parent_id, name_prefix, summary=False):
 
 
 def reorder_pages(entity_type, parent_id, payload):
+    """Validate a complete sibling order and persist its updated page numbers."""
     ids = payload.get("ids")
     records = {record["id"]: record for record in paged_siblings(entity_type, parent_id)}
     if not isinstance(ids, list) or len(ids) != len(records) or set(ids) != set(records):
@@ -488,9 +548,14 @@ def reorder_pages(entity_type, parent_id, payload):
 
 
 def practice_event_ids(record):
+    """Normalize current and legacy Practice links into a unique ID list."""
     if "practiceEventIds" in record:
         event_ids = record["practiceEventIds"]
-        if not isinstance(event_ids, list) or any(not isinstance(item, str) or not item for item in event_ids) or len(set(event_ids)) != len(event_ids):
+        if (
+            not isinstance(event_ids, list)
+            or any(not isinstance(item, str) or not item for item in event_ids)
+            or len(set(event_ids)) != len(event_ids)
+        ):
             raise accounts.AccountError("VALIDATION_ERROR", "practiceEventIds must be a list of unique Practice event IDs")
         return event_ids
     event_id = record.get("practiceEventId")
@@ -502,6 +567,7 @@ def practice_event_ids(record):
 
 
 def validate_preparation_links(entity_type, record):
+    """Validate cross-links between schedule events, game plans, and playbooks."""
     workspace = request_workspace.get()
     if entity_type == "scheduleEvents":
         links = record.get("gamePlanIds", [])
@@ -530,6 +596,7 @@ def validate_preparation_links(entity_type, record):
 
 
 def create_record(entity_type, payload, owner_id, parent_id=None):
+    """Validate and create a workspace-scoped record, including usage accounting."""
     validate_record_status(entity_type, payload)
     if entity_type == "gamePlans" and "result" in payload:
         validate_game_plan_result(payload["result"], payload.get("gameDate"))
@@ -557,6 +624,7 @@ def create_record(entity_type, payload, owner_id, parent_id=None):
 
 
 def update_record(entity_type, item_id, payload):
+    """Validate and persist a record update, enforcing ETags where required."""
     validate_record_status(entity_type, payload)
     record = storage.get(entity_type, item_id)
     if record is None:
@@ -572,7 +640,10 @@ def update_record(entity_type, item_id, payload):
             raise accounts.AccountError("RECORD_CHANGED", "This record has been changed by another person or process. Your changes have not been saved. Reopen the record to load the latest version before trying again.", 412)
         record["_etag"] = expected_etag
     was_counted = entity_type == "playbooks" and not record.get("gameCardId")
-    immutable_fields = {"id", "ownerId", "workspaceId", "createdBy", "parentId", "entityType", "partitionKey", "createdAt", "page", "_etag", "_rid", "_self", "_ts", "_attachments"}
+    immutable_fields = {
+        "id", "ownerId", "workspaceId", "createdBy", "parentId", "entityType",
+        "partitionKey", "createdAt", "page", "_etag", "_rid", "_self", "_ts", "_attachments",
+    }
     record.update({key: value for key, value in payload.items()
                    if key not in immutable_fields and not (entity_type in {"playbooks", "scoutPlays"} and key == "workflowStatus")})
     record["updatedAt"] = now()
@@ -585,6 +656,7 @@ def update_record(entity_type, item_id, payload):
 
 
 def validate_schedule_event(payload, partial=False):
+    """Return a validation message for invalid schedule-event fields, if any."""
     allowed_types = {"Practice", "Film Review", "Team Meeting", "Team Meal", "Other"}
     allowed_dresses = {"Full Pads", "Half Pads", "Uppers", "Helmets"}
     if not partial and not {"name", "eventType", "eventDate"}.issubset(payload):
@@ -613,13 +685,18 @@ def validate_schedule_event(payload, partial=False):
 @app.route(route="{*path}", methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"])
 @cors_response
 def api(req: func.HttpRequest) -> func.HttpResponse:
+    """Authenticate, scope, and dispatch an incoming API request."""
     path = (req.route_params.get("path") or "").strip("/").split("/")
     if req.method == "OPTIONS" or (path == ["health"] and req.method == "GET"):
         return dispatch(req, None, None, None)
     user, auth_error = authenticate_request(req)
     if auth_error:
         return auth_error
-    search_term = req.params.get("q") if path == ["search"] else req.params.get("namePrefix") if path[0] in {"playbooks", "game-plans"} else None
+    search_term = (
+        req.params.get("q")
+        if path == ["search"]
+        else req.params.get("namePrefix") if path[0] in {"playbooks", "game-plans"} else None
+    )
     search_request = req.method == "GET" and (path == ["search"] or bool(search_term))
     if search_request and (not isinstance(search_term, (str, type(None))) or len(search_term or "") > SEARCH_MAX_LENGTH):
         return response({"error": {"code": "VALIDATION_ERROR", "message": f"Search text must be at most {SEARCH_MAX_LENGTH} characters"}}, 400)
@@ -627,6 +704,7 @@ def api(req: func.HttpRequest) -> func.HttpResponse:
         accounts.ensure_user(storage, user)
         accounts.bootstrap_configured_product_owner(storage, user)
         if search_request:
+            # Rate-limit before running search queries under the user-scoped guard.
             with storage.guard("user:" + user["userId"]):
                 limited = check_search_rate(user["userId"])
                 if limited is not None:
@@ -661,6 +739,7 @@ def api(req: func.HttpRequest) -> func.HttpResponse:
 
 
 def dispatch(req, user, workspace, role):
+    """Route an authenticated request to its global or workspace handler."""
     if req.method == "OPTIONS":
         return func.HttpResponse(status_code=204, headers={
             "Access-Control-Allow-Origin": "*",

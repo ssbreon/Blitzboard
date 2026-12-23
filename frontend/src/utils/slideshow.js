@@ -1,3 +1,9 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
+/** Load the rows to present, expanding installed plays in their saved order. */
 export async function loadSlideshowRows(api, collection) {
   if (collection.kind === 'scoutPlay') {
     return [await api.getScoutPlay(collection.parentId, collection.id)]
@@ -17,12 +23,14 @@ export async function loadSlideshowRows(api, collection) {
   })
   const groupings = items.filter((item) => item.rowType === 'grouping')
   const groupingIds = new Set(groupings.map((item) => item.id))
+  // Place selected installs under their saved group, then append ungrouped plays.
   return [
     ...groupings.flatMap((grouping) => plays.filter((play) => play.installGroupingId === grouping.id)),
     ...plays.filter((play) => !groupingIds.has(play.installGroupingId)),
   ]
 }
 
+/** Load a complete play and its adjustment slides for presentation. */
 export async function loadSlideshowDetails(api, collection, row) {
   if (collection.kind === 'scoutPlay') {
     return { play: row, adjustments: [] }

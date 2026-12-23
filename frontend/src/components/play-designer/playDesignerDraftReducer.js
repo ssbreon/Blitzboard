@@ -1,7 +1,14 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
+// Serialize values for structural comparisons in dirty-state checks.
 function stableValue(value) {
   return JSON.stringify(value)
 }
 
+/** Create the initial saved and editable state for the play designer. */
 export function createPlayDesignerDraftState({
   name,
   design,
@@ -25,6 +32,7 @@ export function createPlayDesignerDraftState({
   }
 }
 
+/** Compare the active design with the saved design baseline. */
 export function playDesignerDraftDesignIsDirty(state) {
   if (!state.savedActiveDesign) return true
   return Object.keys(state.currentDesign).some((key) => (
@@ -32,10 +40,12 @@ export function playDesignerDraftDesignIsDirty(state) {
   ))
 }
 
+/** Compare the current scouting tendency rows with their saved baseline. */
 export function playDesignerScoutingTendenciesIsDirty(state) {
   return stableValue(state.scoutingTendencies) !== stableValue(state.savedScoutingTendencies)
 }
 
+/** Include the active name or adjustment title in the dirty-state result. */
 export function playDesignerDraftIsDirty(state) {
   if (state.activeSlideId) {
     return playDesignerDraftDesignIsDirty(state)
@@ -47,6 +57,7 @@ export function playDesignerDraftIsDirty(state) {
     || playDesignerScoutingTendenciesIsDirty(state)
 }
 
+/** Apply one explicit play-designer state transition without mutating state. */
 export function playDesignerDraftReducer(state, action) {
   switch (action.type) {
     case 'SET_DESIGN_FIELD':

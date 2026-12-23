@@ -19,10 +19,13 @@ CONTENT_TYPES = {image_format: content_type for content_type, image_format in FO
 
 
 class StorageUnavailable(Exception):
+    """Raised when no supported team-logo storage configuration is available."""
+
     pass
 
 
 def validate_logo(data, content_type):
+    """Validate, orient, resize, and normalize an uploaded team logo."""
     if not isinstance(data, bytes) or not data:
         raise ValueError("Choose a non-empty PNG, JPEG, or WebP image")
     if len(data) > MAX_LOGO_BYTES:
@@ -33,6 +36,7 @@ def validate_logo(data, content_type):
         raise ValueError("Choose a PNG, JPEG, or WebP image")
 
     try:
+        # Verify the original bytes before reopening the image for normalization.
         with Image.open(io.BytesIO(data)) as source:
             if source.format != expected_format:
                 raise ValueError("The image content does not match its file type")
@@ -68,6 +72,7 @@ def validate_logo(data, content_type):
 
 
 def _service_client():
+    """Create a blob client from deployment settings or local emulator config."""
     connection_string = os.getenv("BLOB_STORAGE_CONNECTION_STRING")
     if connection_string:
         return BlobServiceClient.from_connection_string(connection_string)
@@ -78,7 +83,11 @@ def _service_client():
 
     if os.getenv("APP_ENVIRONMENT", "").lower() == "local":
         local_storage_connection = os.getenv("AzureWebJobsStorage", "")
-        if "UseDevelopmentStorage=true" in local_storage_connection or "BlobEndpoint=http://127.0.0.1" in local_storage_connection or "BlobEndpoint=http://localhost" in local_storage_connection:
+        if (
+            "UseDevelopmentStorage=true" in local_storage_connection
+            or "BlobEndpoint=http://127.0.0.1" in local_storage_connection
+            or "BlobEndpoint=http://localhost" in local_storage_connection
+        ):
             return BlobServiceClient.from_connection_string(local_storage_connection)
         account_key = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUz7gAD+v5M="
         endpoint = os.getenv("AZURITE_BLOB_ENDPOINT", "http://127.0.0.1:10000/devstoreaccount1")
@@ -92,11 +101,13 @@ def _service_client():
 
 
 def _container_client():
+    """Return the configured container used for team-logo blobs."""
     container_name = os.getenv("BLOB_STORAGE_CONTAINER", "team-logos")
     return _service_client().get_container_client(container_name)
 
 
 def _ensure_local_container(container):
+    """Create the logo container when running against local blob storage."""
     if os.getenv("APP_ENVIRONMENT", "").lower() == "local":
         try:
             container.create_container()
@@ -105,6 +116,7 @@ def _ensure_local_container(container):
 
 
 def upload_logo(workspace_id, data, content_type):
+    """Replace the workspace's logo with validated image data."""
     container = _container_client()
     _ensure_local_container(container)
     blob = container.get_blob_client(f"{workspace_id}/logo")
@@ -116,6 +128,7 @@ def upload_logo(workspace_id, data, content_type):
 
 
 def read_logo(workspace_id):
+    """Return logo bytes and content type, or None when no logo is stored."""
     blob = _container_client().get_blob_client(f"{workspace_id}/logo")
     try:
         properties = blob.get_blob_properties()
@@ -125,6 +138,7 @@ def read_logo(workspace_id):
 
 
 def delete_logo(workspace_id):
+    """Delete a workspace logo, treating an already-missing blob as success."""
     blob = _container_client().get_blob_client(f"{workspace_id}/logo")
     try:
         blob.delete_blob()

@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 
 
 class Permission(Enum):
+    """Capabilities granted to workspace roles and checked by API routes."""
+
     PLAY_READ = "play.read"
     PLAY_WRITE = "play.write"
     PLAY_DELETE = "play.delete"
@@ -57,10 +59,12 @@ CONTENT_ROUTE_PERMISSIONS = MappingProxyType({
 
 
 def has_permission(role, permission):
+    """Return whether a supported role grants the requested capability."""
     return isinstance(role, str) and isinstance(permission, Permission) and permission in ROLE_PERMISSIONS.get(role, frozenset())
 
 
 def require_permission(workspace, role, permission):
+    """Enforce role access together with the workspace's read/write entitlement."""
     if not has_permission(role, permission):
         raise AccountError("FORBIDDEN", "You do not have permission to perform this action", 403)
     if permission in READ_PERMISSIONS:
@@ -71,6 +75,7 @@ def require_permission(workspace, role, permission):
 
 
 def content_permission(path, method):
+    """Resolve a content route and HTTP method to its required permission."""
     permissions = CONTENT_ROUTE_PERMISSIONS.get(path[0])
     if permissions is None or method not in {"GET", "POST", "PATCH", "DELETE"}:
         raise AccountError("FORBIDDEN", "This content operation is not supported", 403)
@@ -78,11 +83,13 @@ def content_permission(path, method):
 
 
 def effective_permissions(workspace, role):
+    """Return role permissions that remain available under the workspace plan."""
     readable, writable = can_read(workspace), can_edit(workspace)
-    return frozenset(permission for permission in ROLE_PERMISSIONS.get(role, frozenset())
-                     if (readable if permission in READ_PERMISSIONS else writable))
-
-
+    return frozenset(
+        permission
+        for permission in ROLE_PERMISSIONS.get(role, frozenset())
+        if (readable if permission in READ_PERMISSIONS else writable)
+    )
 DEFAULT_LIMITS = {"playbooks": 100, "gamePlans": 100, "plays": 5000, "scoutPlays": 5000}
 FREE_LIMITS = {"playbooks": 5, "gamePlans": 15, "plays": 500, "scoutPlays": 500}
 TEAM_SEAT_LIMIT = 20
@@ -98,6 +105,7 @@ DEFAULT_PREFERENCES = {"theme": "color", "fieldOrientation": "High School", "gam
 
 
 def load_limits(environ=None):
+    """Load per-entity limits, rejecting configured values that are not integers."""
     environ = os.environ if environ is None else environ
     limits = {}
     for entity, setting in LIMIT_SETTINGS.items():
@@ -120,6 +128,7 @@ TEAM_LIMITS = {"playbooks": None, "gamePlans": None, "plays": None, "scoutPlays"
 
 
 def limits_for_workspace(workspace):
+    """Select the content limits associated with a workspace's subscription."""
     plan = workspace.get("subscription", {}).get("kind", workspace["kind"])
     if plan == "free":
         return FREE_LIMITS
@@ -127,6 +136,7 @@ def limits_for_workspace(workspace):
 
 
 def count_usage(storage, workspace):
+    """Count records that consume capacity for the supplied workspace."""
     workspace_id = workspace["id"]
     return {
         entity: len([
@@ -138,6 +148,8 @@ def count_usage(storage, workspace):
 
 
 class AccountError(Exception):
+    """API error carrying a stable response code and HTTP status."""
+
     def __init__(self, code, message, status=400):
         super().__init__(message)
         self.code = code
@@ -145,6 +157,7 @@ class AccountError(Exception):
 
 
 def timestamp():
+    """Return the current UTC time as an aware datetime."""
     return datetime.now(timezone.utc)
 
 
@@ -153,6 +166,7 @@ def parse_date(value):
 
 
 def add_months(value, count):
+    """Add calendar months while clamping the day to the destination month."""
     month_index = value.year * 12 + value.month - 1 + count
     year, month = divmod(month_index, 12)
     month += 1
@@ -172,6 +186,7 @@ def is_mock():
 
 
 def local_invite_capture():
+    """Report whether invitation email should be captured in an isolated local run."""
     local = os.getenv("APP_ENVIRONMENT", "").lower() in {"local", "test"}
     deployed = bool(os.getenv("WEBSITE_SITE_NAME") or os.getenv("WEBSITE_INSTANCE_ID"))
     return not deployed and (os.getenv("AUTH_MODE", "").lower() == "development" or
@@ -179,6 +194,7 @@ def local_invite_capture():
 
 
 def validate_environment(endpoint=None):
+    """Reject mock billing or development authentication in deployed environments."""
     from urllib.parse import urlparse
 
     development = os.getenv("AUTH_MODE") == "development"
@@ -191,6 +207,7 @@ def validate_environment(endpoint=None):
 
 
 def new_subscription(kind, fixture=False):
+    """Create the initial subscription record for a plan or local fixture."""
     if kind == "free":
         return {
             "status": "free", "interval": None, "source": "free", "periodEndsAt": None,
@@ -210,6 +227,7 @@ def new_subscription(kind, fixture=False):
 
 
 def ensure_user(storage, identity):
+    """Ensure the profile and initial workspace records exist for an identity."""
     user_id = identity["userId"]
     profile = storage.get("profiles", user_id)
     initialized = False
@@ -232,6 +250,7 @@ def ensure_user(storage, identity):
 
 
 def _ensure_user_records(storage, identity):
+    """Create or repair identity records while the caller holds the user guard."""
     user_id = identity["userId"]
     profile = storage.get("profiles", user_id)
     if profile is None:
@@ -281,14 +300,22 @@ def _ensure_user_records(storage, identity):
 
 
 def is_product_owner(identity):
+    """Check tenant-scoped object IDs or verified allowlisted emails for owner access."""
     if os.getenv("AUTH_MODE", "").lower() != "entra" or not isinstance(identity, dict):
         return False
     external = identity.get("externalIdentity", {})
     tenant_id = os.getenv("ENTRA_TENANT_ID", "").strip().casefold()
-    if (not tenant_id or not isinstance(external, dict)
-            or str(external.get("tenantId", "")).casefold() != tenant_id):
+    if (
+        not tenant_id
+        or not isinstance(external, dict)
+        or str(external.get("tenantId", "")).casefold() != tenant_id
+    ):
         return False
-    object_ids = {value.strip().casefold() for value in os.getenv("PRODUCT_OWNER_OBJECT_IDS", "").split(",") if value.strip()}
+    object_ids = {
+        value.strip().casefold()
+        for value in os.getenv("PRODUCT_OWNER_OBJECT_IDS", "").split(",")
+        if value.strip()
+    }
     object_id = os.getenv("PRODUCT_OWNER_OBJECT_ID", "").strip().casefold()
     if object_id:
         object_ids.add(object_id)
@@ -300,6 +327,7 @@ def is_product_owner(identity):
 
 
 def early_access_enabled(workspace):
+    """Support both current and legacy Early Access workspace flags."""
     return workspace.get("earlyAccessEnabled") is True or workspace.get("alphaEnabled") is True
 
 
@@ -308,14 +336,18 @@ def _create_product_owner(storage, user_id, workspace_name):
 
 
 def _create_early_access_team(storage, user_id, workspace_name, approved_by):
+    """Create the initial Early Access Team and Owner membership atomically."""
     if not isinstance(user_id, str) or not user_id or storage.get("profiles", user_id) is None:
         raise AccountError("USER_NOT_FOUND", "The signed-in user profile must exist before Product Owner bootstrap", 404)
     if not isinstance(workspace_name, str) or not 1 <= len(workspace_name.strip()) <= 120:
         raise AccountError("VALIDATION_ERROR", "A Team workspace name is required (maximum 120 characters)")
     with storage.guard("early-access-team:" + user_id):
-        existing_teams = [member for member in storage.list("memberships")
-                          if member["userId"] == user_id
-                          and (storage.get("workspaces", member["workspaceId"]) or {}).get("kind") == "team"]
+        existing_teams = [
+            member
+            for member in storage.list("memberships")
+            if member["userId"] == user_id
+            and (storage.get("workspaces", member["workspaceId"]) or {}).get("kind") == "team"
+        ]
         if existing_teams:
             if len(existing_teams) == 1:
                 member = existing_teams[0]
@@ -343,8 +375,11 @@ def _create_early_access_team(storage, user_id, workspace_name, approved_by):
                 "createdAt": timestamp().isoformat(),
             }
             storage.save("workspaces", workspace)
-        elif (workspace.get("kind") != "team" or workspace.get("ownerId") != user_id
-                or not early_access_enabled(workspace)):
+        elif (
+            workspace.get("kind") != "team"
+            or workspace.get("ownerId") != user_id
+            or not early_access_enabled(workspace)
+        ):
             raise AccountError("PRODUCT_OWNER_BOOTSTRAP_CONFLICT", "The deterministic Early Access workspace ID is already in use", 409)
         member_id = membership_id(user_id, workspace_id)
         member = storage.get("memberships", member_id)
@@ -359,14 +394,19 @@ def _create_early_access_team(storage, user_id, workspace_name, approved_by):
 
 
 def bootstrap_product_owner(storage, user_id, workspace_name="Blitzboard Founding Team"):
+    """Bootstrap a Product Owner only in a local or test Entra environment."""
     deployed = bool(os.getenv("WEBSITE_SITE_NAME") or os.getenv("WEBSITE_INSTANCE_ID"))
-    if (os.getenv("AUTH_MODE", "").lower() != "entra" or deployed
-            or os.getenv("APP_ENVIRONMENT", "").lower() not in {"local", "test"}):
+    if (
+        os.getenv("AUTH_MODE", "").lower() != "entra"
+        or deployed
+        or os.getenv("APP_ENVIRONMENT", "").lower() not in {"local", "test"}
+    ):
         raise AccountError("PRODUCT_OWNER_BOOTSTRAP_LOCAL_ONLY", "Product Owner bootstrap is restricted to local Entra testing", 403)
     return _create_product_owner(storage, user_id, workspace_name)
 
 
 def bootstrap_configured_product_owner(storage, identity):
+    """Create the configured owner's local Early Access Team when eligible."""
     if not is_product_owner(identity):
         return None
     user_id = identity.get("userId")
@@ -383,14 +423,20 @@ def bootstrap_configured_product_owner(storage, identity):
 
 
 def entra_workspace_allowed(workspace, member, user_id):
+    """Check whether an Entra identity may enter this workspace during Early Access."""
     if early_access_enabled(workspace):
         return True
     subscription = workspace.get("subscription", {})
-    return (workspace.get("kind") == "individual" and workspace.get("ownerId") == user_id
-            and member.get("role") == "owner" and subscription.get("kind") == "free")
+    return (
+        workspace.get("kind") == "individual"
+        and workspace.get("ownerId") == user_id
+        and member.get("role") == "owner"
+        and subscription.get("kind") == "free"
+    )
 
 
 def accessible(storage, user_id):
+    """List the supported workspaces the user is currently allowed to access."""
     result = []
     for member in storage.list("memberships"):
         if member["userId"] == user_id and isinstance(member.get("role"), str) and member["role"] in ROLE_PERMISSIONS:
@@ -404,6 +450,7 @@ def accessible(storage, user_id):
 
 
 def select_workspace(storage, identity, requested=None):
+    """Resolve the requested workspace or choose the user's default accessible one."""
     entra_mode = os.getenv("AUTH_MODE", "").lower() == "entra"
     if entra_mode and not requested:
         available = []
@@ -436,6 +483,7 @@ def select_workspace(storage, identity, requested=None):
 
 
 def can_edit(workspace):
+    """Determine whether a subscription currently permits workspace edits."""
     if early_access_enabled(workspace):
         return True
     subscription = workspace["subscription"]
@@ -455,6 +503,7 @@ def can_edit(workspace):
 
 
 def retention_deadline(workspace):
+    """Return the end of the read-only content-retention window, if applicable."""
     if can_edit(workspace):
         return None
     subscription = workspace["subscription"]
@@ -465,17 +514,20 @@ def retention_deadline(workspace):
 
 
 def can_read(workspace):
+    """Check whether retained content is still available for reading."""
     deadline = retention_deadline(workspace)
     return deadline is None or timestamp() < deadline
 
 
 def belongs(record, workspace):
+    """Check workspace ownership, including legacy personal records."""
     if record.get("workspaceId"):
         return record["workspaceId"] == workspace["id"]
     return workspace["kind"] == "individual" and record.get("ownerId") == workspace["ownerId"]
 
 
 def summary(storage, workspace, role):
+    """Build the workspace payload exposed to the signed-in client."""
     subscription = dict(workspace["subscription"])
     writable = can_edit(workspace)
     permissions = effective_permissions(workspace, role)
@@ -508,6 +560,7 @@ def summary(storage, workspace, role):
 
 
 def enter_workspace(storage, workspace):
+    """Start the trial clock the first time a user enters the workspace."""
     subscription = workspace["subscription"]
     if subscription["status"] == "trialing" and not subscription.get("trialStartedAt"):
         current = timestamp()
@@ -517,6 +570,7 @@ def enter_workspace(storage, workspace):
 
 
 def validate_preferences(payload):
+    """Filter and validate supported user preference fields."""
     allowed = {}
     if "gameType" in payload:
         if payload["gameType"] not in SUPPORTED_GAME_TYPES:
@@ -542,6 +596,7 @@ def validate_preferences(payload):
 
 
 def validate_suggestion_lists(payload):
+    """Validate suggestion categories and return trimmed, unique values."""
     fields = {"location", "period", "offFormation", "offPlay", "defFront", "defStunt", "defCoverage"}
     if not isinstance(payload, dict) or set(payload) - fields:
         raise AccountError("VALIDATION_ERROR", "Suggestion lists contain an unsupported field")
@@ -556,6 +611,7 @@ def validate_suggestion_lists(payload):
 
 
 def load_default_suggestion_lists():
+    """Load the checked-in defaults from either supported repository layout."""
     module_directory = Path(__file__).resolve().parent
     candidates = (
         module_directory / "Data" / "default-suggestion-lists.json",
@@ -572,6 +628,7 @@ DEFAULT_SUGGESTION_LISTS = load_default_suggestion_lists()
 
 
 def validate_scouting_tendencies(value):
+    """Normalize legacy scouting text and validate configured template values."""
     template_ids = {
         "offense.formation", "offense.down-distance", "offense.field-position", "offense.game-situation", "offense.concepts",
         "defense.fronts", "defense.down-distance", "defense.field-position", "defense.game-situation", "defense.coverages-pressures",
@@ -587,11 +644,18 @@ def validate_scouting_tendencies(value):
 
 
 def pending_invites(storage, workspace_id):
-    return [invite for invite in storage.list("invitations") if invite["workspaceId"] == workspace_id
-            and invite["status"] == "pending" and timestamp() < parse_date(invite["expiresAt"])]
+    """Return unexpired invitations that still reserve workspace seats."""
+    return [
+        invite
+        for invite in storage.list("invitations")
+        if invite["workspaceId"] == workspace_id
+        and invite["status"] == "pending"
+        and timestamp() < parse_date(invite["expiresAt"])
+    ]
 
 
 def outbox_cipher():
+    """Create the cipher used to protect invitation payloads in storage."""
     from cryptography.fernet import Fernet
     key = os.getenv("EMAIL_OUTBOX_KEY")
     if not key and local_invite_capture():
@@ -604,6 +668,7 @@ def outbox_cipher():
 
 
 def send_transactional_email(email, subject, text, idempotency_key, category_name):
+    """Send email through the configured provider and translate provider failures."""
     api_key = os.getenv("RESEND_API_KEY", "").strip()
     sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
     if not api_key or not sender:
@@ -627,6 +692,7 @@ def send_transactional_email(email, subject, text, idempotency_key, category_nam
 
 
 def send_invitation_verification(email, code, request_id):
+    """Send a short-lived verification code for invitation acceptance."""
     send_transactional_email(
         email, "Your Blitzboard invitation verification code",
         f"Your Blitzboard verification code is {code}. It expires in 10 minutes. If you did not request it, ignore this email.",
@@ -635,6 +701,7 @@ def send_invitation_verification(email, code, request_id):
 
 
 def send_invitation_email(payload, request_id):
+    """Format and send an invitation message using its idempotency key."""
     invitation_text = ("You have been invited to create your own Early Access Team on Blitzboard Studio as its Owner."
                        if payload.get("role") == "owner" else f"You have been invited to join {payload['teamName']} on Blitzboard Studio as a Coach.")
     text = (f"{invitation_text}\n\n"
@@ -645,6 +712,7 @@ def send_invitation_email(payload, request_id):
 
 
 def invitation_delivery_mode():
+    """Resolve the configured invitation delivery mode for this environment."""
     configured = os.getenv("INVITATION_DELIVERY_MODE", "").strip().lower()
     if not configured:
         return "capture" if local_invite_capture() else "manual"
@@ -654,15 +722,19 @@ def invitation_delivery_mode():
 
 
 def deliver_invitation(storage, invite, message):
+    """Decrypt, validate, and deliver an outbox message for its invitation."""
     from cryptography.fernet import InvalidToken
     try:
         payload = json.loads(outbox_cipher().decrypt(message["payload"].encode()))
         url = payload.get("acceptUrl") if isinstance(payload, dict) else None
         recipient = payload.get("to") if isinstance(payload, dict) else None
         tokens = parse_qs(urlparse(url).fragment).get("invite", []) if isinstance(url, str) else []
-        if (len(tokens) != 1 or not isinstance(recipient, str)
-                or recipient.casefold() != invite["email"].casefold()
-                or not secrets.compare_digest(hashlib.sha256(tokens[0].encode()).hexdigest(), invite["tokenHash"])):
+        if (
+            len(tokens) != 1
+            or not isinstance(recipient, str)
+            or recipient.casefold() != invite["email"].casefold()
+            or not secrets.compare_digest(hashlib.sha256(tokens[0].encode()).hexdigest(), invite["tokenHash"])
+        ):
             raise ValueError("Invalid invitation message")
         send_invitation_email(payload, message["id"])
         message["status"] = "sent"
@@ -674,15 +746,26 @@ def deliver_invitation(storage, invite, message):
 
 
 def invitation_origin():
+    """Return a validated public callback origin for invitation links."""
     capture = local_invite_capture()
     origin = os.getenv("APP_PUBLIC_URL", "http://localhost:5173" if capture else "")
     try:
         parsed = urlparse(origin)
-        valid_origin = (bool(parsed.hostname) and bool(parsed.netloc) and parsed.port != 0
-                        and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
-                        and parsed.path in {"", "/"} and not any(character.isspace() for character in origin)
-                        and (parsed.scheme == "https" or (capture and parsed.scheme == "http"
-                             and parsed.hostname in {"localhost", "127.0.0.1"})))
+        valid_origin = (
+            bool(parsed.hostname)
+            and bool(parsed.netloc)
+            and parsed.port != 0
+            and not parsed.username
+            and not parsed.password
+            and not parsed.query
+            and not parsed.fragment
+            and parsed.path in {"", "/"}
+            and not any(character.isspace() for character in origin)
+            and (
+                parsed.scheme == "https"
+                or (capture and parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"})
+            )
+        )
     except ValueError:
         valid_origin = False
     if not valid_origin:
@@ -691,6 +774,7 @@ def invitation_origin():
 
 
 def queue_invitation(storage, identity, workspace, email, role, existing=None):
+    """Persist a hashed invitation token and enqueue its encrypted delivery payload."""
     cipher = outbox_cipher()
     delivery_mode = invitation_delivery_mode()
     origin = invitation_origin()
@@ -727,6 +811,7 @@ def queue_invitation(storage, identity, workspace, email, role, existing=None):
 
 
 def invitation_link(storage, workspace, invite):
+    """Return a validated manual invitation URL without exposing stored token hashes."""
     if invite.get("status") != "pending" or timestamp() >= parse_date(invite.get("expiresAt")):
         raise AccountError("INVITATION_CLOSED", "Invitation link is no longer available", 409)
     message = next((entry for entry in storage.list("outbox")
@@ -745,16 +830,21 @@ def invitation_link(storage, workspace, invite):
     except (InvalidToken, ValueError, KeyError, TypeError, AttributeError):
         raise AccountError("INVITATION_LINK_UNAVAILABLE", "Invitation link is unavailable", 503) from None
     token_hash = invite.get("tokenHash")
-    if (not isinstance(url, str) or not url.startswith("https://") or len(tokens) != 1
-            or not isinstance(token_hash, str)
-            or not secrets.compare_digest(hashlib.sha256(tokens[0].encode()).hexdigest(), token_hash)
-            or not isinstance(recipient, str)
-            or recipient.casefold() != invite.get("email", "").casefold()):
+    if (
+        not isinstance(url, str)
+        or not url.startswith("https://")
+        or len(tokens) != 1
+        or not isinstance(token_hash, str)
+        or not secrets.compare_digest(hashlib.sha256(tokens[0].encode()).hexdigest(), token_hash)
+        or not isinstance(recipient, str)
+        or recipient.casefold() != invite.get("email", "").casefold()
+    ):
         raise AccountError("INVITATION_LINK_UNAVAILABLE", "Invitation link is unavailable", 503)
     return {"url": url}, 200
 
 
 def invitation_for_token(storage, token):
+    """Find an invitation by constant-time comparison of its stored token digests."""
     if not isinstance(token, str) or not 20 <= len(token) <= 200:
         raise AccountError("INVALID_INVITATION", "Invitation link is invalid", 400)
     digest = hashlib.sha256(token.encode()).hexdigest()
@@ -767,12 +857,16 @@ def invitation_for_token(storage, token):
 
 
 def preview_invitation(storage, identity, payload):
+    """Validate invitation state and signed-in recipient before showing its role."""
     invite, digest = invitation_for_token(storage, payload.get("token"))
     manual = secrets.compare_digest(invite.get("manualTokenHash", ""), digest)
     manual_expiry = parse_date(invite.get("manualExpiresAt")) if manual else None
     current = timestamp()
-    if (invite["status"] != "pending" or current >= parse_date(invite["expiresAt"])
-            or (manual and (not manual_expiry or current >= manual_expiry))):
+    if (
+        invite["status"] != "pending"
+        or current >= parse_date(invite["expiresAt"])
+        or (manual and (not manual_expiry or current >= manual_expiry))
+    ):
         raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
     if identity.get("email", "").casefold() != invite["email"].casefold():
         raise AccountError("INVITED_EMAIL_REQUIRED", "Sign in with the email address that received this invitation", 403)
@@ -783,6 +877,7 @@ def preview_invitation(storage, identity, payload):
 
 
 def verification_digest(invite_id, user_id, token_digest, code):
+    """Bind a verification code digest to its invite, identity, and token."""
     key = os.getenv("EMAIL_OUTBOX_KEY", "")
     if not key:
         raise AccountError("EMAIL_NOT_CONFIGURED", "Verification email is not configured", 503)
@@ -792,6 +887,7 @@ def verification_digest(invite_id, user_id, token_digest, code):
 
 
 def invitation_was_emailed(storage, invite, digest):
+    """Confirm a pending invitation was privately delivered to its intended address."""
     message = next((entry for entry in storage.list("outbox")
                     if entry.get("invitationId") == invite["id"]
                     and entry.get("workspaceId") == invite["workspaceId"]
@@ -812,10 +908,16 @@ def invitation_was_emailed(storage, invite, digest):
 
 
 def send_invitation_code(storage, identity, payload):
+    """Rate-limit and send a recipient-bound verification code for an invitation."""
     invite, digest = invitation_for_token(storage, payload.get("token"))
     with storage.guard(invite["workspaceId"]):
         invite = storage.get("invitations", invite["id"])
-        if not invite or not secrets.compare_digest(invite.get("tokenHash", ""), digest) or invite["status"] != "pending" or timestamp() >= parse_date(invite["expiresAt"]):
+        if (
+            not invite
+            or not secrets.compare_digest(invite.get("tokenHash", ""), digest)
+            or invite["status"] != "pending"
+            or timestamp() >= parse_date(invite["expiresAt"])
+        ):
             raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
         team_invite = invite.get("invitationType") == "early_access_team" and invite.get("role") == "owner"
         if invite.get("role") != "coach" and not team_invite:
@@ -855,15 +957,20 @@ def send_invitation_code(storage, identity, payload):
 
 
 def accept_invitation(storage, identity, payload):
+    """Verify the recipient and consume an invitation under its workspace guard."""
     invite, digest = invitation_for_token(storage, payload.get("token"))
     with storage.guard(invite["workspaceId"]):
         invite = storage.get("invitations", invite["id"])
         manual = bool(invite and secrets.compare_digest(invite.get("manualTokenHash", ""), digest))
         emailed = bool(invite and secrets.compare_digest(invite.get("tokenHash", ""), digest))
         manual_expiry = parse_date(invite.get("manualExpiresAt")) if manual else None
-        if (not invite or not (manual or emailed) or invite["status"] != "pending"
+        if (
+            not invite
+            or not (manual or emailed)
+            or invite["status"] != "pending"
             or timestamp() >= parse_date(invite["expiresAt"])
-            or (manual and (not manual_expiry or timestamp() >= manual_expiry))):
+            or (manual and (not manual_expiry or timestamp() >= manual_expiry))
+        ):
             raise AccountError("INVITATION_EXPIRED", "Invitation has expired, been revoked, or already been used", 409)
         team_invite = invite.get("invitationType") == "early_access_team" and invite.get("role") == "owner"
         if invite.get("role") != "coach" and not team_invite:
@@ -874,9 +981,14 @@ def accept_invitation(storage, identity, payload):
         if requires_code and not manual and not invitation_was_emailed(storage, invite, digest):
             challenge = storage.get("invitationChallenges", invite["id"])
             code = payload.get("code")
-            if (not challenge or not challenge.get("delivered") or challenge.get("userId") != identity["userId"]
-                    or not secrets.compare_digest(challenge.get("tokenHash", ""), digest)
-                    or timestamp() >= parse_date(challenge["expiresAt"]) or challenge.get("attempts", 0) >= 5):
+            if (
+                not challenge
+                or not challenge.get("delivered")
+                or challenge.get("userId") != identity["userId"]
+                or not secrets.compare_digest(challenge.get("tokenHash", ""), digest)
+                or timestamp() >= parse_date(challenge["expiresAt"])
+                or challenge.get("attempts", 0) >= 5
+            ):
                 raise AccountError("INVITATION_CODE_REQUIRED", "Request a verification code for the invited email address", 403)
             if not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit():
                 raise AccountError("VERIFICATION_CODE_REQUIRED", "Enter the six-digit verification code", 400)
@@ -921,6 +1033,7 @@ def accept_invitation(storage, identity, payload):
 
 
 def administration_route(storage, identity, path, method, payload):
+    """Handle Product Owner-only subscription and Early Access invitation routes."""
     if not is_product_owner(identity):
         raise AccountError("FORBIDDEN", "Product Owner access is required", 403)
     invitation_workspace = {"id": "early-access-invitations", "name": "Blitzboard Early Access"}
@@ -1046,6 +1159,7 @@ def administration_route(storage, identity, path, method, payload):
 
 
 def account_route(storage, identity, workspace, role, path, method, payload):
+    """Handle profile, workspace, membership, billing, and invitation routes."""
     user_id = identity["userId"]
     profile = copy.deepcopy(storage.get("profiles", user_id))
     if path[0] == "admin":

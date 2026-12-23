@@ -1712,6 +1712,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
 ]
 
 function positionsFromRows(rows) {
+  // Expand row-based formation definitions into individual player coordinates.
   return rows.flatMap(({ y, xPositions }) => xPositions.map((xPosition) => ({ x: xPosition, y })))
 }
 
@@ -1880,8 +1881,11 @@ export const ALL_PLAY_TEMPLATES = Object.values(PLAY_TEMPLATES).flatMap((familie
 export const DEFAULT_GAME_TYPE = '11v11'
 export const DEFAULT_PLAY_TEMPLATE = PLAY_TEMPLATES[DEFAULT_GAME_TYPE].pro_set[0]
 
+/** Convert a stored game-type identifier into its display label. */
 export function gameTypeLabel(gameType) {
-  return gameType.split('_').map((part, index) => index === 0 ? part : `${part[0].toUpperCase()}${part.slice(1)}`).join(' ')
+  return gameType.split('_')
+    .map((part, index) => index === 0 ? part : `${part[0].toUpperCase()}${part.slice(1)}`)
+    .join(' ')
 }
 
 const SPECIAL_TEAMS_TEMPLATE_CATEGORIES = new Set([
@@ -1905,6 +1909,7 @@ export function getTemplatesForGameType(gameType, category) {
   return templates.filter((template) => !template.categories)
 }
 
+/** Resolve current and legacy template identifiers to one definition. */
 export function findPlayTemplate(id) {
   return ALL_PLAY_TEMPLATES.find((template) => template.id === id || template.legacyIds?.includes(id))
 }
@@ -1953,6 +1958,7 @@ export function buildMarkersFromTemplate(template) {
   return markers
 }
 
+/** Apply a label-visibility option without mutating the source markers. */
 export function applyPlayerLabelOption(markers, option) {
   if (option === 'No labels') return markers.map((marker) => ({ ...marker, label: '' }))
   if (option === 'No offensive line Labels') {

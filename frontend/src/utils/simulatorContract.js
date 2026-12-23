@@ -1,8 +1,14 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { parseSimulatorRules } from './playerAssignments.js'
 import { drawingAnchor as resolveDrawingAnchor, fieldZoneForCategory, flattenDrawings } from './playGeometry.js'
 
 export const SIMULATOR_SCHEMA_VERSION = '1.0'
 
+// Resolve chained drawings to their root player so Unity can group their paths.
 function resolveDrawingRootAnchorId(drawing, drawings, seen = new Set()) {
   if (!drawing) return null
   if (drawing.anchorId) return drawing.anchorId
