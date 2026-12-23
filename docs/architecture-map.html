@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blitzboard Studio — Architecture Layout Map</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --card-muted: #f1f5f9;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #0f766e;
+      --primary-fg: #ffffff;
+      --c1: #0284c7;
+      --c2: #7c3aed;
+      --c3: #059669;
+      --c4: #d97706;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --card: #111827;
+        --card-muted: #1e293b;
+        --border: #334155;
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --primary: #14b8a6;
+        --primary-fg: #042f2e;
+        --c1: #38bdf8;
+        --c2: #a78bfa;
+        --c3: #34d399;
+        --c4: #fbbf24;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-muted: #1e293b;
+      --border: #334155;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #14b8a6;
+      --primary-fg: #042f2e;
+      --c1: #38bdf8;
+      --c2: #a78bfa;
+      --c3: #34d399;
+      --c4: #fbbf24;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 650; }
+    h2 { margin: 0; font-size: 14px; font-weight: 650; }
+    h3 { margin: 0; font-size: 14px; font-weight: 650; }
+    p { margin: 0; }
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button {
+      font: inherit;
+      cursor: pointer;
+      color: var(--fg);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    button:hover { border-color: var(--primary); }
+    button.btn-active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+    }
+    .map-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 1080px) {
+      .map-layout { grid-template-columns: 2fr 1fr; }
+      aside.inspector { position: sticky; top: 16px; }
+    }
+    .tiers { display: flex; flex-direction: column; gap: 10px; }
+    .tier-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tier-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tier-title { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .tier-meta { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .node-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .node-card {
+      text-align: left;
+      padding: 11px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-weight: 400;
+    }
+    .node-card:hover { transform: translateY(-1px); }
+    .node-card.node-active {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+      border-color: var(--primary);
+    }
+    .node-card.span-2 { grid-column: span 1; }
+    @media (min-width: 640px) { .node-card.span-2 { grid-column: span 2; } }
+    .node-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .node-name { font-size: 12px; font-weight: 650; color: var(--fg); }
+    .node-file { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .node-desc { font-size: 12px; color: var(--muted); }
+    .connector {
+      display: flex;
+      justify-content: center;
+      padding: 2px 0;
+    }
+    .connector span {
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 12px;
+      text-align: center;
+    }
+    aside.inspector {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .inspector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .inspector-label { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .inspector-section-title { font-size: 12px; font-weight: 650; margin-bottom: 4px; }
+    ul.clean-list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+    ul.mono-list { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .hidden { display: none !important; }
+    .flow-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+    .flow-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .step-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title-row">
+          <h1>Blitzboard Studio Architecture Map</h1>
+          <span class="pill">React 19 · Azure Functions Python v2 · Cosmos DB NoSQL · Blob Storage</span>
+        </div>
+        <p class="subtitle">
+          End-to-end architecture from browser SPA &amp; Unity WebGL through API client/auth middleware to backend services and persistence. Click any node to inspect files and contracts.
+        </p>
+      </div>
+      <div class="controls" role="tablist" aria-label="Architecture Views">
+        <button data-tab="map" class="tab-btn btn-active">System Map</button>
+        <button data-tab="flows" class="tab-btn">Data &amp; Auth Flows</button>
+        <button data-tab="schema" class="tab-btn">Database Schema</button>
+        <button data-tab="infra" class="tab-btn">Local vs. Azure</button>
+        <button id="theme-toggle" type="button" title="Toggle light/dark theme">Theme: Auto</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: SYSTEM MAP -->
+    <section id="tab-map">
+      <div class="filter-bar">
+        <div class="controls">
+          <span style="font-size: 12px; color: var(--muted); font-weight: 600;">Highlight layer / path:</span>
+          <button data-filter="all" class="filter-btn btn-active">All Layers</button>
+          <button data-filter="content" class="filter-btn">Playbook &amp; Game Plan Path</button>
+          <button data-filter="auth" class="filter-btn">Auth &amp; Invitations</button>
+          <button data-filter="media" class="filter-btn">Team Logos &amp; Simulator</button>
+        </div>
+        <span style="font-size: 12px; color: var(--muted);">Click any card for details</span>
+      </div>
+
+      <div class="map-layout" style="margin-top: 14px;">
+        <div class="tiers">
+          <!-- TIER 1 -->
+          <div class="tier-box">
+            <div class="tier-header">
+              <div class="tier-title">
+                <span class="dot" style="background: var(--c1);"></span>
+                <h2>1. Frontend Tier — React 19 + Vite SPA (Azure Static Web Apps)</h2>
+              </div>
+              <span class="tier-meta">frontend/src/ · staticwebapp.config.json</span>
+            </div>
+            <div class="node-grid">
+              <button type="button" data-node="fe-shell" data-tags="all content auth" class="node-card">
+                <div class="node-head"><span class="node-name">App Shell &amp; Routing</span><span class="node-file">App.jsx</span></div>
+                <p class="node-desc">Auth gate, StartupPage, workspace switcher, ResponsiveBreadcrumbs, unsaved leave guards, GlobalSearch.</p>
+              </button>
+              <button type="button" data-node="fe-designer" data-tags="all content" class="node-card">
+                <div class="node-head"><span class="node-name">SVG Play Designer</span><span class="node-file">PlayDesigner.jsx</span></div>
+                <p class="node-desc">11v11/7v7/4v4 field canvas, formations, routes/blitz/zones, undo/redo draft reducer, up to 3 adjustment slides.</p>
+              </button>
+              <button type="button" data-node="fe-planning" data-tags="all content" class="node-card">
+                <div class="node-head"><span class="node-name">Game Plans &amp; Schedule</span><span class="node-file">GamePlanWorkspace</span></div>
+                <p class="node-desc">GamePlanWorkspace, TeamSchedule, PracticeSheet, PracticeScriptPlayGrid, PrintPreviewDialog (PDF), Slideshow.</p>
+              </button>
+              <button type="button" data-node="fe-account" data-tags="all auth media" class="node-card">
+                <div class="node-head"><span class="node-name">Account, Team &amp; Admin UI</span><span class="node-file">components/account/</span></div>
+                <p class="node-desc">Profile, Preferences, Team seats/logos, BillingView, TeamInvitationDialog, Product Owner Admin Tools.</p>
+              </button>
+              <button type="button" data-node="fe-sim" data-tags="all media" class="node-card span-2">
+                <div class="node-head"><span class="node-name">3D Play Simulator Host (Unity WebGL)</span><span class="node-file">SimulatorViewer.jsx → /simulator/index.html</span></div>
+                <p class="node-desc">Sandboxed SAMEORIGIN iframe loading gzipped Unity WebGL WASM build; bidirectional <code>window.postMessage</code> contract (<code>simulatorContract.js</code>).</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="connector"><span>↓ HTTPS JSON / Binary · Bearer JWT + X-Workspace-Id (Vite proxy :5173 → :7071 locally) ↓</span></div>
+
+          <!-- TIER 2 -->
+          <div class="tier-box">
+            <div class="tier-header">
+              <div class="tier-title">
+                <span class="dot" style="background: var(--c2);"></span>
+                <h2>2. Middle Tier — Client SDK, Cache, Auth Broker &amp; API Gateway Middleware</h2>
+              </div>
+              <span class="tier-meta">frontend/src/api/ · api/authentication.py · api/function_app.py</span>
+            </div>
+            <div class="node-grid">
+              <button type="button" data-node="mid-client" data-tags="all content auth media" class="node-card">
+                <span class="node-name">API Client &amp; Cache</span>
+                <span class="node-file">client.js · breadcrumbCache.js</span>
+                <p class="node-desc">Injects tokens &amp; workspace header, retries 409 <code>WORKSPACE_BUSY</code> GETs with jitter, patches cached lists optimistically.</p>
+              </button>
+              <button type="button" data-node="mid-msal" data-tags="all auth" class="node-card">
+                <span class="node-name">Browser Auth Broker</span>
+                <span class="node-file">entra.js (MSAL)</span>
+                <p class="node-desc">PKCE redirect flow against <code>*.ciamlogin.com</code>, silent token renewal, or <code>X-Dev-User</code> secret in dev mode.</p>
+              </button>
+              <button type="button" data-node="mid-gateway" data-tags="all content auth media" class="node-card">
+                <span class="node-name">HTTP Ingress &amp; JWT Verify</span>
+                <span class="node-file">function_app.py · authentication.py</span>
+                <p class="node-desc">Catch-all <code>/api/{*path}</code>, CORS allowlist, RS256 JWKS verification, <code>diagnosticId</code> error wrapping.</p>
+              </button>
+              <button type="button" data-node="mid-guard" data-tags="all content auth" class="node-card">
+                <span class="node-name">RBAC, Rate Limit &amp; Locks</span>
+                <span class="node-file">accounts.py · storage.guard()</span>
+                <p class="node-desc">Workspace isolation, Owner/Coach permissions, 60/min search throttle, distributed Cosmos lease locks, ETag checks.</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="connector"><span>↓ Normalized Identity (entra-sha256) + Workspace ContextVar → Python Domain Handlers ↓</span></div>
+
+          <!-- TIER 3 -->
+          <div class="tier-box">
+            <div class="tier-header">
+              <div class="tier-title">
+                <span class="dot" style="background: var(--c3);"></span>
+                <h2>3. Backend Tier — Azure Functions Python v2 Domain Services</h2>
+              </div>
+              <span class="tier-meta">api/ · Python 3.11 · Flex Consumption</span>
+            </div>
+            <div class="node-grid">
+              <button type="button" data-node="be-playbooks" data-tags="all content" class="node-card">
+                <span class="node-name">Playbooks &amp; Plays Service</span>
+                <span class="node-file">/playbooks/**</span>
+                <p class="node-desc">Playbooks, groupings, plays, reorder, up to 3 slides/play; summary projection &amp; ETag concurrency (412/428).</p>
+              </button>
+              <button type="button" data-node="be-gameplans" data-tags="all content" class="node-card">
+                <span class="node-name">Game Plans, Schedule &amp; Search</span>
+                <span class="node-file">/game-plans · /schedule-events · /search</span>
+                <p class="node-desc">Scout plays, practice-to-script cross-link integrity, game result scoring, cross-entity search (max 100), exports.</p>
+              </button>
+              <button type="button" data-node="be-accounts" data-tags="all auth" class="node-card">
+                <span class="node-name">Accounts, Quotas &amp; Invites</span>
+                <span class="node-file">accounts.py (/me, /workspace, /admin)</span>
+                <p class="node-desc">Seat/content quotas, last-Owner invariant, Fernet-encrypted outbox, 6-digit HMAC challenges, Product Owner tools.</p>
+              </button>
+              <button type="button" data-node="be-logos" data-tags="all media" class="node-card">
+                <span class="node-name">Team Logo Media Service</span>
+                <span class="node-file">team_logos.py (/workspace/logo)</span>
+                <p class="node-desc">Pillow validation (PNG/JPEG/WebP, ≤2MB, ≤4096px), EXIF orient, resize ≤2048px, read/upload/delete.</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="connector"><span>↓ Managed Identity (DefaultAzureCredential) / Local Emulator Keys · HTTPS APIs ↓</span></div>
+
+          <!-- TIER 4 -->
+          <div class="tier-box">
+            <div class="tier-header">
+              <div class="tier-title">
+                <span class="dot" style="background: var(--c4);"></span>
+                <h2>4. Database, Storage &amp; External Integrations Tier</h2>
+              </div>
+              <span class="tier-meta">Cosmos DB NoSQL · Blob Storage · Entra · Resend</span>
+            </div>
+            <div class="node-grid">
+              <button type="button" data-node="db-cosmos" data-tags="all content auth" class="node-card">
+                <span class="node-name">Azure Cosmos DB (NoSQL)</span>
+                <span class="node-file">blitzboard-studio / playboard</span>
+                <p class="node-desc">Single container partitioned by <code>/partitionKey</code>; 17 entity types (content, accounts, outbox, usage, locks).</p>
+              </button>
+              <button type="button" data-node="db-blob" data-tags="all media" class="node-card">
+                <span class="node-name">Azure Blob Storage</span>
+                <span class="node-file">team-logos / {workspaceId}/logo</span>
+                <p class="node-desc">Binary team logos (Azurite :10000 locally, Azure Storage via RBAC in production).</p>
+              </button>
+              <button type="button" data-node="ext-entra" data-tags="all auth" class="node-card">
+                <span class="node-name">Microsoft Entra External ID</span>
+                <span class="node-file">*.ciamlogin.com (OIDC)</span>
+                <p class="node-desc">Identity broker, JWKS public keys, user flows, and planned MS/Google/Apple social federation.</p>
+              </button>
+              <button type="button" data-node="ext-resend" data-tags="all auth" class="node-card">
+                <span class="node-name">Resend Email + Seed JSON</span>
+                <span class="node-file">resend SDK · Data/*.json</span>
+                <p class="node-desc">Idempotent invitation &amp; 6-digit verification emails; bundled <code>default-suggestion-lists.json</code>.</p>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- INSPECTOR -->
+        <aside class="inspector">
+          <div class="inspector-head">
+            <span class="inspector-label">Component Inspector</span>
+            <span id="inspector-tier" class="pill">Select a node</span>
+          </div>
+          <h3 id="inspector-title"></h3>
+          <p id="inspector-desc" style="font-size: 12px; color: var(--muted);"></p>
+          <div>
+            <div class="inspector-section-title">Key Source Files</div>
+            <ul id="inspector-files" class="clean-list mono-list"></ul>
+          </div>
+          <div>
+            <div class="inspector-section-title">Interfaces &amp; Guarantees</div>
+            <ul id="inspector-contracts" class="clean-list"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: FLOWS -->
+    <section id="tab-flows" class="hidden">
+      <div class="flow-buttons">
+        <button data-flow="auth-flow" class="flow-btn btn-active">1. Entra Sign-In &amp; Workspace Gate</button>
+        <button data-flow="play-flow" class="flow-btn">2. Play Save, ETag &amp; Cache</button>
+        <button data-flow="invite-flow" class="flow-btn">3. Invite, Outbox &amp; Resend</button>
+        <button data-flow="logo-flow" class="flow-btn">4. Team Logo Pipeline</button>
+        <button data-flow="sim-flow" class="flow-btn">5. 3D Unity Simulator Bridge</button>
+      </div>
+      <div id="flow-detail" class="tier-box" style="margin-top: 14px;"></div>
+    </section>
+
+    <!-- TAB 3: SCHEMA -->
+    <section id="tab-schema" class="hidden">
+      <div class="two-col">
+        <div class="tier-box">
+          <div class="tier-header">
+            <div>
+              <h2>Azure Cosmos DB for NoSQL — <code>blitzboard-studio / playboard</code></h2>
+              <p class="subtitle">Hash Partition Key: <code>/partitionKey</code> · Schema tracked by <code>api/migrations/001..013</code></p>
+            </div>
+            <span class="pill">17 Entity Types</span>
+          </div>
+          <div class="two-col">
+            <div class="step-card">
+              <strong>Coaching Content (<code>pk = entityType</code>)</strong>
+              <ul class="clean-list">
+                <li><code>playbooks</code> — Playbooks, Installs (<code>-installs</code>), Practice Scripts (<code>-scout</code>), <code>practiceEventIds</code></li>
+                <li><code>playGroupings</code> — Section dividers inside playbooks (<code>page</code> order)</li>
+                <li><code>plays</code> — Field markers, routes/drawings, zones, text, <code>_etag</code> guarded</li>
+                <li><code>slides</code> — Up to 3 formation adjustment slides per play/scoutPlay</li>
+                <li><code>gamePlans</code> — Opponent prep, <code>gameDate</code>, <code>result</code>, <code>recordStatus</code></li>
+                <li><code>scoutPlays</code> — Opponent scout plays under Game Plans, <code>_etag</code> guarded</li>
+                <li><code>scheduleEvents</code> — Practices, Film Review, Meetings (<code>gamePlanIds</code>)</li>
+                <li><code>exports</code> — Queued export metadata jobs</li>
+              </ul>
+            </div>
+            <div class="step-card">
+              <strong>Accounts, Security &amp; Control</strong>
+              <ul class="clean-list">
+                <li><code>profiles</code> — User ID (<code>entra-sha256</code>), verified email, preferences</li>
+                <li><code>workspaces</code> — Individual or Team (<code>earlyAccessEnabled</code>, subscription, defaults, tendencies)</li>
+                <li><code>memberships</code> — <code>owner</code> / <code>coach</code> role, <code>joinedAt</code>, <code>ownerSince</code></li>
+                <li><code>invitations</code> — SHA-256 <code>tokenHash</code> + 1-hr <code>manualTokenHash</code></li>
+                <li><code>outbox</code> — Fernet-encrypted invite payloads + delivery status</li>
+                <li><code>invitationChallenges</code> — HMAC-SHA256 6-digit codes, 10m TTL, max 5 tries</li>
+                <li><code>searchRateLimits</code> — 60-second sliding request counter per user</li>
+                <li><code>workspaceUsage</code> (<code>pk = workspaceId</code>) — ETag-guarded quota ledger</li>
+                <li><code>operations</code> (<code>pk = lock scope</code>) — Distributed mutex lease records</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="tier-box">
+          <h2>Blob Storage &amp; Static Assets</h2>
+          <div class="step-card">
+            <strong>Azure Blob Storage (<code>team-logos</code>)</strong>
+            <p class="node-desc">Key pattern: <code>{workspace_id}/logo</code></p>
+            <p class="node-desc">Normalized PNG, JPEG, or WebP images ≤ 2 MB and ≤ 2048px with <code>Cache-Control: private, max-age=300</code>.</p>
+          </div>
+          <div class="step-card">
+            <strong>Bundled Seed &amp; WebGL Files</strong>
+            <p class="node-desc"><code>Data/default-suggestion-lists.json</code> seeds workspace suggestion dropdowns (locations, periods, formations, fronts, coverages).</p>
+            <p class="node-desc"><code>frontend/public/simulator/</code> serves Unity WebGL <code>.data.gz</code>, <code>.framework.js.gz</code>, <code>.wasm.gz</code>.</p>
+          </div>
+          <div class="step-card">
+            <strong>Quotas &amp; Retention Rules</strong>
+            <p class="node-desc">Free: 5 playbooks, 15 game plans, 500 plays. Individual: 100 / 100 / 5000. Team: unlimited content, 20 seats. 18-month read-only retention after expiry.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: INFRA -->
+    <section id="tab-infra" class="hidden">
+      <div class="two-col">
+        <div class="tier-box">
+          <div class="tier-header">
+            <h2>Local Development Topology</h2>
+            <span class="tier-meta">docker-compose.yml + Vite + Func</span>
+          </div>
+          <ul class="clean-list">
+            <li><strong>Frontend (Vite :5173):</strong> Proxies <code>/api/*</code> to <code>127.0.0.1:7071</code>. Supports local Entra or <code>AUTH_MODE=development</code> (<code>X-Dev-Auth-Secret</code>).</li>
+            <li><strong>API Host (Azure Functions :7071):</strong> Runs <code>api/function_app.py</code>; falls back to thread-safe in-memory dictionaries if <code>COSMOS_ENDPOINT</code> is omitted.</li>
+            <li><strong>Cosmos DB Emulator (:8081 / :8080):</strong> Linux vnext emulator in Docker using <code>COSMOS_KEY</code> and <code>create_database_if_not_exists</code>.</li>
+            <li><strong>Azurite Blob Emulator (:10000–10002):</strong> Persisted to <code>./.azurite</code> for team logos; invites default to <code>capture</code> mode when local.</li>
+          </ul>
+        </div>
+        <div class="tier-box">
+          <div class="tier-header">
+            <h2>Azure Production / Cloud Topology</h2>
+            <span class="tier-meta">.github/workflows/deploy.yml · East US 2</span>
+          </div>
+          <ul class="clean-list">
+            <li><strong>Azure Static Web Apps:</strong> Hosts <code>frontend/dist</code> with custom domains via Porkbun DNS (<code>app.blitzboardstudio.com</code> / <code>dev.blitzboardstudio.com</code>).</li>
+            <li><strong>Azure Functions (Linux Flex Consumption):</strong> Hosts <code>api.zip</code> (Python 3.11 + <code>Data/</code>), CORS-locked, health-checked via <code>/api/health</code>.</li>
+            <li><strong>Cosmos DB Serverless + Blob Storage:</strong> Accessed keylessly via System-Assigned Managed Identity (<code>DefaultAzureCredential</code>) &amp; data-plane RBAC.</li>
+            <li><strong>External Brokers:</strong> Microsoft Entra External ID (<code>*.ciamlogin.com</code>) for OIDC JWTs and Resend (<code>INVITATION_DELIVERY_MODE=resend</code>) for email.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const NODES = {
+      'fe-shell': {
+        tier: 'Frontend · React SPA',
+        title: 'App Shell, Navigation & Auth Gate',
+        desc: 'Top-level React 19 application shell managing sign-in state, Early Access invite-only gatekeeping, active workspace selection, breadcrumb navigation, global search, and unsaved-changes confirmation prompts.',
+        files: ['frontend/src/main.jsx', 'frontend/src/App.jsx', 'frontend/src/components/StartupPage.jsx', 'frontend/src/components/ResponsiveBreadcrumbs.jsx', 'frontend/src/components/GlobalSearch.jsx'],
+        contracts: ['Calls initializeAuthentication() before mounting React root', 'Guards navigation & sign-out via ref-based dirty/save callbacks', 'Supports role-based capability hiding while relying on API enforcement']
+      },
+      'fe-designer': {
+        tier: 'Frontend · Canvas Engine',
+        title: 'Interactive SVG Play Designer',
+        desc: 'Responsive native SVG football field editor supporting 11v11, 7v7, and 4v4_flag game types, High School/NCAA/NFL hash orientations, player markers, routes, blitzes, zones, man coverage, text annotations, and up to 3 formation adjustment slides.',
+        files: ['frontend/src/components/PlayDesigner.jsx', 'frontend/src/components/play-designer/usePlayDesignerDraft.js', 'frontend/src/components/play-designer/usePlayDesignerSlides.js', 'frontend/src/utils/formations.js', 'frontend/src/utils/playGeometry.js'],
+        contracts: ['Maintains undo/redo draft state in playDesignerDraftReducer.js', 'Preserves server _etag on save to prevent silent overwrites', 'Renders thumbnails via PlayFieldView.jsx']
+      },
+      'fe-planning': {
+        tier: 'Frontend · Coaching Workflows',
+        title: 'Game Plans, Team Schedule & Print Export',
+        desc: 'Weekly opponent preparation hub connecting Game Plans, Installs, Practice Scripts, Scouting Tendencies, Team Calendar events, Playbook Slideshows, and print-ready PDF previews.',
+        files: ['frontend/src/components/GamePlanWorkspace.jsx', 'frontend/src/components/TeamSchedule.jsx', 'frontend/src/components/PracticeSheet.jsx', 'frontend/src/components/PrintPreviewDialog.jsx', 'frontend/src/components/PlaybookSlideshow.jsx'],
+        contracts: ['Links Practice Schedule events to Installs and Practice Scripts', 'Formats multi-play practice grids and PDF layouts client-side', 'Logs export records via POST /api/exports']
+      },
+      'fe-account': {
+        tier: 'Frontend · Administration',
+        title: 'Account, Team Management & Product Owner Tools',
+        desc: 'Modal views for coach profile, default field/theme preferences, workspace suggestion lists, team member roles/seats, logo uploads, invitation acceptance, and Product Owner Early Access administration.',
+        files: ['frontend/src/components/account/AccountView.jsx', 'frontend/src/components/account/TeamView.jsx', 'frontend/src/components/account/BillingView.jsx', 'frontend/src/components/account/AdministrativeToolsDialog.jsx', 'frontend/src/components/TeamInvitationDialog.jsx'],
+        contracts: ['Team Owners manage coaches, ownership transfer, and 1-hr manual fallback links', 'Product Owners manage Early Access Team invitations via /api/admin/*']
+      },
+      'fe-sim': {
+        tier: 'Frontend · 3D WebGL Bridge',
+        title: '3D Play Simulator Host (Unity WebGL)',
+        desc: 'Hosts a compiled Unity WebGL build inside a same-origin iframe (/simulator/index.html) and translates 2D play markers and routes into a 3D simulation payload.',
+        files: ['frontend/src/components/SimulatorViewer.jsx', 'frontend/src/utils/simulatorContract.js', 'frontend/public/simulator/index.html', 'frontend/public/staticwebapp.config.json'],
+        contracts: ['Static Web Apps serves wasm-unsafe-eval CSP & gzip headers for /simulator/*', 'Outbound postMessage: LoadPlay, PlaySimulation, PauseSimulation, SeekTimeline', 'Inbound postMessage: OnSimulatorReady, OnPlayStateChanged, OnTimelineUpdate, OnRuleWarning']
+      },
+      'mid-client': {
+        tier: 'Middle Tier · Client SDK & Cache',
+        title: 'Workspace API Client & Breadcrumb Cache',
+        desc: 'Centralized fetch wrapper and in-memory reactive list cache. Handles auth header injection, workspace scoping, transient lock retries, and optimistic list updates.',
+        files: ['frontend/src/api/client.js', 'frontend/src/utils/breadcrumbCache.js'],
+        contracts: ['Attaches X-Workspace-Id header on workspace-scoped requests', 'Retries GET requests on 409 WORKSPACE_BUSY (100ms–4000ms + jitter)', 'Version-stamps reads so concurrent mutations never cache stale data']
+      },
+      'mid-msal': {
+        tier: 'Middle Tier · Identity Client',
+        title: 'MSAL Browser Auth Session',
+        desc: 'Validates External ID tenant/authority/scope settings, runs OAuth2 PKCE redirect sign-in, acquires silent access tokens, and isolates local development auth.',
+        files: ['frontend/src/api/entra.js', 'frontend/src/api/client.js'],
+        contracts: ['Enforces *.ciamlogin.com HTTPS authority & api:// delegated scope + email', 'Caches MSAL accounts in localStorage with PII logging disabled', 'Uses X-Dev-User + X-Dev-Auth-Secret strictly when DEV & AUTH_MODE=development']
+      },
+      'mid-gateway': {
+        tier: 'Middle Tier · API Gateway',
+        title: 'HTTP Ingress, CORS & JWT Authentication',
+        desc: 'Single catch-all Azure Functions HTTP entrypoint that enforces CORS origin rules, validates Entra RS256 bearer tokens against cached JWKS keys, and sanitizes unhandled exceptions.',
+        files: ['api/function_app.py', 'api/authentication.py'],
+        contracts: ['Validates exp, nbf, iat, iss, aud, tid, oid, ver=2.0, azp, and scp', 'Derives immutable userId as entra-<sha256(issuer, tenantId, objectId)>', 'Returns safe diagnosticId JSON envelopes on 500 errors']
+      },
+      'mid-guard': {
+        tier: 'Middle Tier · Authorization & Concurrency',
+        title: 'RBAC, Rate Limiting & Distributed Locks',
+        desc: 'Enforces Early Access membership admission, role permissions, search rate limits, optimistic concurrency ETags, and workspace-scoped distributed mutex leases.',
+        files: ['api/accounts.py', 'api/function_app.py'],
+        contracts: ['Roles: owner (content + team/settings/transfer) and coach (content only)', 'storage.guard(scope) writes distributed lease docs in Cosmos operations partition', 'Search throttled to 60 requests / 60s window; plays/scoutPlays require valid _etag']
+      },
+      'be-playbooks': {
+        tier: 'Backend · Content Domain',
+        title: 'Playbooks, Groupings, Plays & Slides Service',
+        desc: 'Manages CRUD, contiguous page numbering, sibling reordering, grouping dividers, summary projections for fast grids, and adjustment slides (capped at 3 per play).',
+        files: ['api/function_app.py'],
+        contracts: ['Routes: /playbooks, /playbooks/{id}/rows, /groupings, /plays, /slides', 'Recursive delete_tree cascades playbooks -> plays -> slides and updates usage ledger']
+      },
+      'be-gameplans': {
+        tier: 'Backend · Planning & Search',
+        title: 'Game Plans, Schedule, Search & Exports',
+        desc: 'Coordinates opponent Game Plans, Scout Plays, Team Schedule events, cross-entity global search, and export job persistence.',
+        files: ['api/function_app.py'],
+        contracts: ['Enforces Practice-to-GamePlan and Script-to-Practice referential integrity', 'Validates past-game score results (W|L|T HH-LL)', 'Global /search resolves Game Plan & Practice contexts across 4 entity types (limit 100)']
+      },
+      'be-accounts': {
+        tier: 'Backend · Identity & Billing Domain',
+        title: 'Accounts, Quotas, Invitations & Admin',
+        desc: 'Handles user provisioning, workspace lifecycle, last-Owner transfer protection, subscription retention windows, Fernet-encrypted invitation outbox, and verification codes.',
+        files: ['api/accounts.py', 'api/bootstrap_product_owner.py'],
+        contracts: ['Prevents removing or demoting the last active Team Owner', 'Binds 6-digit verification codes via HMAC-SHA256 to invite, userId, and token', 'Rejects dev/mock modes in deployed Azure runtimes via validate_environment()']
+      },
+      'be-logos': {
+        tier: 'Backend · Media Processing',
+        title: 'Team Logo Validation & Storage Service',
+        desc: 'Accepts raw image uploads on /api/workspace/logo, verifies image integrity and dimensions with Pillow, normalizes orientation/size, and stores blobs per workspace.',
+        files: ['api/team_logos.py', 'api/function_app.py'],
+        contracts: ['Allows PNG, JPEG, WebP up to 2 MB and 4096x4096px; rejects animated images', 'Applies EXIF transpose and LANCZOS resize to max 2048px before Blob upload']
+      },
+      'db-cosmos': {
+        tier: 'Database · NoSQL',
+        title: 'Azure Cosmos DB for NoSQL (playboard)',
+        desc: 'Primary operational store using a single container (playboard) in database blitzboard-studio partitioned by /partitionKey across 17 entity types.',
+        files: ['api/function_app.py', 'api/migrations/001-storage-schema.json', 'api/migrations/003-workspace-accounts-schema.json', 'docker-compose.yml'],
+        contracts: ['Production uses DefaultAzureCredential (data-plane RBAC); local uses emulator + key', 'Supports in-memory fallback for isolated unit tests when COSMOS_ENDPOINT is unset']
+      },
+      'db-blob': {
+        tier: 'Storage · Object Blobs',
+        title: 'Azure Blob Storage (team-logos)',
+        desc: 'Dedicated binary storage for normalized team logos, backed by Azurite in local Docker Compose and Azure Storage Account RBAC in the cloud.',
+        files: ['api/team_logos.py', 'docker-compose.yml'],
+        contracts: ['Stores objects at {workspace_id}/logo in container team-logos', 'Returns 503 STORAGE_NOT_CONFIGURED if neither connection string, URL, nor local env is set']
+      },
+      'ext-entra': {
+        tier: 'External · Identity Provider',
+        title: 'Microsoft Entra External ID',
+        desc: 'External OIDC identity broker issuing RS256 access tokens with tenant, object ID, email, and delegated API scope claims.',
+        files: ['frontend/src/api/entra.js', 'api/authentication.py'],
+        contracts: ['Provides /.well-known/openid-configuration & JWKS keys cached up to 1 hr', 'Auth alone does not grant workspace access; requires membership or valid invite']
+      },
+      'ext-resend': {
+        tier: 'External · Email & Seed Data',
+        title: 'Resend Transactional Email & Seed Data',
+        desc: 'Delivers private team invitation links and 6-digit verification codes using idempotency keys, alongside checked-in JSON default coaching suggestion lists.',
+        files: ['api/accounts.py', 'Data/default-suggestion-lists.json'],
+        contracts: ['Idempotency keys: invitation/{id} and invitation-verification/{id}', 'Local environments default to encrypted outbox capture mode without external sends']
+      }
+    };
+
+    const FLOWS = {
+      'auth-flow': {
+        title: 'Entra Sign-In, Token Verification & Early Access Gate',
+        steps: [
+          ['Frontend (MSAL)', 'entra.js runs PKCE loginRedirect against *.ciamlogin.com requesting api:// scope + email.'],
+          ['Middle Tier (Gateway)', 'client.js sends Bearer JWT to /api/me; authentication.py validates RS256 signature via cached JWKS and derives userId = entra-<sha256>.'],
+          ['Backend (Accounts)', 'accounts.ensure_user() creates/syncs profile; bootstrap_configured_product_owner() checks allowlist; select_workspace() requires Early Access membership.'],
+          ['Database (Cosmos DB)', 'Reads/writes profiles, workspaces, and memberships inside playboard container under distributed user/workspace guards.']
+        ]
+      },
+      'play-flow': {
+        title: 'Play Designer Save, ETag Concurrency & Optimistic Cache',
+        steps: [
+          ['Frontend (Designer)', 'PlayDesigner.jsx edits markers, routes, zones, and slides via usePlayDesignerDraft; user clicks Save.'],
+          ['Middle Tier (Client)', 'client.js sends PATCH /api/playbooks/{bookId}/plays/{playId} with X-Workspace-Id and stored _etag.'],
+          ['Backend (Validation)', 'function_app.py checks PLAY_WRITE permission, acquires workspace distributed lease in operations, and validates _etag match (412/428 on mismatch).'],
+          ['Database & Cache', 'Cosmos DB replace_item(IfNotModified) persists updated play; breadcrumbCache.apply() updates cached playbook rows & play counts in UI.']
+        ]
+      },
+      'invite-flow': {
+        title: 'Team Invitation, Encrypted Outbox & Resend Delivery',
+        steps: [
+          ['Frontend (Owner/Admin)', 'TeamView or AdministrativeToolsDialog posts email to /workspace/invitations or /admin/invitations.'],
+          ['Backend (Outbox)', 'accounts.py hashes random token (SHA-256) into invitations, encrypts acceptUrl with Fernet (EMAIL_OUTBOX_KEY) into outbox.'],
+          ['External (Resend)', 'When INVITATION_DELIVERY_MODE=resend, sends email with idempotency key; Owner can also mint 1-hour manualTokenHash fallback link.'],
+          ['Acceptance', 'Recipient signs in with matching email; API validates emailed/manual token or 6-digit HMAC code (invitationChallenges), creates membership, purges outbox.']
+        ]
+      },
+      'logo-flow': {
+        title: 'Team Logo Upload, Image Normalization & Blob Storage',
+        steps: [
+          ['Frontend (TeamView)', 'client.js logoRequest("POST", file) sends raw image bytes to /api/workspace/logo with Content-Type.'],
+          ['Middle Tier (RBAC)', 'API verifies team workspace membership and WORKSPACE_SETTINGS permission (Owner only).'],
+          ['Backend (Pillow)', 'team_logos.validate_logo() checks PNG/JPEG/WebP magic format, blocks animations, EXIF-transposes, resizes ≤ 2048px, caps at 2 MB.'],
+          ['Storage (Blob)', 'Uploads normalized bytes to container team-logos at {workspaceId}/logo (Azurite locally or Azure Blob via DefaultAzureCredential).']
+        ]
+      },
+      'sim-flow': {
+        title: '3D Play Simulator Bridge (React ↔ Unity WebGL)',
+        steps: [
+          ['Frontend (Contract)', 'SimulatorViewer.jsx transforms 2D SVG markers, LOS, perspective, and routes into JSON via simulatorContract.js.'],
+          ['Static Web App Edge', 'staticwebapp.config.json serves /simulator/index.html with wasm-unsafe-eval CSP and gzipped Unity .data/.wasm/.js assets.'],
+          ['Iframe Handshake', 'Unity WebGL posts OnSimulatorReady via window.postMessage; React responds with LoadPlay { payload }.'],
+          ['Playback Sync', 'User controls emit PlaySimulation, PauseSimulation, SeekTimeline, SetPlaybackSpeed; Unity emits OnTimelineUpdate & OnRuleWarning.']
+        ]
+      }
+    };
+
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const sections = {
+      map: document.getElementById('tab-map'),
+      flows: document.getElementById('tab-flows'),
+      schema: document.getElementById('tab-schema'),
+      infra: document.getElementById('tab-infra')
+    };
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach((b) => b.classList.toggle('btn-active', b.dataset.tab === target));
+        Object.entries(sections).forEach(([k, el]) => el.classList.toggle('hidden', k !== target));
+      });
+    });
+
+    const nodeCards = document.querySelectorAll('.node-card');
+    function selectNode(id) {
+      const data = NODES[id];
+      if (!data) return;
+      nodeCards.forEach((c) => c.classList.toggle('node-active', c.dataset.node === id));
+      document.getElementById('inspector-tier').textContent = data.tier;
+      document.getElementById('inspector-title').textContent = data.title;
+      document.getElementById('inspector-desc').textContent = data.desc;
+      document.getElementById('inspector-files').innerHTML = data.files.map((f) => `<li>${f}</li>`).join('');
+      document.getElementById('inspector-contracts').innerHTML = data.contracts.map((c) => `<li>${c}</li>`).join('');
+    }
+    nodeCards.forEach((card) => card.addEventListener('click', () => selectNode(card.dataset.node)));
+    selectNode('fe-shell');
+
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        filterBtns.forEach((b) => b.classList.toggle('btn-active', b.dataset.filter === filter));
+        nodeCards.forEach((card) => {
+          const tags = (card.dataset.tags || '').split(' ');
+          card.style.opacity = (filter === 'all' || tags.includes(filter)) ? '1' : '0.35';
+        });
+      });
+    });
+
+    const flowBtns = document.querySelectorAll('.flow-btn');
+    function renderFlow(id) {
+      const flow = FLOWS[id];
+      if (!flow) return;
+      flowBtns.forEach((b) => b.classList.toggle('btn-active', b.dataset.flow === id));
+      document.getElementById('flow-detail').innerHTML = `
+        <h3>${flow.title}</h3>
+        <div class="flow-steps">
+          ${flow.steps.map(([label, text], i) => `
+            <div class="step-card">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:12px;">${i + 1}. ${label}</strong>
+                ${i < 3 ? '<span style="color:var(--muted); font-size:12px;">→</span>' : ''}
+              </div>
+              <p class="node-desc">${text}</p>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    flowBtns.forEach((btn) => btn.addEventListener('click', () => renderFlow(btn.dataset.flow)));
+    renderFlow('auth-flow');
+
+    const themeBtn = document.getElementById('theme-toggle');
+    const modes = ['auto', 'light', 'dark'];
+    let modeIndex = 0;
+    themeBtn.addEventListener('click', () => {
+      modeIndex = (modeIndex + 1) % modes.length;
+      const mode = modes[modeIndex];
+      if (mode === 'auto') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', mode);
+      themeBtn.textContent = 'Theme: ' + mode.charAt(0).toUpperCase() + mode.slice(1);
+    });
+  </script>
+</body>
+</html>

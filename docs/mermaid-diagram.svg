@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1846.426 1112.9" width="1846.426" height="1112.9" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="FE" data-label="1. Frontend Tier - Azure Static Web Apps (React 19 + Vite)">
+  <rect x="40" y="40" width="1766.426" height="250.1" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="40" width="1766.426" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">1. Frontend Tier - Azure Static Web Apps (React 19 + Vite)</text>
+</g>
+<g class="subgraph" data-id="MID" data-label="2. Middle Tier - Client SDK, Auth Broker &amp; API Gateway">
+  <rect x="563.8341666666668" y="362.1" width="662.2294999999998" height="371" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="563.8341666666668" y="362.1" width="662.2294999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="575.8341666666668" y="376.1" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">2. Middle Tier - Client SDK, Auth Broker &amp; API Gateway</text>
+</g>
+<g class="subgraph" data-id="BE" data-label="3. Backend Tier - Azure Functions Python v2">
+  <rect x="89.48283333333336" y="805.1" width="1349.3579999999997" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="89.48283333333336" y="805.1" width="1349.3579999999997" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="101.48283333333336" y="819.1" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">3. Backend Tier - Azure Functions Python v2</text>
+</g>
+<g class="subgraph" data-id="DB" data-label="4. Database, Storage &amp; External Services">
+  <rect x="244.7571666666667" y="962" width="1364.1779999999997" height="110.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="244.7571666666667" y="962" width="1364.1779999999997" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="256.7571666666667" y="976" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">4. Database, Storage &amp; External Services</text>
+</g>
+<polyline class="edge" data-from="Shell" data-to="ApiClient" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="179.85899999999998,274.1 179.85899999999998,352.1 744.1170000000001,352.1 744.1170000000001,442.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Designer" data-to="ApiClient" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="291.8420000000001,120.9 291.8420000000001,344.1 862.8283333333334,344.1 862.8283333333334,442.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Planning" data-to="ApiClient" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1044.4569999999999,274.1 1044.4569999999999,344.1 862.8283333333334,344.1 862.8283333333334,442.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AccountUI" data-to="ApiClient" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1572.3449999999998,274.1 1572.3449999999998,344.1 862.8283333333334,344.1 862.8283333333334,442.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Shell" data-to="MSAL" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="179.85899999999998,274.1 179.85899999999998,352.1 1109.8016666666665,352.1 1109.8016666666665,442.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="MSAL" data-to="Entra" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="OIDC PKCE" points="1109.8016666666665,479 1109.8016666666665,751.1 1597.9609999999998,751.1 1597.9609999999998,944 1492.748833333333,944 1492.748833333333,1006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AuthZ" data-to="Entra" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="JWKS / RS256" points="952.5649999999999,717.1 952.5649999999998,763.1 1506.3408333333332,763.1 1506.3408333333332,932 1392.5624999999998,932 1392.5624999999998,1006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AuthZ" data-to="PlaySvc" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="728.9265,717.1 728.9265,787.1 575.7998333333334,787.1 575.7998333333335,849.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AuthZ" data-to="PlanSvc" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="803.4726666666667,717.1 803.4726666666666,787.1 912.8803333333332,787.1 912.8803333333334,849.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AuthZ" data-to="AccSvc" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="878.0188333333333,717.1 878.0188333333333,775.1 1271.0793333333331,775.1 1271.0793333333334,849.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AuthZ" data-to="LogoSvc" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="654.3803333333334,717.1 654.3803333333333,775.1 261.31983333333335,775.1 261.31983333333346,849.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PlaySvc" data-to="Cosmos" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="575.7998333333333,886 575.7998333333333,954 640.5965000000001,954 640.5965000000001,1006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PlanSvc" data-to="Cosmos" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="912.8803333333333,886 912.8803333333333,954 640.5965000000001,954 640.5965000000001,1006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AccSvc" data-to="Cosmos" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1271.0793333333331,886 1271.0793333333331,946 763.7538333333333,946 763.7538333333333,1006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="LogoSvc" data-to="Blob" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="261.31983333333335,886 261.31983333333335,944 375.0981666666667,944 375.09816666666666,1006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AccSvc" data-to="Resend" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1271.0793333333331,886 1271.0793333333331,946 1089.6436666666664,946 1089.6436666666664,1006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Designer" data-to="SimHost" data-style="dotted" data-arrow-start="false" data-arrow-end="true" data-label="postMessage JSON" points="336.2541666666667,120.9 336.2541666666667,132.9 527.684,132.9 527.684,237.2" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ApiClient" data-to="Gateway" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="HTTPS JSON/Binary + Bearer JWT + X-Workspace-Id" points="803.4726666666667,479 803.4726666666667,595.3000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Gateway" data-to="AuthZ" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="803.4726666666667,632.2 803.4726666666667,680.2" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="MSAL" data-to="Entra" data-label="OIDC PKCE">
+  <rect x="1561.9609999999998" y="882.7" width="71.70400000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1597.8129999999999" y="897.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">OIDC PKCE</text>
+</g>
+<g class="edge-label" data-from="AuthZ" data-to="Entra" data-label="JWKS / RS256">
+  <rect x="1462.8408333333332" y="882.7" width="86.554" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1506.1178333333332" y="897.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">JWKS / RS256</text>
+</g>
+<g class="edge-label" data-from="Designer" data-to="SimHost" data-label="postMessage JSON">
+  <rect x="471.18399999999997" y="163.9" width="112.69" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="527.529" y="179.05" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">postMessage JSON</text>
+</g>
+<g class="edge-label" data-from="ApiClient" data-to="Gateway" data-label="HTTPS JSON/Binary + Bearer JWT + X-Workspace-Id">
+  <rect x="666.4726666666667" y="522.0000000000001" width="273.664" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="803.3046666666667" y="537.1500000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">HTTPS JSON/Binary + Bearer JWT + X-Workspace-Id</text>
+</g>
+<g class="node" data-id="Shell" data-label="App Shell &amp; Navigation (App.jsx)" data-shape="rectangle">
+  <rect x="67" y="237.2" width="225.71799999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="179.85899999999998" y="255.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">App Shell &amp; Navigation (App.jsx)</text>
+</g>
+<g class="node" data-id="Designer" data-label="SVG Play Designer (PlayDesigner.jsx)" data-shape="rectangle">
+  <rect x="158.60550000000012" y="84" width="266.47299999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="291.8420000000001" y="102.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">SVG Play Designer (PlayDesigner.jsx)</text>
+</g>
+<g class="node" data-id="Planning" data-label="Game Plans, Schedule &amp; Print (GamePlanWorkspace, TeamSchedule, PrintPreviewDialog)" data-shape="rectangle">
+  <rect x="762.6499999999999" y="237.2" width="563.614" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1044.4569999999999" y="255.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Game Plans, Schedule &amp; Print (GamePlanWorkspace, TeamSchedule, PrintPreviewDialog)</text>
+</g>
+<g class="node" data-id="AccountUI" data-label="Account, Team &amp; Admin UI (AccountView, AdministrativeToolsDialog)" data-shape="rectangle">
+  <rect x="1354.264" y="237.2" width="436.1619999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1572.3449999999998" y="255.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Account, Team &amp; Admin UI (AccountView, AdministrativeToolsDialog)</text>
+</g>
+<g class="node" data-id="SimHost" data-label="3D Simulator Iframe (SimulatorViewer.jsx -&gt; /simulator/index.html)" data-shape="rectangle">
+  <rect x="320.7180000000001" y="237.2" width="413.93199999999985" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="527.684" y="255.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">3D Simulator Iframe (SimulatorViewer.jsx -&gt; /simulator/index.html)</text>
+</g>
+<g class="node" data-id="ApiClient" data-label="API Client &amp; List Cache (client.js, breadcrumbCache.js)" data-shape="rectangle">
+  <rect x="625.4056666666668" y="442.1" width="356.1339999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="803.4726666666668" y="460.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">API Client &amp; List Cache (client.js, breadcrumbCache.js)</text>
+</g>
+<g class="node" data-id="MSAL" data-label="MSAL PKCE Auth (entra.js)" data-shape="rectangle">
+  <rect x="1009.5396666666666" y="442.1" width="200.52399999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1109.8016666666665" y="460.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">MSAL PKCE Auth (entra.js)</text>
+</g>
+<g class="node" data-id="Gateway" data-label="HTTP Ingress &amp; CORS (function_app.py)" data-shape="rectangle">
+  <rect x="665.4196666666667" y="595.3000000000001" width="276.10599999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="803.4726666666667" y="613.7500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">HTTP Ingress &amp; CORS (function_app.py)</text>
+</g>
+<g class="node" data-id="AuthZ" data-label="JWT Verify, RBAC, Rate Limit &amp; Locks (authentication.py, accounts.py)" data-shape="rectangle">
+  <rect x="579.8341666666668" y="680.2" width="447.2769999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="803.4726666666667" y="698.6500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">JWT Verify, RBAC, Rate Limit &amp; Locks (authentication.py, accounts.py)</text>
+</g>
+<g class="node" data-id="PlaySvc" data-label="Playbooks, Plays, Groupings &amp; Slides" data-shape="rectangle">
+  <rect x="445.15683333333334" y="849.1" width="261.28599999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="575.7998333333333" y="867.5500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Playbooks, Plays, Groupings &amp; Slides</text>
+</g>
+<g class="node" data-id="PlanSvc" data-label="Game Plans, Scout Plays, Schedule, Search &amp; Exports" data-shape="rectangle">
+  <rect x="734.4428333333334" y="849.1" width="356.87499999999983" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="912.8803333333333" y="867.5500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Game Plans, Scout Plays, Schedule, Search &amp; Exports</text>
+</g>
+<g class="node" data-id="AccSvc" data-label="Accounts, Quotas, Encrypted Outbox &amp; Admin" data-shape="rectangle">
+  <rect x="1119.317833333333" y="849.1" width="303.52299999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1271.0793333333331" y="867.5500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Accounts, Quotas, Encrypted Outbox &amp; Admin</text>
+</g>
+<g class="node" data-id="LogoSvc" data-label="Team Logo Processor (team_logos.py / Pillow)" data-shape="rectangle">
+  <rect x="105.48283333333336" y="849.1" width="311.674" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="261.31983333333335" y="867.5500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Team Logo Processor (team_logos.py / Pillow)</text>
+</g>
+<g class="node" data-id="Cosmos" data-label="Azure Cosmos DB NoSQL - blitzboard-studio / playboard" data-shape="cylinder">
+  <rect x="517.4391666666668" y="1013" width="369.47199999999987" height="36.900000000000006" fill="var(--_node-fill)" stroke="none" />
+  <line x1="517.4391666666668" y1="1013" x2="517.4391666666668" y2="1049.9" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <line x1="886.9111666666666" y1="1013" x2="886.9111666666666" y2="1049.9" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="702.1751666666667" cy="1049.9" rx="184.73599999999993" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="702.1751666666667" cy="1013" rx="184.73599999999993" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="702.1751666666667" y="1031.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Azure Cosmos DB NoSQL - blitzboard-studio / playboard</text>
+</g>
+<g class="node" data-id="Blob" data-label="Azure Blob Storage - team-logos" data-shape="cylinder">
+  <rect x="260.7571666666667" y="1013" width="228.68199999999996" height="36.900000000000006" fill="var(--_node-fill)" stroke="none" />
+  <line x1="260.7571666666667" y1="1013" x2="260.7571666666667" y2="1049.9" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <line x1="489.43916666666667" y1="1013" x2="489.43916666666667" y2="1049.9" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="375.09816666666666" cy="1049.9" rx="114.34099999999998" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="375.09816666666666" cy="1013" rx="114.34099999999998" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="375.09816666666666" y="1031.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Azure Blob Storage - team-logos</text>
+</g>
+<g class="node" data-id="Entra" data-label="Microsoft Entra External ID (*.ciamlogin.com)" data-shape="rectangle">
+  <rect x="1292.3761666666664" y="1006" width="300.5589999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1442.6556666666663" y="1024.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Microsoft Entra External ID (*.ciamlogin.com)</text>
+</g>
+<g class="node" data-id="Resend" data-label="Resend Email API &amp; Data/default-suggestion-lists.json" data-shape="rectangle">
+  <rect x="914.9111666666665" y="1006" width="349.4649999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1089.6436666666664" y="1024.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Resend Email API &amp; Data/default-suggestion-lists.json</text>
+</g>
+</svg>
