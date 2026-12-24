@@ -843,11 +843,13 @@ function PlaysDrillthroughView({
     }
   }
 
+  const isPracticeScript = !isGamePlan && gameCard?.tab === 'scout'
+
   useEffect(() => {
-    if (!active) return undefined
+    if (!active || practiceId || (isPracticeScript && !settingsOpen)) return undefined
     onGuardChange({ dirty: settingsOpen, saving, canSave: false })
     return () => onGuardChange(null)
-  })
+  }, [active, isPracticeScript, onGuardChange, practiceId, saving, settingsOpen])
 
   useEffect(() => {
     if (!active || !openSettingsOnMount) return undefined
@@ -1118,6 +1120,8 @@ function PlaysDrillthroughView({
         onOpenPlay={onOpenPlay}
         onCreatePlay={onNew}
         onNewGrouping={onNewGrouping}
+        onGuardChange={settingsOpen ? undefined : onGuardChange}
+        requestLeave={requestLeave}
         rowActions={rowActions}
         menuItems={[
           ...(onSlideshow ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }] : []),
@@ -2142,6 +2146,7 @@ function WorkspaceApp({
           readOnly={!writable}
           timezone={authUser.preferences?.timezone}
           onGuardChange={onGuardChange}
+          requestLeave={requestLeave}
           updateParent={api.updatePlaybook}
           api={viewApi}
           title="Plays"
@@ -2180,6 +2185,7 @@ function WorkspaceApp({
           readOnly={!writable}
           timezone={authUser.preferences?.timezone}
           onGuardChange={onGuardChange}
+          requestLeave={requestLeave}
           updateParent={api.updatePlaybook}
           title="Plays"
           rowIcon={PlayDiagramIcon}

@@ -11,13 +11,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { JSDOM } from 'jsdom'
 import { ScheduleView, defaultRelatedGameId, duplicateScheduleEventPayload, practiceGamePlans, practiceGamePlanRange, scheduleMonths, schedulePeriod, scheduleLoadPeriod, shiftScheduleDate, buildCalendarDays } from '../utils/scheduleCalendar.js'
-import { gamePreparation, generatedPracticeScriptPayload, linkableGamePlanActivities, nextPreparationActivity, scoutPlayName } from '../utils/gamePlanWorkspace.js'
+import { buildGamePlanCards, gamePreparation, generatedPracticeScriptPayload, linkableGamePlanActivities, moveGamePlanCard, nextPreparationActivity, reorderGamePlanCards, scoutPlayName } from '../utils/gamePlanWorkspace.js'
 
 test('practice sheet cancel delegates unsaved changes to the shared guard', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -26,7 +27,14 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
   let loads = 0
   let guard
   let leaveRequest
-  const api = { members: async () => ({ items: [{ name: 'Coach Smith-Price' }, { name: 'Coach Heck' }, { name: 'Coach Heck' }] }), getScheduleEvent: async () => { loads += 1; return { name: 'Practice', startTime: '15:30', practiceSheet: { periods: [] } } } }
+  let savedPayloads = []
+  const api = {
+    members: async () => ({ items: [{ name: 'Coach Smith-Price' }, { name: 'Coach Heck' }, { name: 'Coach Heck' }] }),
+    workspace: async () => ({ id: 'team', kind: 'team', name: 'Varsity Eagles' }),
+    workspaceLogo: async () => new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], { type: 'image/svg+xml' }),
+    getScheduleEvent: async () => { loads += 1; return { name: 'Practice', startTime: '15:30', practiceSheet: { periods: [] } } },
+    updateScheduleEvent: async (_, payload) => { savedPayloads.push(payload); return { name: 'Practice', startTime: '15:30', practiceSheet: payload.practiceSheet } },
+  }
 
   try {
     const { PracticeSheet } = await server.ssrLoadModule('/src/components/PracticeSheet.jsx')
@@ -35,8 +43,17 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
       onGuardChange: (value) => { guard = value },
       requestLeave: (action, title) => { leaveRequest = { action, title } },
     })))
-    await act(async () => document.querySelector('.practice-plan-controls .primary-button').click())
+    assert.equal(guard.dirty, false)
+    assert.ok(document.querySelector('.practice-sheet-header .practice-sheet-print-logo')?.getAttribute('src'))
+    assert.equal(document.querySelector('.practice-sheet-header .practice-sheet-print-team-name')?.textContent, 'Varsity Eagles')
+    assert.deepEqual([...document.querySelectorAll('.practice-period-columns-header > span')].map((el) => el.textContent).filter(Boolean), ['#', 'Start', 'Minutes', 'Period', 'Group Breakdown'])
+    assert.equal(document.querySelectorAll('.practice-period').length, 10)
+    assert.equal(document.querySelector('input[aria-label="Period 1 start"]').value, '15:30')
+    assert.ok(document.querySelector('.practice-plan-controls .practice-add-period'))
+    assert.equal(document.querySelector('.practice-add-period-row'), null)
+    await act(async () => document.querySelector('.practice-plan-controls .practice-add-period').click())
     assert.equal(guard.dirty, true)
+    assert.equal(document.querySelectorAll('.practice-period').length, 11)
     const coachInput = document.querySelector('input[aria-label="Coach for period 1 activity 1"]')
     assert.deepEqual([...coachInput.list.options].map((option) => option.value), ['Coach Smith-Price', 'Coach Heck'])
     Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(coachInput, 'Guest Coach')
@@ -45,11 +62,66 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
     await act(async () => [...document.querySelectorAll('.practice-plan-controls button')].find((button) => button.textContent === 'Cancel').click())
     assert.equal(leaveRequest.title, 'Refresh Practice Sheet')
     assert.equal(loads, 1)
-    assert.equal(document.querySelectorAll('.practice-period').length, 1)
+    assert.equal(document.querySelectorAll('.practice-period').length, 11)
     await act(async () => leaveRequest.action())
     assert.equal(loads, 2)
-    assert.equal(document.querySelectorAll('.practice-period').length, 0)
+    assert.equal(document.querySelectorAll('.practice-period').length, 10)
     assert.equal(guard.dirty, false)
+
+    // Filling only period 1 and saving strips blank pre-exploded rows from the persisted payload.
+    const minutesInput = document.querySelector('input[aria-label="Period 1 minutes"]')
+    const nameInput = document.querySelector('input[aria-label="Period 1 name"]')
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(minutesInput, '15')
+    await act(async () => minutesInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(nameInput, 'Stretch')
+    await act(async () => nameInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    assert.equal(document.querySelector('input[aria-label="Period 2 start"]').value, '15:45')
+    await act(async () => [...document.querySelectorAll('.practice-plan-controls button')].find((button) => button.textContent.includes('Save Sheet')).click())
+    assert.equal(savedPayloads.length, 1)
+    assert.equal(savedPayloads[0].practiceSheet.periods.length, 1)
+    assert.equal(savedPayloads[0].practiceSheet.periods[0].name, 'Stretch')
+    assert.equal(savedPayloads[0].practiceSheet.periods[0].duration, '15')
+    assert.equal(guard.dirty, false)
+    assert.ok(document.querySelector('.practice-sheet-header .practice-sheet-print-logo')?.getAttribute('src'))
+    assert.equal(document.querySelector('.practice-sheet-header .practice-sheet-print-team-name')?.textContent, 'Varsity Eagles')
+    assert.deepEqual([...document.querySelectorAll('.practice-period-columns-header > span')].map((el) => el.textContent).filter(Boolean), ['#', 'Start', 'Minutes', 'Period', 'Group Breakdown'])
+    assert.equal(document.querySelectorAll('.practice-period').length, 10)
+
+    // Toggling Group Breakdown reveals peer activity rows, auto-focuses the first empty Activity field, and shows saved counts when collapsed.
+    const breakdownToggle = document.querySelector('button[aria-label="Group Breakdown for period 1"]')
+    assert.equal(breakdownToggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(breakdownToggle.querySelector('.practice-group-toggle-text').textContent, 'Split')
+    await act(async () => breakdownToggle.click())
+    assert.equal(breakdownToggle.getAttribute('aria-expanded'), 'true')
+    assert.equal(breakdownToggle.querySelector('.practice-group-toggle-text').textContent, '1 Group')
+    assert.equal(document.querySelector('#practice-period-content-0').hidden, false)
+    assert.equal(document.activeElement, document.querySelector('input[aria-label="Activity for period 1 row 1"]'))
+    assert.equal(document.querySelectorAll('#practice-period-content-0 .practice-activity-row').length, 1)
+    await act(async () => document.querySelector('#practice-period-content-0 .practice-add-activity').click())
+    assert.equal(document.querySelectorAll('#practice-period-content-0 .practice-activity-row').length, 2)
+    assert.equal(breakdownToggle.querySelector('.practice-group-toggle-text').textContent, '2 Groups')
+    const activity2Input = document.querySelector('input[aria-label="Activity for period 1 row 2"]')
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(activity2Input, 'Route Tree')
+    await act(async () => activity2Input.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    await act(async () => document.querySelector('button[aria-label="Move period 1 activity 2 up"]').click())
+    assert.equal(document.querySelector('input[aria-label="Activity for period 1 row 1"]').value, 'Route Tree')
+    await act(async () => breakdownToggle.click())
+    assert.equal(breakdownToggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(document.querySelector('#practice-period-content-0').hidden, true)
+    assert.equal(document.querySelector('.practice-period .practice-group-saved-count').textContent, '(1)')
+
+    // Deleting a populated period uses DeleteConfirmationDialog rather than window.confirm.
+    await act(async () => document.querySelector('button[aria-label="Delete period 1"]').click())
+    const confirmDialog = document.querySelector('[role="alertdialog"]')
+    assert.ok(confirmDialog)
+    assert.ok(confirmDialog.textContent.includes('Stretch'))
+    await act(async () => confirmDialog.querySelector('.dialog-cancel').click())
+    assert.equal(document.querySelector('[role="alertdialog"]'), null)
+    assert.equal(document.querySelectorAll('.practice-period').length, 10)
+    await act(async () => document.querySelector('button[aria-label="Delete period 1"]').click())
+    await act(async () => document.querySelector('[role="alertdialog"] .dialog-delete').click())
+    assert.equal(document.querySelector('[role="alertdialog"]'), null)
+    assert.equal(document.querySelectorAll('.practice-period').length, 9)
   } finally {
     await act(async () => root.unmount())
     await server.close()
@@ -57,6 +129,7 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
     delete globalThis.window
     delete globalThis.document
     delete globalThis.MutationObserver
+    delete globalThis.ResizeObserver
     delete globalThis.IS_REACT_ACT_ENVIRONMENT
   }
 })
@@ -111,9 +184,9 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     const { MonthCalendar, YearCalendar, ScheduleEventDialog } = await server.ssrLoadModule('/src/components/TeamSchedule.jsx')
     const { CategoryBadge } = await server.ssrLoadModule('/src/components/CategoryBadge.jsx')
     const { getCategoryBadgeStyle } = await server.ssrLoadModule('/src/utils/categoryBadge.js')
-    const { GamePlanHeader, GamePlanUnitFilter, GamePlanWorkspace } = await server.ssrLoadModule('/src/components/GamePlanWorkspace.jsx')
+    const { GamePlanCardBoard, GamePlanHeader, GamePlanUnitFilter, GamePlanWorkspace } = await server.ssrLoadModule('/src/components/GamePlanWorkspace.jsx')
     const { PracticeSheet } = await server.ssrLoadModule('/src/components/PracticeSheet.jsx')
-    const { ACTIVITY_GROUPS, PRACTICE_PLAN_GRID_COLUMNS, practicePeriodEndTime, practicePeriodGroupBreakdown, cascadePracticePeriodStarts, reorderPracticePeriods, reorderPracticeSheetAttachments, groupPracticeActivities, summarizePracticeActivities, practicePlanGridRows, practiceSheetTimeLabel, practiceSheetDateLabel, defaultPracticePeriodStart } = await server.ssrLoadModule('/src/utils/practiceSheet.jsx')
+    const { ACTIVITY_GROUPS, DEFAULT_PRACTICE_PERIOD_COUNT, PRACTICE_PLAN_GRID_COLUMNS, practicePeriodEndTime, practicePeriodGroupBreakdown, cascadePracticePeriodStarts, expandPracticePeriods, isPracticePeriodBlank, reorderPracticePeriods, reorderPracticeSheetAttachments, groupPracticeActivities, summarizePracticeActivities, practicePlanGridRows, practiceSheetTimeLabel, practiceSheetDateLabel, defaultPracticePeriodStart } = await server.ssrLoadModule('/src/utils/practiceSheet.jsx')
     const { PracticeScriptPlayGrid } = await server.ssrLoadModule('/src/components/PracticeScriptPlayGrid.jsx')
     const { DataGrid } = await server.ssrLoadModule('/src/components/DataGrid.jsx')
     assert.deepEqual(getCategoryBadgeStyle('Game - Away'), getCategoryBadgeStyle('Game'))
@@ -127,6 +200,17 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     assert.equal(defaultPracticePeriodStart('15:40'), '15:40')
     assert.equal(defaultPracticePeriodStart('15:40:00'), '15:40')
     assert.equal(defaultPracticePeriodStart(''), '15:30')
+    assert.equal(DEFAULT_PRACTICE_PERIOD_COUNT, 10)
+    const expandedEmpty = expandPracticePeriods([], '15:45')
+    assert.equal(expandedEmpty.length, 10)
+    assert.equal(expandedEmpty[0].startTime, '15:45')
+    assert.equal(expandedEmpty[1].startTime, '')
+    assert.equal(isPracticePeriodBlank(expandedEmpty[0]), true)
+    assert.equal(isPracticePeriodBlank({ startTime: '15:45', duration: '10', name: '', groupBreakdown: 'No', activities: [] }), false)
+    assert.equal(isPracticePeriodBlank({ startTime: '15:45', duration: '', name: 'Stretch', groupBreakdown: 'No', activities: [] }), false)
+    const expandedPartial = expandPracticePeriods([{ id: 'p1', startTime: '15:30', duration: '15', name: 'Stretch', groupBreakdown: 'No', activities: [] }], '15:30')
+    assert.equal(expandedPartial.length, 10)
+    assert.equal(expandedPartial[1].startTime, '15:45')
     const scoutPlayGrid = renderToStaticMarkup(createElement(PracticeScriptPlayGrid, {
       api: {}, playbookId: 'script', title: 'Scout Plays', fetchRows: () => Promise.resolve([]), reloadToken: null,
       canEdit: true, suggestionLists: {
@@ -200,6 +284,67 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     assert.ok(!workspaceMarkup.includes('game-plan-folder-tree'))
     assert.ok(!workspaceMarkup.includes('>Install</button>'))
     assert.ok(!workspaceMarkup.includes('82%'))
+    const samplePrep = {
+      installs: [
+        { id: 'inst-1', name: 'Test Offense Install', category: 'Offense', gameCardId: 'offense-installs', installPlays: [1, 2, 3, 4], practiceEventIds: ['prac-2'], ownerName: 'Coach S', updatedAt: '2026-12-23T12:00:00Z' },
+        { id: 'inst-arch', name: 'Archived Install', category: 'Offense', recordStatus: 'Archived', gameCardId: 'offense-installs' },
+      ],
+      scripts: [
+        { id: 'scr-1', name: 'Offense Practice Script for Test', category: 'Offense', gameCardId: 'offense-scout', playCount: 9, practiceEventIds: ['prac-1'], ownerName: 'Coach S', updatedAt: '2026-12-23T12:00:00Z' },
+      ],
+      reports: [
+        { id: 'rep-1', name: 'Offense Scouting Report for Test', unit: 'Offense', template: 'Pro Set vs 4-3 Over', ownerName: 'Coach S', updatedAt: '2026-12-23T12:00:00Z' },
+      ],
+    }
+    const builtCards = buildGamePlanCards(samplePrep, ['scoutingReports:rep-1', 'installs:inst-1'])
+    assert.deepEqual(builtCards.map((card) => card.cardKey), ['practiceScripts:scr-1', 'scoutingReports:rep-1', 'installs:inst-1'])
+    assert.deepEqual(reorderGamePlanCards(builtCards, 'installs:inst-1', 'practiceScripts:scr-1'), ['installs:inst-1', 'practiceScripts:scr-1', 'scoutingReports:rep-1'])
+    assert.deepEqual(moveGamePlanCard(builtCards, 'scoutingReports:rep-1', -1), ['scoutingReports:rep-1', 'practiceScripts:scr-1', 'installs:inst-1'])
+    const boardMarkup = renderToStaticMarkup(createElement(GamePlanCardBoard, {
+      cards: builtCards,
+      visibleCards: builtCards,
+      practices: [
+        { id: 'prac-1', name: 'PRACTICE', eventDate: '2026-12-22', startTime: '15:30', eventType: 'Practice' },
+        { id: 'prac-2', name: 'Pre-Game Walkthrough', eventDate: '2026-12-24', startTime: '15:30', eventType: 'Practice' },
+      ],
+      eventsById: new Map([
+        ['prac-1', { id: 'prac-1', name: 'PRACTICE', eventDate: '2026-12-22', startTime: '15:30', eventType: 'Practice' }],
+        ['prac-2', { id: 'prac-2', name: 'Pre-Game Walkthrough', eventDate: '2026-12-24', startTime: '15:30', eventType: 'Practice' }],
+      ]),
+      selectedType: 'all',
+      onSelectType: () => {},
+      selectedUnits: [],
+      onToggleUnit: () => {},
+      readOnly: false,
+      busy: false,
+      canCreate: true,
+      onAddInstall: () => {},
+      onAddScript: () => {},
+      onNewReport: () => {},
+      canNewReport: true,
+      onOpenCard: () => {},
+      cardActions: () => [{ key: 'open', label: 'Open', onClick: () => {} }],
+      onTogglePracticeLink: () => {},
+      onOpenLinkEvents: () => {},
+      onReorderCards: () => {},
+      draggedCardKey: null,
+      onDragCardChange: () => {},
+    }))
+    assert.ok(boardMarkup.includes('class="data-grid-toolbar gp-summary-toolbar"'))
+    assert.ok(boardMarkup.includes('class="primary-button"'))
+    assert.ok(boardMarkup.includes('class="schedule-view-switch gp-type-filter"'))
+    assert.ok(boardMarkup.includes('class="gp-card-board"'))
+    assert.ok(boardMarkup.includes('Test Offense Install'))
+    assert.ok(boardMarkup.includes('4 play entries'))
+    assert.ok(boardMarkup.includes('9 play entries'))
+    assert.ok(boardMarkup.includes('Pro Set vs 4-3 Over'))
+    const expectedShortPracticeDate = new Date('2026-12-24T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    assert.ok(boardMarkup.includes(`${expectedShortPracticeDate} · Pre-Game Walkthrough`))
+    assert.ok(boardMarkup.includes('secondary-button gp-item-link-button'))
+    assert.ok(boardMarkup.includes('class="row-actions-button"'))
+    assert.ok(!boardMarkup.includes('gp-summary-grid'))
+    assert.ok(!boardMarkup.includes('gp-tabs'))
+    assert.ok(!boardMarkup.includes('gp-filters'))
     const gamePlanHeader = renderToStaticMarkup(createElement(GamePlanHeader, {
       game: { opponent: 'Falcons', gameDate: '2020-11-13', gameSite: 'Away', location: 'Stadium', result: 'W 37-12' },
       onBack: () => {},
@@ -396,4 +541,178 @@ test('Game Plan activity links show the fourteen days before the game date and s
   ]
   assert.deepEqual(linkableGamePlanActivities('2026-11-19', events).map((event) => event.id), ['game-day-late', 'game-day-early', 'cutoff'])
   assert.deepEqual(linkableGamePlanActivities('2026-11-20', events).map((event) => event.id), ['future', 'game-day-late', 'game-day-early'])
+})
+
+test('practice script play grid renders thumbnails in aside panel and uses dedicated Save and Cancel buttons', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  let guard
+  const updates = []
+  const creates = []
+  const reorders = []
+  let fetchCount = 0
+  let newGroupings = 0
+  let resolveUpdate
+  let resolveCreate
+  let currentReloadToken = 1
+  const initialGrouping = { id: 'group-1', rowType: 'grouping', name: 'Base Run', description: 'Inside zone reads' }
+  const initialPlay = { id: 'play-1', name: 'ACE 24 Zone', hash: 'M', offFormation: 'ACE', offPlay: '24 Zone', defFront: 'Even', defStunt: '', defCoverage: 'C3', notes: '', _etag: 'etag-1' }
+  const api = {
+    getPlay: async () => initialPlay,
+    updatePlay: (_, id, payload) => {
+      updates.push({ id, payload })
+      if (!resolveUpdate) return Promise.resolve({ ...initialPlay, ...payload, id, _etag: 'etag-2' })
+      return new Promise((resolve) => {
+        const fn = resolveUpdate
+        resolveUpdate = null
+        fn.complete = () => resolve({ ...initialPlay, ...payload, id, _etag: 'etag-2' })
+      })
+    },
+    createPlay: (_, payload) => {
+      creates.push(payload)
+      if (!resolveCreate) return Promise.resolve({ id: 'play-2', ...payload, _etag: 'etag-new' })
+      return new Promise((resolve) => {
+        const fn = resolveCreate
+        resolveCreate = null
+        fn.complete = () => resolve({ id: 'play-2', ...payload, _etag: 'etag-new' })
+      })
+    },
+  }
+
+  try {
+    const { PracticeScriptPlayGrid } = await server.ssrLoadModule('/src/components/PracticeScriptPlayGrid.jsx')
+    const fetchRows = async () => {
+      fetchCount += 1
+      return [initialGrouping, initialPlay]
+    }
+    const renderGrid = (reloadToken = currentReloadToken) => createElement(PracticeScriptPlayGrid, {
+      api,
+      playbookId: 'script-1',
+      title: 'Plays',
+      fetchRows,
+      reloadToken,
+      canEdit: true,
+      onReorder: async (ids) => { reorders.push(ids) },
+      onNewGrouping: () => { newGroupings += 1 },
+      onGuardChange: (value) => { guard = value },
+    })
+    await act(async () => root.render(renderGrid(1)))
+    assert.equal(guard.dirty, false)
+    assert.equal(document.querySelector('.editable-data-grid .data-grid-name-filter'), null)
+    assert.equal(document.querySelector('.practice-script-add-row'), null)
+    assert.ok(document.querySelector('.data-grid-toolbar .practice-script-add-play'))
+    const addGroupingButton = document.querySelector('.data-grid-toolbar .practice-script-add-grouping')
+    assert.ok(addGroupingButton)
+    assert.equal(addGroupingButton.textContent, 'New Scout Grouping')
+    await act(async () => addGroupingButton.click())
+    assert.equal(newGroupings, 1)
+    const groupingRow = document.querySelector('.editable-data-grid tr.is-grouping-row')
+    assert.ok(groupingRow)
+    assert.equal(groupingRow.getAttribute('aria-expanded'), 'true')
+    await act(async () => groupingRow.dispatchEvent(new dom.window.MouseEvent('dblclick', { bubbles: true })))
+    assert.equal(groupingRow.getAttribute('aria-expanded'), 'false')
+    assert.equal(document.querySelectorAll('.editable-data-grid tbody tr').length, 1)
+    await act(async () => groupingRow.dispatchEvent(new dom.window.MouseEvent('dblclick', { bubbles: true })))
+    assert.equal(groupingRow.getAttribute('aria-expanded'), 'true')
+    assert.equal(document.querySelectorAll('.editable-data-grid tbody tr').length, 2)
+    const groupingActionsButton = groupingRow.querySelector('.row-actions-button')
+    assert.ok(groupingActionsButton)
+    await act(async () => groupingActionsButton.click())
+    const addScoutAction = [...document.querySelectorAll('.row-actions-dropdown [role="menuitem"]')].find((item) => item.textContent.includes('Add Scout Play'))
+    assert.ok(addScoutAction)
+    await act(async () => groupingActionsButton.click())
+    assert.equal([...document.querySelectorAll('.editable-data-grid thead th')].some((th) => th.textContent === 'Play Thumbnail'), false)
+    assert.equal(document.querySelectorAll('.practice-script-thumbnails-sidebar .practice-script-thumbnail-card').length, 1)
+    assert.equal(document.querySelectorAll('.practice-script-thumbnails-sidebar .practice-script-play-thumbnail').length, 1)
+    for (const label of ['OFF Formation', 'OFF Play', 'DEF Front', 'DEF Stunt', 'DEF Coverage', 'Notes']) {
+      const input = document.querySelector(`input[aria-label="${label} for play-1"]`)
+      assert.ok(input)
+      assert.equal(input.hasAttribute('placeholder'), false)
+    }
+
+    const saveButton = () => document.querySelector('.practice-script-save-button')
+    const cancelButton = () => [...document.querySelectorAll('.data-grid-toolbar button')].find((button) => button.textContent === 'Cancel')
+    assert.equal(saveButton().disabled, true)
+    assert.equal(cancelButton().disabled, true)
+
+    // Editing a field and blurring stages the edit without auto-saving.
+    const playInput = document.querySelector('input[aria-label="OFF Play for play-1"]')
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(playInput, '26 Power')
+    await act(async () => playInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    await act(async () => playInput.dispatchEvent(new dom.window.FocusEvent('blur', { bubbles: true })))
+    assert.equal(updates.length, 0)
+    assert.equal(guard.dirty, true)
+    assert.equal(saveButton().disabled, false)
+    assert.equal(cancelButton().disabled, false)
+
+    // Cancel discards staged edits and restores baseline.
+    await act(async () => cancelButton().click())
+    assert.equal(document.querySelector('input[aria-label="OFF Play for play-1"]').value, '24 Zone')
+    assert.equal(guard.dirty, false)
+
+    // Edit saved row + add a draft row from the ghost row, then click Save.
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(playInput, '26 Power')
+    await act(async () => playInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    await act(async () => document.querySelector('.practice-script-add-play').click())
+    assert.equal(document.querySelectorAll('.practice-script-thumbnails-sidebar .practice-script-thumbnail-card').length, 2)
+    assert.equal(document.querySelectorAll('.practice-script-thumbnails-sidebar .practice-script-create-play').length, 1)
+    const draftPlayInput = [...document.querySelectorAll('.editable-data-grid tbody tr')][2].querySelector('input[aria-label^="OFF Play for draft-"]')
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(draftPlayInput, 'Mesh')
+    await act(async () => draftPlayInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+
+    const updatePending = {}
+    const createPending = {}
+    resolveUpdate = updatePending
+    resolveCreate = createPending
+    const fetchesBeforeSave = fetchCount
+
+    let savePromise
+    await act(async () => {
+      savePromise = saveButton().click()
+    })
+    assert.equal(saveButton().textContent, 'Saving 0%')
+    assert.equal(saveButton().querySelector('.practice-script-save-progress').style.width, '0%')
+    assert.ok(document.querySelector('.editable-data-grid'))
+
+    await act(async () => {
+      updatePending.complete()
+      await Promise.resolve()
+    })
+    // Simulate cacheVersion incrementing mid-save without unmounting or reloading the grid.
+    currentReloadToken += 1
+    await act(async () => root.render(renderGrid(currentReloadToken)))
+    assert.ok(document.querySelector('.editable-data-grid'))
+    assert.equal(fetchCount, fetchesBeforeSave)
+    assert.equal(saveButton().textContent, 'Saving 33%')
+    assert.equal(saveButton().querySelector('.practice-script-save-progress').style.width, '33%')
+
+    await act(async () => {
+      createPending.complete()
+      await savePromise
+    })
+    assert.equal(updates.length, 1)
+    assert.equal(updates[0].payload.offPlay, '26 Power')
+    assert.equal(creates.length, 1)
+    assert.equal(creates[0].offPlay, 'Mesh')
+    assert.deepEqual(reorders, [['group-1', 'play-1', 'play-2']])
+    assert.equal(guard.dirty, false)
+    assert.equal(document.querySelectorAll('.practice-script-thumbnails-sidebar .practice-script-play-thumbnail').length, 2)
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.MutationObserver
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
 })

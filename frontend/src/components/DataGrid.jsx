@@ -49,11 +49,16 @@ export function DataGrid({
   menuItems = [],
   viewMenuItems = [],
   toolbarContent,
+  toolbarEndContent,
+  tableFooter,
   footerContent,
   rowActions,
   rowClassName,
   onRowDoubleClick,
   onRowClick,
+  onActiveRowChange,
+  onRefresh,
+  hideNewButton = false,
   items,
   compact = false,
   busy = false,
@@ -270,7 +275,8 @@ export function DataGrid({
     && !searchName
     && filteredRows.length === rows.length
     && !rows.some((row) => row._gridDeleted)
-  const canOpenRowsByDoubleClick = !className.split(/\s+/).includes('editable-data-grid')
+  const isEditableGrid = className.split(/\s+/).includes('editable-data-grid')
+  const canOpenRowsByDoubleClick = !isEditableGrid
   const hasRowIcons = Boolean(RowIcon || getRowIcon)
   const leadingColumns = (showPage ? 1 : 0) + (hasRowIcons ? 1 : 0)
 
@@ -299,6 +305,10 @@ export function DataGrid({
 
   // Refresh fetched rows and invalidate cached data before requesting them again.
   function refreshRows() {
+    if (onRefresh) {
+      onRefresh()
+      return
+    }
     if (refreshingRows || items !== undefined) return
     setRefreshingRows(true)
     breadcrumbCache?.clear()
@@ -382,7 +392,7 @@ export function DataGrid({
   }
 
   const dropdownItems = [
-    { label: 'Refresh', icon: RefreshCw, disabled: refreshingRows || items !== undefined, onClick: refreshRows },
+    { label: 'Refresh', icon: RefreshCw, disabled: !onRefresh && (refreshingRows || items !== undefined), onClick: refreshRows },
     ...menuItems,
   ]
   const dropdownActions = dropdownItems.map((item) => (
@@ -407,7 +417,7 @@ export function DataGrid({
     <section className={`data-grid${compact ? ' data-grid-compact' : ''}${className ? ` ${className}` : ''}`} aria-label={title}>
       {!compact && !hideToolbar && <div className="data-grid-toolbar">
         {toolbarContent ?? <div className="data-grid-toolbar-actions">
-          {!localSearchFields && <button type="button" className="primary-button" onClick={onNew} disabled={!onNew}>
+          {!localSearchFields && !hideNewButton && <button type="button" className="primary-button" onClick={onNew} disabled={!onNew}>
             <svg className="toolbar-icon" viewBox="0 0 24 24" role="presentation" aria-hidden="true">
               <path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
             </svg>
@@ -417,7 +427,7 @@ export function DataGrid({
             <FolderPlus className="toolbar-icon" aria-hidden="true" />
             {secondaryNewLabel}
           </button>}
-          <label className="data-grid-name-filter">
+          {!isEditableGrid && <label className="data-grid-name-filter">
             <Search size={17} aria-hidden="true" />
             <input
               type="search"
@@ -432,7 +442,7 @@ export function DataGrid({
               }}
               placeholder={searchPlaceholder}
             />
-          </label>
+          </label>}
           {categoryOptions && (
             <div className="data-grid-category-filter" role="group" aria-label="Filter by category">
               {categoryOptions.map((option) => {
@@ -514,6 +524,7 @@ export function DataGrid({
             </div>
           )}
         </div>}
+        {toolbarEndContent}
       </div>}
       {isLoading && <LoadingIndicator className="data-grid-status data-grid-loading" label={`Loading ${title.toLowerCase()}...`} />}
       <ErrorDialog error={error} message={`We couldn't load ${title.toLowerCase()}. Please refresh the list to try again.`} />
@@ -550,7 +561,7 @@ export function DataGrid({
                     aria-selected={selectedRowIds.has(row.id)}
                     aria-expanded={row.rowType === 'grouping' ? !collapsedGroupingIds.has(row.id) : undefined}
                     tabIndex={row.rowType === 'grouping' ? 0 : undefined}
-                    onDoubleClick={!canOpenRowsByDoubleClick ? undefined : row.rowType === 'grouping' ? () => toggleGrouping(row.id) : onRowDoubleClick ? () => {
+                    onDoubleClick={row.rowType === 'grouping' ? () => toggleGrouping(row.id) : !canOpenRowsByDoubleClick ? undefined : onRowDoubleClick ? () => {
                       showDrillthroughWaitCursor()
                       onRowDoubleClick(row)
                       dismissOpenHint()
@@ -565,9 +576,11 @@ export function DataGrid({
                       if (!event.target.matches('input, select, textarea') || event.target.closest('[data-grid-no-select]')) return
                       setSelectedRowIds(new Set([row.id]))
                       setSelectionAnchorId(row.id)
+                      onActiveRowChange?.(row.id)
                     }}
                     onClick={(event) => {
                       selectRow(event, row)
+                      onActiveRowChange?.(row.id)
                       if (onRowClick && row.rowType !== 'grouping' && !event.target.closest?.('button, a, input, select, textarea, [data-grid-no-select]')) {
                         showDrillthroughWaitCursor()
                         onRowClick(row)
@@ -644,7 +657,7 @@ export function DataGrid({
                     </>}
                     {rowActions && (
                       <td className="data-grid-actions-cell">
-                        {row.rowType !== 'grouping' && availableRowActions.length > 0 && <div className="row-actions">
+                        {availableRowActions.length > 0 && <div className="row-actions">
                           <button
                             type="button"
                             className="row-actions-button"
@@ -725,6 +738,7 @@ export function DataGrid({
                 })}
               </tbody>
             </table>
+            {tableFooter}
           </div>
           {!hidePager && (!compact || totalPages > 1 || footerContent) && <div className="data-grid-pager">
             <div className="data-grid-pager-summary">

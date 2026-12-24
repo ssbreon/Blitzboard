@@ -4,6 +4,12 @@
  * All Rights Reserved
  */
 export const GAME_UNITS = ['Offense', 'Defense', 'Special Teams']
+export const GAME_PLAN_CARD_TYPES = [
+  { id: 'all', label: 'All' },
+  { id: 'installs', label: 'Installs' },
+  { id: 'practiceScripts', label: 'Practice Scripts' },
+  { id: 'scoutingReports', label: 'Scouting Reports' },
+]
 
 const PRACTICE_SCRIPT_CARD_IDS = {
   Offense: 'offense-scout',
@@ -84,4 +90,65 @@ export function scoutPlayName(row) {
   if (offense.length && defense.length) nameParts.push('vs')
   nameParts.push(...defense)
   return nameParts.join(' ') || 'New Scout Play'
+}
+
+/** Build a stable key distinguishing Game Plan cards across item collections. */
+export function gamePlanCardKey(item) {
+  return `${item.gamePlanGroup}:${item.id}`
+}
+
+/** Flatten active installs, scripts, and scouting reports into ordered free-flow cards. */
+export function buildGamePlanCards({ installs = [], scripts = [], reports = [] }, savedOrder = [], defaultUnit = '') {
+  const active = (items, group) => items
+    .filter((item) => item.recordStatus !== 'Archived')
+    .map((item) => ({
+      ...item,
+      gamePlanGroup: group,
+      cardKey: `${group}:${item.id}`,
+      unit: item.unit || item.category || defaultUnit || 'Unit not set',
+      linkedEventIds: group === 'scoutingReports' ? [] : linkedPracticeEventIds(item),
+    }))
+
+  const cards = [
+    ...active(installs, 'installs'),
+    ...active(scripts, 'practiceScripts'),
+    ...active(reports, 'scoutingReports'),
+  ]
+  if (!Array.isArray(savedOrder) || !savedOrder.length) return cards
+
+  const orderIndex = new Map(savedOrder.map((key, index) => [key, index]))
+  const ordered = []
+  const unpositioned = []
+  for (const card of cards) {
+    if (orderIndex.has(card.cardKey)) ordered.push(card)
+    else unpositioned.push(card)
+  }
+  ordered.sort((left, right) => orderIndex.get(left.cardKey) - orderIndex.get(right.cardKey))
+  // Surface newly created cards at the front so they are immediately visible on the board.
+  return [...unpositioned, ...ordered]
+}
+
+/** Return the updated card-key order after dragging sourceKey onto targetKey. */
+export function reorderGamePlanCards(cards, sourceKey, targetKey) {
+  if (!sourceKey || !targetKey || sourceKey === targetKey) return cards.map((card) => card.cardKey)
+  const keys = cards.map((card) => card.cardKey)
+  const fromIndex = keys.indexOf(sourceKey)
+  const toIndex = keys.indexOf(targetKey)
+  if (fromIndex < 0 || toIndex < 0) return keys
+  const next = [...keys]
+  const [moved] = next.splice(fromIndex, 1)
+  next.splice(toIndex, 0, moved)
+  return next
+}
+
+/** Return the updated card-key order after shifting cardKey by delta positions. */
+export function moveGamePlanCard(cards, cardKey, delta) {
+  const keys = cards.map((card) => card.cardKey)
+  const fromIndex = keys.indexOf(cardKey)
+  const toIndex = fromIndex + delta
+  if (fromIndex < 0 || toIndex < 0 || toIndex >= keys.length || fromIndex === toIndex) return keys
+  const next = [...keys]
+  const [moved] = next.splice(fromIndex, 1)
+  next.splice(toIndex, 0, moved)
+  return next
 }

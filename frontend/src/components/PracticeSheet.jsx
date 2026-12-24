@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, BookOpenCheck, CalendarDays, Check, ClipboardList, Clock3, GripVertical, Menu, Paperclip, Pencil, Plus, Printer, RefreshCw, Save, Table2, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpenCheck, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Clock3, CornerDownRight, GripVertical, Menu, Paperclip, Pencil, Plus, Printer, RefreshCw, Save, Table2, Trash2, Users } from 'lucide-react'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
@@ -11,7 +11,11 @@ import {
   ACTIVITY_GROUPS,
   PRACTICE_PLAN_GRID_COLUMNS,
   cascadePracticePeriodStarts,
+  createEmptyPracticeActivity,
+  createEmptyPracticePeriod,
   defaultPracticePeriodStart,
+  expandPracticePeriods,
+  isPracticePeriodBlank,
   practicePeriodEndTime,
   practicePeriodGroupBreakdown,
   practicePlanGridRows,
@@ -22,9 +26,6 @@ import {
 } from '../utils/practiceSheet'
 import './PracticeSheet.css'
 import './GamePlanWorkspace.css'
-
-const newActivity = () => ({ id: crypto.randomUUID(), name: '', group: 'Team', coach: '' })
-const newPeriod = (startTime = '', duration = '', name = '') => ({ id: crypto.randomUUID(), name, startTime, duration, groupBreakdown: 'No', activities: [newActivity()] })
 
 /** Render a practice plan and manage its editing, loading, and save lifecycle. */
 export function PracticeSheet({
@@ -56,9 +57,11 @@ export function PracticeSheet({
   const [practicePlanView, setPracticePlanView] = useState('planning')
   const [menuOpen, setMenuOpen] = useState(false)
   const [activityToDelete, setActivityToDelete] = useState(null)
+  const [periodToDelete, setPeriodToDelete] = useState(null)
   const menuRef = useRef(null)
   const periodListRef = useRef(null)
   const pendingPeriodScrollRef = useRef(null)
+  const pendingActivityFocusRef = useRef(null)
   const [schedulePlaybooks, setSchedulePlaybooks] = useState([])
   const [loadedPlaybooksFor, setLoadedPlaybooksFor] = useState(null)
   const loadingPlaybooks = playbooks === undefined && Boolean(event) && (loadedPlaybooksFor?.api !== api || loadedPlaybooksFor?.event !== event)
@@ -76,8 +79,44 @@ export function PracticeSheet({
   const [printAttachmentsSelected, setPrintAttachmentsSelected] = useState(true)
   const [draggingPeriodId, setDraggingPeriodId] = useState(null)
   const [periodDropTarget, setPeriodDropTarget] = useState(null)
+  const [draggingActivity, setDraggingActivity] = useState(null)
+  const [activityDropTarget, setActivityDropTarget] = useState(null)
+  const [teamLogo, setTeamLogo] = useState(null)
+  const [teamInfo, setTeamInfo] = useState(null)
+  const teamLogoUrl = teamLogo?.api === api ? teamLogo.url : null
+  const teamName = teamInfo?.api === api ? teamInfo.name : ''
 
   const getCanEdit = useEffectEvent(() => canEdit)
+
+  useEffect(() => {
+    let active = true
+    let objectUrl = null
+    if (!api?.workspaceLogo) return () => { active = false }
+
+    api.workspaceLogo().then((logo) => {
+      if (!active || !logo) return
+      objectUrl = URL.createObjectURL(logo)
+      setTeamLogo({ api, url: objectUrl })
+    }).catch(() => {})
+
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [api])
+
+  useEffect(() => {
+    let active = true
+    if (!api?.workspace) return () => { active = false }
+
+    api.workspace().then((workspace) => {
+      if (!active || !workspace) return
+      const name = workspace.kind === 'individual' ? '' : workspace.name?.trim() || ''
+      setTeamInfo({ api, name })
+    }).catch(() => {})
+
+    return () => { active = false }
+  }, [api])
 
   useEffect(() => {
     // Ignore a response if this event load is superseded or the sheet unmounts.
@@ -92,7 +131,7 @@ export function PracticeSheet({
       const hasLegacyPeriodScripts = practiceSheet.periods?.some((period) => Object.hasOwn(period, 'practiceScriptId'))
       const shouldNormalize = hasEmptyGroups || hasMissingGroupBreakdown || hasLegacyPeriodScripts
       // Normalize legacy period fields on load so scripts are associated only with the Practice Sheet.
-      setSheet(shouldNormalize ? {
+      const normalizedSheet = shouldNormalize ? {
         ...practiceSheet,
         periods: practiceSheet.periods.map((period) => {
           const normalizedPeriod = { ...period }
@@ -103,7 +142,10 @@ export function PracticeSheet({
             activities: (period.activities || []).map((activity) => activity.group ? activity : { ...activity, group: 'Team' }),
           }
         }),
-      } : practiceSheet)
+      } : practiceSheet
+      const basePeriods = normalizedSheet.periods || []
+      const displayPeriods = getCanEdit() ? expandPracticePeriods(basePeriods, result.startTime) : basePeriods
+      setSheet({ ...normalizedSheet, periods: displayPeriods })
       setDirty(Boolean(getCanEdit() && shouldNormalize))
       setError(null)
     }).catch((failure) => { if (active) setError(failure) })
@@ -145,15 +187,16 @@ export function PracticeSheet({
   }, [dirty])
 
   const save = useCallback(async () => {
-    // Reject incomplete timings before sending the whole sheet to the API.
-    if ((sheet.periods || []).some((period) => !period.startTime || !practicePeriodEndTime(period.startTime, period.duration))) {
+    const periodsToSave = (sheet.periods || []).filter((period) => !isPracticePeriodBlank(period))
+    // Reject incomplete timings before sending the sheet to the API.
+    if (periodsToSave.some((period) => !period.startTime || !practicePeriodEndTime(period.startTime, period.duration))) {
       setError(new Error('Every practice period needs a valid Start time and a Minutes value greater than zero.'))
       return false
     }
     setBusy(true)
     setError(null)
     try {
-      const saved = await api.updateScheduleEvent(eventId, { practiceSheet: sheet })
+      const saved = await api.updateScheduleEvent(eventId, { practiceSheet: { ...sheet, periods: periodsToSave } })
       setEvent(saved)
       setDirty(false)
       onSaved?.()
@@ -197,7 +240,9 @@ export function PracticeSheet({
 
   // Add a period after the valid schedule end and scroll it into view.
   function addPeriod() {
-    const period = periods.length ? newPeriod(practicePeriodEndTime(lastPeriod?.startTime, lastPeriod?.duration)) : newPeriod(defaultPracticePeriodStart(event.startTime), '15', 'STRETCH')
+    const period = periods.length
+      ? createEmptyPracticePeriod(practicePeriodEndTime(lastPeriod?.startTime, lastPeriod?.duration))
+      : createEmptyPracticePeriod(defaultPracticePeriodStart(event.startTime), '15', 'STRETCH')
     pendingPeriodScrollRef.current = period.id
     changePeriods((current) => [...current, period])
   }
@@ -208,6 +253,15 @@ export function PracticeSheet({
     const overflow = element.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom
     if (overflow > 0) list.scrollTop += overflow
     pendingPeriodScrollRef.current = null
+  }
+
+  // Focus the first empty Activity field when a period's group breakdown is expanded.
+  function focusOpenedPeriodActivity(element, periodId, collapsed) {
+    if (!element || collapsed || pendingActivityFocusRef.current !== periodId) return
+    pendingActivityFocusRef.current = null
+    const inputs = [...element.querySelectorAll('.practice-activity-name-field input')]
+    const target = inputs.find((input) => !input.value) || inputs[0]
+    target?.focus()
   }
 
   // Apply period edits and recalculate later start times after timing changes.
@@ -229,6 +283,41 @@ export function PracticeSheet({
 
   function movePeriod(index, direction) {
     changePeriods((periods) => reorderPracticePeriods(periods, index, index + direction))
+  }
+
+  function reorderActivities(periodIndex, fromIndex, toIndex) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return
+    changePeriods((current) => current.map((period, index) => {
+      if (index !== periodIndex) return period
+      const activities = [...(period.activities || [])]
+      if (fromIndex >= activities.length || toIndex >= activities.length) return period
+      const [moved] = activities.splice(fromIndex, 1)
+      activities.splice(toIndex, 0, moved)
+      return { ...period, activities }
+    }))
+  }
+
+  function dragActivityOver(event, periodIndex, targetIndex, targetId) {
+    if (!draggingActivity || draggingActivity.periodIndex !== periodIndex || draggingActivity.id === targetId) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'move'
+    const rect = event.currentTarget.getBoundingClientRect()
+    const after = event.clientY > rect.top + rect.height / 2
+    setActivityDropTarget((current) => current?.id === targetId && current.after === after ? current : { periodIndex, id: targetId, index: targetIndex, after })
+  }
+
+  function dropActivity(event, periodIndex, targetIndex) {
+    if (!draggingActivity || draggingActivity.periodIndex !== periodIndex) return
+    event.preventDefault()
+    event.stopPropagation()
+    const sourceIndex = draggingActivity.index
+    const rect = event.currentTarget.getBoundingClientRect()
+    const insertionIndex = targetIndex + (event.clientY > rect.top + rect.height / 2 ? 1 : 0)
+    const destination = sourceIndex < insertionIndex ? insertionIndex - 1 : insertionIndex
+    reorderActivities(periodIndex, sourceIndex, destination)
+    setDraggingActivity(null)
+    setActivityDropTarget(null)
   }
 
   function dragPeriodOver(event, targetIndex, targetId) {
@@ -271,7 +360,6 @@ export function PracticeSheet({
 
   const periods = sheet.periods || []
   const lastPeriod = periods[periods.length - 1]
-  const canAddPeriod = !lastPeriod || Boolean(practicePeriodEndTime(lastPeriod.startTime, lastPeriod.duration))
   const gamePlanIds = new Set(event.gamePlanIds || [])
   const attachablePlaybooks = (playbooks ?? schedulePlaybooks).filter((playbook) => {
     const supportedType = playbook.gameCardId?.endsWith('-scout') || playbook.gameCardId?.endsWith('-installs')
@@ -285,7 +373,7 @@ export function PracticeSheet({
   const orderedAttachedSet = new Set(orderedAttachedPlaybooks.map((playbook) => playbook.id))
   const attachedPlaybooks = [...orderedAttachedPlaybooks, ...attachedItems.filter((playbook) => !orderedAttachedSet.has(playbook.id))]
   const attachmentChanges = attachablePlaybooks.some((playbook) => selectedAttachmentIds.has(playbook.id) !== linkedPracticeEventIds(playbook).includes(eventId))
-  const gridRows = practicePlanGridRows(periods)
+  const gridRows = practicePlanGridRows(periods.filter((period) => !isPracticePeriodBlank(period)))
   const gridColumns = PRACTICE_PLAN_GRID_COLUMNS
 
   function openAttachmentDialog() {
@@ -373,7 +461,7 @@ export function PracticeSheet({
         ...currentAttachedIds.filter((id) => selectedAttachmentIds.has(id)),
         ...attachablePlaybooks.filter((playbook) => selectedAttachmentIds.has(playbook.id) && !currentAttachedIds.includes(playbook.id)).map((playbook) => playbook.id),
       ]
-      const nextSheet = { ...sheet, attachedPlaybookIds: nextAttachedPlaybookIds }
+      const nextSheet = { ...sheet, periods: (sheet.periods || []).filter((period) => !isPracticePeriodBlank(period)), attachedPlaybookIds: nextAttachedPlaybookIds }
       const savedEvent = await api.updateScheduleEvent(eventId, { practiceSheet: nextSheet })
       setSchedulePlaybooks((current) => current.map((playbook) => {
         if (!attachablePlaybooks.some((item) => item.id === playbook.id)) return playbook
@@ -382,7 +470,8 @@ export function PracticeSheet({
         return { ...playbook, practiceEventIds: [...practiceEventIds, eventId] }
       }))
       setEvent(savedEvent)
-      setSheet(savedEvent.practiceSheet || nextSheet)
+      const persistedSheet = savedEvent.practiceSheet || nextSheet
+      setSheet(canEdit ? { ...persistedSheet, periods: expandPracticePeriods(persistedSheet.periods || [], savedEvent.startTime) } : persistedSheet)
       setDirty(false)
       setAttachmentDialogOpen(false)
       onSaved?.()
@@ -393,6 +482,12 @@ export function PracticeSheet({
     {canEdit && breadcrumbSettingsTarget && createPortal(<button type="button" className="breadcrumb-settings breadcrumb-settings-icon-only" onClick={() => requestLeave(() => onEditEvent(event), 'Edit Event')} disabled={busy} title="Edit Event" aria-label="Edit Event"><Pencil size={18} aria-hidden="true" /></button>, breadcrumbSettingsTarget)}
     <header className="practice-sheet-header">
       <div className="practice-sheet-header-details"><p className="practice-sheet-eyebrow">Practice Sheet</p><h1>{event.name}</h1><div className="practice-sheet-header-meta-overlay"><p className="practice-sheet-meta"><CalendarDays size={16} /><span>{practiceSheetDateLabel(event.eventDate)}</span>{(event.startTime || event.endTime) && <span>{event.startTime && practiceSheetTimeLabel(event.startTime)}{event.startTime && event.endTime && ' - '}{!event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}{event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}</span>}{event.location && <span>at {event.location}</span>}</p>{(event.dress || event.notes) && <div className="practice-sheet-dress-row">{event.dress && <p className="practice-sheet-dress"><strong>Dress</strong><span>{event.dress}</span></p>}{event.notes && <p className="practice-sheet-event-notes" title={event.notes}><strong>Notes</strong><span>{event.notes}</span></p>}</div>}</div></div>
+      {(teamLogoUrl || teamName) && (
+        <div className="practice-sheet-print-brand">
+          {teamLogoUrl && <img className="practice-sheet-print-logo" src={teamLogoUrl} alt={teamName ? `${teamName} logo` : 'Team logo'} />}
+          {teamName && <span className="practice-sheet-print-team-name">{teamName}</span>}
+        </div>
+      )}
     </header>
     <ErrorDialog error={error} message="We couldn't save the practice sheet. Your changes are still here." />
     <ErrorDialog error={staffError} message="We couldn't load the team staff suggestions. You can still enter a coach name." />
@@ -405,11 +500,19 @@ export function PracticeSheet({
         changePeriod(periodIndex, { activities: activities.filter((_, index) => index !== activityIndex) })
       }}
     />}
+    {periodToDelete && <DeleteConfirmationDialog
+      title="Delete period?"
+      message={`Are you sure you want to delete period "${periodToDelete.name || `Period ${periodToDelete.periodIndex + 1}`}" and its activities? This cannot be undone.`}
+      onCancel={() => setPeriodToDelete(null)}
+      onConfirm={() => {
+        changePeriods((current) => cascadePracticePeriodStarts(current.filter((_, index) => index !== periodToDelete.periodIndex)))
+      }}
+    />}
     <div className="practice-sheet-body">
     <div className="practice-sheet-content">
       <datalist id="practice-period-suggestions">{periodSuggestions.map((value) => <option key={value} value={value} />)}</datalist>
       <datalist id={coachSuggestionsId}>{staffNames.map((name) => <option key={name} value={name} />)}</datalist>
-      <div className="practice-sheet-section-heading practice-plan-controls">{canEdit && practicePlanView === 'planning' && <button type="button" className="primary-button" title={canAddPeriod ? 'Add period' : 'Set the previous period Start and Minutes first'} onClick={addPeriod} disabled={busy || !canAddPeriod}><Plus size={16} />Add Period</button>}<div className="toolbar-menu practice-plan-menu" ref={menuRef}>
+      <div className="practice-sheet-section-heading practice-plan-controls">{canEdit && <button type="button" className="primary-button practice-add-period" title="Add period" onClick={addPeriod} disabled={busy}><Plus size={16} aria-hidden="true" />Add Period</button>}<div className="toolbar-menu practice-plan-menu" ref={menuRef}>
         <button type="button" className="hamburger-button" aria-label="Practice Plan options" aria-haspopup="true" aria-expanded={menuOpen} title="Practice Plan options" onClick={() => setMenuOpen((open) => !open)}><Menu size={19} aria-hidden="true" /></button>
         {menuOpen && <div className="toolbar-dropdown data-grid-toolbar-dropdown practice-plan-dropdown" role="menu" aria-label="Practice Plan options"><div className="data-grid-menu-panes">
           <div className="data-grid-status-filter" role="group" aria-label="Practice Plan view"><div className="account-menu-section-label">View</div>{[{ id: 'planning', label: 'Planning View', icon: ClipboardList }, { id: 'grid', label: 'Grid View', icon: Table2 }].map(({ id, label, icon: Icon }) => <button key={id} type="button" role="menuitemradio" className="menu-item-radio" aria-checked={practicePlanView === id} onClick={() => { setPracticePlanView(id); setMenuOpen(false) }}><Icon size={16} className="data-grid-option-icon" aria-hidden="true" /><span>{label}</span><Check size={16} className="data-grid-status-check" aria-hidden="true" /></button>)}</div>
@@ -417,6 +520,7 @@ export function PracticeSheet({
         </div></div>}
       </div>{canEdit && <button type="button" className="secondary-button" onClick={refreshPractice} disabled={!dirty || busy}>Cancel</button>}{canEdit && <button type="button" className="primary-button" onClick={save} disabled={!dirty || busy}><Save size={16} />{busy ? 'Saving...' : 'Save Sheet'}</button>}</div>
       {practicePlanView === 'grid' ? <DataGrid title="Practice Plan" rowIcon={Clock3} rowType="Period" columns={gridColumns} items={gridRows} compact hideToolbar hidePager /> : <div className="practice-period-list" ref={periodListRef}>
+      {Boolean(periods.length) && <div className={`practice-period-columns-header${canEdit ? ' has-tools' : ''}`} aria-hidden="true"><span>#</span><span>Start</span><span>Minutes</span><span>Period</span><span>Group Breakdown</span>{canEdit && <span className="practice-period-columns-tools-spacer" />}</div>}
       {!periods.length && <p className="practice-sheet-empty">No periods added.</p>}
       {periods.map((period, periodIndex) => {
         const periodId = period.id || String(periodIndex)
@@ -424,17 +528,8 @@ export function PracticeSheet({
         const groupBreakdown = practicePeriodGroupBreakdown(period)
         // Activity details are shown only when this period has a group breakdown.
         const periodCollapsed = groupBreakdown !== 'Yes'
-        const activityRows = (period.activities || []).map((activity, activityIndex) => ({
-          ...activity,
-          id: activity.id || `${periodId}:activity:${activityIndex}`,
-          page: activityIndex + 1,
-          activityIndex,
-        }))
-        const activityColumns = [
-          { key: 'group', header: 'Group', render: (value, row) => <><select aria-label={`Group for period ${periodIndex + 1} activity ${row.activityIndex + 1}`} value={value || 'Team'} disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, row.activityIndex, { group: input.target.value })}>{value && !ACTIVITY_GROUPS.includes(value) && <option value={value}>{value}</option>}{ACTIVITY_GROUPS.map((group) => <option key={group} value={group}>{group}</option>)}</select><span className="practice-print-value">{value || 'Team'}</span></> },
-          { key: 'name', header: 'Activity', render: (value, row) => <><input aria-label={`Activity for period ${periodIndex + 1} row ${row.activityIndex + 1}`} value={value || ''} disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, row.activityIndex, { name: input.target.value })} /><span className="practice-print-value">{value || '-'}</span></> },
-          { key: 'coach', header: 'Coach', render: (value, row) => <><input aria-label={`Coach for period ${periodIndex + 1} activity ${row.activityIndex + 1}`} list={coachSuggestionsId} value={value || ''} disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, row.activityIndex, { coach: input.target.value })} /><span className="practice-print-value">{value || '-'}</span></> },
-        ]
+        const activities = period.activities || []
+        const populatedActivitiesCount = activities.filter((activity) => Boolean(activity.name?.trim() || activity.coach?.trim())).length
         return <section className={`practice-period${periodDropTarget?.id === periodId ? periodDropTarget.after ? ' is-drop-after' : ' is-drop-before' : ''}`} key={periodId} ref={(element) => scrollNewPeriodIntoView(element, periodId)} aria-label={`Period ${periodIndex + 1}`} onDragOver={(event) => dragPeriodOver(event, periodIndex, periodId)} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPeriodDropTarget(null) }} onDrop={(event) => dropPeriod(event, periodIndex)}>
         <div className="practice-period-heading">
           <span className="practice-period-number">{String(periodIndex + 1).padStart(2, '0')}</span>
@@ -442,22 +537,66 @@ export function PracticeSheet({
           <label><span>Start</span><input aria-label={`Period ${periodIndex + 1} start`} type="time" required value={period.startTime || ''} disabled={!canEdit || busy} onChange={(input) => changePeriod(periodIndex, { startTime: input.target.value })} /><span className="practice-print-value">{period.startTime || '-'}</span></label>
           <label><span>Minutes</span><input aria-label={`Period ${periodIndex + 1} minutes`} type="number" min="1" step="1" required value={period.duration ?? ''} disabled={!canEdit || busy} onChange={(input) => changePeriod(periodIndex, { duration: input.target.value })} /><span className="practice-print-value">{period.duration || '-'}</span></label>
           <label><span>Period</span><input aria-label={`Period ${periodIndex + 1} name`} list="practice-period-suggestions" value={period.name || ''} placeholder="Period name" disabled={!canEdit || busy} onChange={(input) => changePeriod(periodIndex, { name: input.target.value })} /><span className="practice-print-value">{period.name || '-'}</span></label>
-          <label className="practice-period-group-breakdown"><span>Group Breakdown</span><select aria-label={`Group Breakdown for period ${periodIndex + 1}`} value={groupBreakdown} disabled={!canEdit || busy} onChange={(input) => changePeriod(periodIndex, { groupBreakdown: input.target.value })}><option value="No">No</option><option value="Yes">Yes</option></select><span className="practice-print-value">{groupBreakdown}</span></label>
-          {canEdit && <div className="practice-period-tools"><button type="button" title="Move period up" aria-label={`Move period ${periodIndex + 1} up`} disabled={busy || periodIndex === 0} onClick={() => movePeriod(periodIndex, -1)}><ArrowUp size={16} /></button><button type="button" title="Move period down" aria-label={`Move period ${periodIndex + 1} down`} disabled={busy || periodIndex === periods.length - 1} onClick={() => movePeriod(periodIndex, 1)}><ArrowDown size={16} /></button><button type="button" title="Delete period" aria-label={`Delete period ${periodIndex + 1}`} disabled={busy} onClick={() => { if (window.confirm('Delete this period and its activities?')) changePeriods((current) => cascadePracticePeriodStarts(current.filter((_, index) => index !== periodIndex))) }}><Trash2 size={16} /></button></div>}
+          <div className="practice-period-group-breakdown-cell">
+            <span className="practice-period-group-mobile-label" aria-hidden="true">Group Breakdown</span>
+            <button
+              type="button"
+              className="practice-period-group-breakdown"
+              aria-label={`Group Breakdown for period ${periodIndex + 1}`}
+              aria-expanded={groupBreakdown === 'Yes'}
+              aria-controls={periodContentId}
+              disabled={!canEdit || busy}
+              onClick={() => {
+                const nextValue = groupBreakdown === 'Yes' ? 'No' : 'Yes'
+                if (nextValue === 'Yes') pendingActivityFocusRef.current = periodId
+                changePeriod(periodIndex, { groupBreakdown: nextValue })
+              }}
+            >
+              {groupBreakdown === 'Yes' ? <ChevronDown size={15} className="practice-group-chevron" aria-hidden="true" /> : <ChevronRight size={15} className="practice-group-chevron" aria-hidden="true" />}
+              <Users size={14} className="practice-group-users-icon" aria-hidden="true" />
+              <span className="practice-group-toggle-text">{groupBreakdown === 'Yes' ? `${activities.length} ${activities.length === 1 ? 'Group' : 'Groups'}` : 'Split'}</span>
+              {groupBreakdown !== 'Yes' && populatedActivitiesCount > 0 && <small className="practice-group-saved-count">({populatedActivitiesCount})</small>}
+            </button>
+            <span className="practice-print-value">{groupBreakdown}</span>
+          </div>
+          {canEdit && <div className="practice-period-tools"><button type="button" title="Move period up" aria-label={`Move period ${periodIndex + 1} up`} disabled={busy || periodIndex === 0} onClick={() => movePeriod(periodIndex, -1)}><ArrowUp size={16} /></button><button type="button" title="Move period down" aria-label={`Move period ${periodIndex + 1} down`} disabled={busy || periodIndex === periods.length - 1} onClick={() => movePeriod(periodIndex, 1)}><ArrowDown size={16} /></button><button type="button" title="Delete period" aria-label={`Delete period ${periodIndex + 1}`} disabled={busy} onClick={() => { if (isPracticePeriodBlank(period)) changePeriods((current) => cascadePracticePeriodStarts(current.filter((_, index) => index !== periodIndex))); else setPeriodToDelete({ periodIndex, name: period.name?.trim() || '' }) }}><Trash2 size={16} /></button></div>}
         </div>
-        <div id={periodContentId} className="practice-period-content" hidden={periodCollapsed}>
-        <div className="practice-activities-grid">
-          <div className="data-grid-toolbar practice-activities-grid-toolbar"><div className="data-grid-toolbar-actions"><button type="button" className="primary-button" disabled={!canEdit || busy} onClick={() => changePeriod(periodIndex, { activities: [...(period.activities || []), newActivity()] })}><Plus className="toolbar-icon" aria-hidden="true" />Add Activity</button></div></div>
-          <DataGrid title={`Period ${periodIndex + 1} Activities`} className="editable-data-grid" columns={activityColumns} items={activityRows} showPage pageLabel="Order" hidePager hideToolbar onReorder={canEdit ? (ids) => {
-            const rowsById = new Map(activityRows.map((row) => [row.id, row]))
-            // Rebuild from displayed row order while retaining IDs for legacy activities without one.
-            changePeriod(periodIndex, { activities: ids.map((id) => {
-              const row = rowsById.get(id)
-              const activity = period.activities[row.activityIndex]
-              return { ...activity, id: activity.id || id }
-            }) })
-          } : undefined} rowActions={canEdit ? (row) => [{ key: 'delete', label: 'Delete', icon: Trash2, destructive: true, onClick: () => setActivityToDelete({ periodIndex, activityIndex: row.activityIndex, name: row.name }) }] : undefined} />
-        </div>
+        <div id={periodContentId} className="practice-period-content" ref={(element) => focusOpenedPeriodActivity(element, periodId, periodCollapsed)} hidden={periodCollapsed}>
+          {activities.map((activity, activityIndex) => {
+            const activityId = activity.id || `${periodId}:activity:${activityIndex}`
+            const groupValue = activity.group || 'Team'
+            const isDropTarget = activityDropTarget?.periodIndex === periodIndex && activityDropTarget.id === activityId
+            return <div
+              key={activityId}
+              className={`practice-activity-row${canEdit ? ' has-tools' : ''}${isDropTarget ? activityDropTarget.after ? ' is-drop-after' : ' is-drop-before' : ''}`}
+              onDragOver={(event) => dragActivityOver(event, periodIndex, activityIndex, activityId)}
+              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setActivityDropTarget(null) }}
+              onDrop={(event) => dropActivity(event, periodIndex, activityIndex)}
+            >
+              <span className="practice-activity-indent" aria-hidden="true" />
+              <span
+                className="practice-activity-badge"
+                title={canEdit ? 'Drag to reorder group activity' : undefined}
+                draggable={canEdit && !busy}
+                onDragStart={(event) => {
+                  event.stopPropagation()
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData('text/plain', activityId)
+                  setDraggingActivity({ periodIndex, index: activityIndex, id: activityId })
+                  setActivityDropTarget(null)
+                }}
+                onDragEnd={() => { setDraggingActivity(null); setActivityDropTarget(null) }}
+              >
+                <CornerDownRight size={13} aria-hidden="true" />
+                <span>{String(periodIndex + 1).padStart(2, '0')}.{activityIndex + 1}</span>
+              </span>
+              <label className="practice-activity-group-field"><span>Group</span><select aria-label={`Group for period ${periodIndex + 1} activity ${activityIndex + 1}`} value={groupValue} disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, activityIndex, { group: input.target.value })}>{groupValue && !ACTIVITY_GROUPS.includes(groupValue) && <option value={groupValue}>{groupValue}</option>}{ACTIVITY_GROUPS.map((group) => <option key={group} value={group}>{group}</option>)}</select><span className="practice-print-value">{groupValue}</span></label>
+              <label className="practice-activity-name-field"><span>Activity</span><input aria-label={`Activity for period ${periodIndex + 1} row ${activityIndex + 1}`} value={activity.name || ''} placeholder="Activity" disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, activityIndex, { name: input.target.value })} /><span className="practice-print-value">{activity.name || '-'}</span></label>
+              <label className="practice-activity-coach-field"><span>Coach</span><input aria-label={`Coach for period ${periodIndex + 1} activity ${activityIndex + 1}`} list={coachSuggestionsId} value={activity.coach || ''} placeholder="Coach" disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, activityIndex, { coach: input.target.value })} /><span className="practice-print-value">{activity.coach || '-'}</span></label>
+              {canEdit && <div className="practice-period-tools practice-activity-row-tools"><button type="button" title="Move activity up" aria-label={`Move period ${periodIndex + 1} activity ${activityIndex + 1} up`} disabled={busy || activityIndex === 0} onClick={() => reorderActivities(periodIndex, activityIndex, activityIndex - 1)}><ArrowUp size={16} /></button><button type="button" title="Move activity down" aria-label={`Move period ${periodIndex + 1} activity ${activityIndex + 1} down`} disabled={busy || activityIndex === activities.length - 1} onClick={() => reorderActivities(periodIndex, activityIndex, activityIndex + 1)}><ArrowDown size={16} /></button><button type="button" title="Delete activity" aria-label={`Delete period ${periodIndex + 1} activity ${activityIndex + 1}`} disabled={busy} onClick={() => setActivityToDelete({ periodIndex, activityIndex, name: activity.name })}><Trash2 size={16} /></button></div>}
+            </div>
+          })}
+          {canEdit && <div className="practice-add-activity-row"><button type="button" className="practice-add-activity" disabled={busy} onClick={() => changePeriod(periodIndex, { activities: [...activities, createEmptyPracticeActivity()] })}><Plus size={15} aria-hidden="true" />Add Activity</button></div>}
         </div>
       </section>})}
       </div>}

@@ -6409,6 +6409,11 @@ html.is-drilling-through * {
 
 }
 
+.schedule-grid-view > .data-grid-compact .data-grid-table th + th,
+.schedule-grid-view > .data-grid-compact .data-grid-table td + td {
+  border-left: 1px solid var(--form-border);
+}
+
 .schedule-grid-view .data-grid-table tbody tr.schedule-grid-row-past {
   opacity: 0.75;
 }

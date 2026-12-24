@@ -1,4 +1,16 @@
 export const ACTIVITY_GROUPS = ['Team', 'QB', 'RB', 'WR', 'OL', 'DB', 'LB', 'DLINE']
+export const DEFAULT_PRACTICE_PERIOD_COUNT = 10
+
+export const createEmptyPracticeActivity = () => ({ id: crypto.randomUUID(), name: '', group: 'Team', coach: '' })
+
+export const createEmptyPracticePeriod = (startTime = '', duration = '', name = '') => ({
+  id: crypto.randomUUID(),
+  name,
+  startTime,
+  duration,
+  groupBreakdown: 'No',
+  activities: [createEmptyPracticeActivity()],
+})
 
 const parsePracticeClockTime = (value) => /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(value || '')
 
@@ -65,6 +77,30 @@ export function reorderPracticeSheetAttachments(playbookIds, draggedId, targetId
 // Normalize a period's group breakdown to the supported Yes or No values.
 export function practicePeriodGroupBreakdown(period = {}) {
   return period.groupBreakdown === 'Yes' ? 'Yes' : 'No'
+}
+
+// Return true when a pre-exploded or cleared period row has no user-entered content.
+export function isPracticePeriodBlank(period = {}) {
+  const hasDuration = String(period.duration ?? '').trim() !== ''
+  const hasName = Boolean(period.name?.trim())
+  const hasGroupBreakdown = practicePeriodGroupBreakdown(period) === 'Yes'
+  const hasActivityContent = (period.activities || []).some(
+    (activity) => Boolean(activity.name?.trim() || activity.coach?.trim() || (activity.group && activity.group !== 'Team'))
+  )
+  return !hasDuration && !hasName && !hasGroupBreakdown && !hasActivityContent
+}
+
+// Pre-explode empty rows so coaches have at least targetCount period lines ready to fill.
+export function expandPracticePeriods(periods = [], defaultStartTime = '', targetCount = DEFAULT_PRACTICE_PERIOD_COUNT) {
+  const next = periods.map((period) => ({ ...period }))
+  while (next.length < targetCount) {
+    const previous = next[next.length - 1]
+    const startTime = next.length === 0
+      ? defaultPracticePeriodStart(defaultStartTime)
+      : practicePeriodEndTime(previous?.startTime, previous?.duration)
+    next.push(createEmptyPracticePeriod(startTime))
+  }
+  return next
 }
 
 // Return the end time of a period, or an empty string when its timing is invalid.

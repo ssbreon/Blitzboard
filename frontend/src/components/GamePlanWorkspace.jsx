@@ -1,18 +1,25 @@
-import { useEffect, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, BookOpen, BookOpenCheck, CalendarDays, ClipboardList, Copy, Link, Plus, Presentation, ScanSearch, Trash2, Unlink } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, BookOpenCheck, CalendarDays, ChevronRight, ClipboardList, Copy, GripVertical, Link, MoreVertical, Plus, Presentation, ScanSearch, Trash2, Unlink, X } from 'lucide-react'
+import { CategoryBadge } from './CategoryBadge'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
-import { DataGrid } from './DataGrid'
 import { DialogCloseButton } from './DialogCloseButton'
 import { getCategoryBadgeStyle } from '../utils/categoryBadge'
 import { EVENT_TYPE_ICONS } from '../utils/scheduleEventIcons'
 import { ScheduleEventDialog } from './TeamSchedule'
 import { PracticeSheet } from './PracticeSheet'
-import { GAME_UNITS, gamePreparation, generatedPracticeScriptPayload, linkableGamePlanActivities, linkedPracticeEventIds, playEntryCount } from '../utils/gamePlanWorkspace'
+import { GAME_PLAN_CARD_TYPES, GAME_UNITS, buildGamePlanCards, gamePreparation, generatedPracticeScriptPayload, linkableGamePlanActivities, linkedPracticeEventIds, moveGamePlanCard, playEntryCount, reorderGamePlanCards } from '../utils/gamePlanWorkspace'
 import { findPlayTemplate } from '../utils/formations'
 import { scoutingTendencyRows, scoutingTemplatesForUnit } from '../utils/scoutingTemplates'
 import './GamePlanWorkspace.css'
 import './PracticeSheet.css'
+
+const CARD_TYPE_META = {
+  installs: { label: 'Install', icon: BookOpenCheck },
+  practiceScripts: { label: 'Practice Script', icon: ClipboardList },
+  scoutingReports: { label: 'Scouting Report', icon: ScanSearch },
+}
 
 // Return today's local calendar date in the API's YYYY-MM-DD format.
 const today = () => {
@@ -23,6 +30,9 @@ const today = () => {
 const dateLabel = (value) => value
   ? new Date(`${value}T00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
   : 'Date not set'
+const shortDateLabel = (value) => value
+  ? new Date(`${value}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  : ''
 const timeLabel = (value) => value
   ? new Date(`2000-01-01T${value}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   : 'Time not set'
@@ -40,6 +50,15 @@ function ToolButton({ icon: Icon, label, onClick, disabled, destructive }) {
   return <button type="button" className={`gp-tool${destructive ? ' is-destructive' : ''}`} title={label} aria-label={label} onClick={onClick} disabled={disabled}><Icon size={17} aria-hidden="true" /></button>
 }
 
+// Summarize a card's key count or formation without repeating grid columns.
+function cardSummaryDetails(item) {
+  if (item.gamePlanGroup === 'scoutingReports') {
+    return findPlayTemplate(item.template)?.label || item.template || 'Formation not set'
+  }
+  const count = playEntryCount(item)
+  return `${count} ${count === 1 ? 'play entry' : 'play entries'}`
+}
+
 /** Display the selected game's identity, schedule, and result. */
 export function GamePlanHeader({ game, onBack }) {
   const days = game.gameDate ? Math.round((new Date(`${game.gameDate}T00:00`) - new Date(`${today()}T00:00`)) / 86400000) : null
@@ -54,6 +73,372 @@ export function GamePlanUnitFilter({ selectedUnits, onToggle }) {
     const active = selectedUnits.includes(unit)
     return <button key={unit} type="button" className={`category-badge category-filter-badge${active ? ' is-active' : ''}`} style={getCategoryBadgeStyle(unit)} aria-pressed={active} onClick={() => onToggle(unit)}>{unit}</button>
   })}</div>
+}
+
+/** Render the free-flow Game Plan card board with toolbar filters, drag reorder, and event links. */
+export function GamePlanCardBoard({
+  cards,
+  visibleCards,
+  practices,
+  eventsById,
+  selectedType,
+  onSelectType,
+  selectedUnits,
+  onToggleUnit,
+  readOnly,
+  busy,
+  canCreate,
+  onAddInstall,
+  onAddScript,
+  onNewReport,
+  canNewReport,
+  onOpenCard,
+  cardActions,
+  onTogglePracticeLink,
+  onOpenLinkEvents,
+  onReorderCards,
+  draggedCardKey,
+  onDragCardChange,
+}) {
+  const [openMenuCardKey, setOpenMenuCardKey] = useState(null)
+  const [menuPosition, setMenuPosition] = useState(null)
+  const [openLinkCardKey, setOpenLinkCardKey] = useState(null)
+  const [dropTargetKey, setDropTargetKey] = useState(null)
+  const menuRef = useRef(null)
+  const menuTriggerRef = useRef(null)
+
+  function closeMenu() {
+    setOpenMenuCardKey(null)
+    setMenuPosition(null)
+  }
+
+  useEffect(() => {
+    function handleOutside(event) {
+      if (!event.target.closest('.row-actions') && !event.target.closest('.row-actions-dropdown')) {
+        closeMenu()
+      }
+      if (!event.target.closest('.gp-item-link-control')) {
+        setOpenLinkCardKey(null)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [])
+
+  useEffect(() => {
+    if (!openMenuCardKey) return undefined
+    const focusTarget = menuRef.current?.querySelector('button:not(:disabled)') || menuRef.current
+    focusTarget?.focus({ preventScroll: true })
+    window.addEventListener('scroll', closeMenu, true)
+    window.addEventListener('resize', closeMenu)
+    return () => {
+      window.removeEventListener('scroll', closeMenu, true)
+      window.removeEventListener('resize', closeMenu)
+    }
+  }, [openMenuCardKey])
+
+  function openCardMenu(item, trigger, point) {
+    if (!trigger || trigger.disabled) return false
+    const actions = cardActions(item)
+    if (!actions.length) return false
+    const rect = point ? { top: point.y, bottom: point.y, right: point.x } : trigger.getBoundingClientRect()
+    const menuHeight = actions.length * 44 + 12
+    const top = rect.bottom + 4 + menuHeight <= window.innerHeight
+      ? rect.bottom + 4 : Math.max(8, rect.top - menuHeight - 4)
+    menuTriggerRef.current = trigger
+    setMenuPosition({ top, right: Math.max(8, window.innerWidth - rect.right) })
+    setOpenMenuCardKey(item.cardKey)
+    return true
+  }
+
+  const canDrag = !readOnly && !busy && cards.length > 1
+
+  return (
+    <section className="gp-section gp-summary-section" aria-label="Game Plan">
+      <div className="data-grid-toolbar gp-summary-toolbar">
+        <div className="gp-summary-toolbar-content">
+          <div className="data-grid-toolbar-actions gp-quick-actions">
+            {!readOnly && <>
+              <button type="button" className="primary-button" onClick={onAddInstall} disabled={busy || !canCreate} title={!canCreate ? 'Playbook limit reached' : undefined}><Plus size={16} aria-hidden="true" />Install</button>
+              <button type="button" className="primary-button" onClick={onAddScript} disabled={busy || !canCreate} title={!canCreate ? 'Playbook limit reached' : undefined}><Plus size={16} aria-hidden="true" />Practice Script</button>
+            </>}
+            {canNewReport && <button type="button" className="primary-button" onClick={onNewReport} disabled={busy}><Plus size={16} aria-hidden="true" />Scouting Report</button>}
+          </div>
+          <div className="schedule-view-switch gp-type-filter" role="group" aria-label="Filter by card type">
+            {GAME_PLAN_CARD_TYPES.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={selectedType === option.id}
+                onClick={() => onSelectType(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <GamePlanUnitFilter selectedUnits={selectedUnits} onToggle={onToggleUnit} />
+        </div>
+      </div>
+
+      <div className="gp-card-board-wrap">
+        {!cards.length ? (
+          <p className="gp-empty gp-board-empty">No Game Plan cards yet. Create an Install, Practice Script, or Scouting Report above.</p>
+        ) : !visibleCards.length ? (
+          <p className="gp-empty gp-board-empty">No cards match the selected filters.</p>
+        ) : (
+          <div className="gp-card-board" role="list" aria-label="Game Plan cards">
+            {visibleCards.map((item) => {
+              const meta = CARD_TYPE_META[item.gamePlanGroup]
+              const TypeIcon = meta.icon
+              const actions = cardActions(item)
+              const linkedEvents = item.linkedEventIds.map((id) => eventsById.get(id)).filter(Boolean)
+              const isMenuOpen = openMenuCardKey === item.cardKey
+              const isLinkOpen = openLinkCardKey === item.cardKey
+
+              return (
+                <article
+                  key={item.cardKey}
+                  role="listitem"
+                  tabIndex={0}
+                  draggable={canDrag}
+                  aria-label={`${meta.label}: ${item.name}`}
+                  className={[
+                    'gp-item-card',
+                    `gp-item-card-${item.gamePlanGroup}`,
+                    draggedCardKey === item.cardKey && 'is-dragging',
+                    dropTargetKey === item.cardKey && 'is-drop-target',
+                    isLinkOpen && 'has-open-popover',
+                  ].filter(Boolean).join(' ')}
+                  onClick={(event) => {
+                    if (event.target.closest('button, a, input, label, select, .row-actions, .gp-item-link-popover')) return
+                    onOpenCard(item)
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault()
+                      onOpenCard(item)
+                    }
+                  }}
+                  onContextMenu={(event) => {
+                    const trigger = event.currentTarget.querySelector('.row-actions-button')
+                    if (openCardMenu(item, trigger, { x: event.clientX, y: event.clientY })) event.preventDefault()
+                  }}
+                  onDragStart={canDrag ? (event) => {
+                    setOpenLinkCardKey(null)
+                    closeMenu()
+                    onDragCardChange(item.cardKey)
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('text/plain', item.cardKey)
+                  } : undefined}
+                  onDragEnd={canDrag ? () => {
+                    onDragCardChange(null)
+                    setDropTargetKey(null)
+                  } : undefined}
+                  onDragOver={canDrag && draggedCardKey && draggedCardKey !== item.cardKey ? (event) => {
+                    event.preventDefault()
+                    event.dataTransfer.dropEffect = 'move'
+                    if (dropTargetKey !== item.cardKey) setDropTargetKey(item.cardKey)
+                  } : undefined}
+                  onDragLeave={() => {
+                    if (dropTargetKey === item.cardKey) setDropTargetKey(null)
+                  }}
+                  onDrop={canDrag && draggedCardKey && draggedCardKey !== item.cardKey ? (event) => {
+                    event.preventDefault()
+                    const sourceKey = draggedCardKey
+                    onDragCardChange(null)
+                    setDropTargetKey(null)
+                    onReorderCards(sourceKey, item.cardKey)
+                  } : undefined}
+                >
+                  <div className="gp-item-card-header">
+                    <div className="gp-item-card-badges">
+                      {canDrag && <span className="gp-item-card-grip" title="Drag to reorder" aria-hidden="true"><GripVertical size={15} /></span>}
+                      <span className={`gp-item-type-badge gp-item-type-${item.gamePlanGroup}`}>
+                        <TypeIcon size={14} aria-hidden="true" />
+                        <span>{meta.label}</span>
+                      </span>
+                      <CategoryBadge value={item.unit} />
+                    </div>
+                    {actions.length > 0 && (
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="row-actions-button"
+                          aria-haspopup="menu"
+                          aria-expanded={isMenuOpen}
+                          aria-label={`Actions for ${item.name}`}
+                          disabled={busy}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setOpenLinkCardKey(null)
+                            if (isMenuOpen) closeMenu()
+                            else openCardMenu(item, event.currentTarget)
+                          }}
+                        >
+                          <MoreVertical size={18} aria-hidden="true" />
+                        </button>
+                        {isMenuOpen && menuPosition && typeof document !== 'undefined' && createPortal(
+                          <div
+                            ref={menuRef}
+                            className="toolbar-dropdown row-actions-dropdown"
+                            role="menu"
+                            aria-label={`Actions for ${item.name}`}
+                            style={{ position: 'fixed', top: `${menuPosition.top}px`, right: `${menuPosition.right}px` }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Escape') {
+                                closeMenu()
+                                menuTriggerRef.current?.focus()
+                              } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                                event.preventDefault()
+                                const buttons = [...(menuRef.current?.querySelectorAll('button:not(:disabled)') || [])]
+                                if (!buttons.length) return
+                                const currentIndex = buttons.indexOf(document.activeElement)
+                                const offset = event.key === 'ArrowDown' ? 1 : -1
+                                const nextIndex = currentIndex < 0 ? 0 : (currentIndex + offset + buttons.length) % buttons.length
+                                buttons[nextIndex]?.focus()
+                              } else if (event.key === 'Tab') {
+                                closeMenu()
+                                menuTriggerRef.current?.focus()
+                              }
+                            }}
+                          >
+                            {actions.map((action) => (
+                              <button
+                                key={action.key}
+                                type="button"
+                                role="menuitem"
+                                disabled={busy || action.disabled}
+                                className={`menu-item${action.destructive ? ' row-actions-destructive' : ''}`}
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  closeMenu()
+                                  menuTriggerRef.current?.focus()
+                                  action.onClick(item)
+                                }}
+                              >
+                                {action.icon && <action.icon className="menu-item-icon" aria-hidden="true" />}
+                                {action.label}
+                              </button>
+                            ))}
+                          </div>,
+                          document.body,
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="gp-item-card-body">
+                    <h3 className="gp-item-card-title">{item.name}</h3>
+                    <p className="gp-item-card-details">{cardSummaryDetails(item)}</p>
+                  </div>
+
+                  {item.gamePlanGroup !== 'scoutingReports' && (
+                    <div className="gp-item-card-links">
+                      {linkedEvents.map((event) => {
+                        const shortDate = shortDateLabel(event.eventDate)
+                        const pillLabel = shortDate ? `${shortDate} · ${event.name}` : event.name
+                        return (
+                          <span key={event.id} className="gp-item-linked-pill" title={event.eventDate ? `${dateLabel(event.eventDate)} · ${event.name}` : event.name}>
+                            <CalendarDays size={13} aria-hidden="true" />
+                            <span>{pillLabel}</span>
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                className="gp-item-unlink-button"
+                                aria-label={`Unlink ${item.name} from ${event.name}`}
+                                title={`Unlink ${event.name}`}
+                                disabled={busy}
+                                onClick={(clickEvent) => {
+                                  clickEvent.stopPropagation()
+                                  onTogglePracticeLink(item, event.id, false)
+                                }}
+                              >
+                                <X size={12} aria-hidden="true" />
+                              </button>
+                            )}
+                          </span>
+                        )
+                      })}
+                      {!readOnly && (
+                        <div className="gp-item-link-control">
+                          <button
+                            type="button"
+                            className="secondary-button gp-item-link-button"
+                            aria-expanded={practices.length ? isLinkOpen : undefined}
+                            disabled={busy}
+                            onClick={(clickEvent) => {
+                              clickEvent.stopPropagation()
+                              closeMenu()
+                              if (!practices.length) {
+                                onOpenLinkEvents()
+                                return
+                              }
+                              setOpenLinkCardKey((current) => current === item.cardKey ? null : item.cardKey)
+                            }}
+                          >
+                            <Link size={13} aria-hidden="true" />
+                            <span>Link Event</span>
+                          </button>
+                          {isLinkOpen && practices.length > 0 && (
+                            <div
+                              className="gp-item-link-popover"
+                              role="dialog"
+                              aria-label={`Link ${item.name} to practice`}
+                              onClick={(clickEvent) => clickEvent.stopPropagation()}
+                            >
+                              <div className="gp-item-link-popover-header">
+                                <span>Link to Practice</span>
+                                <button
+                                  type="button"
+                                  className="gp-item-unlink-button"
+                                  aria-label="Close link menu"
+                                  onClick={() => setOpenLinkCardKey(null)}
+                                >
+                                  <X size={14} aria-hidden="true" />
+                                </button>
+                              </div>
+                              <div className="gp-item-link-popover-list">
+                                {practices.map((practice) => {
+                                  const checked = item.linkedEventIds.includes(practice.id)
+                                  return (
+                                    <label key={practice.id} className="gp-item-link-option">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        disabled={busy}
+                                        onChange={(changeEvent) => onTogglePracticeLink(item, practice.id, changeEvent.target.checked)}
+                                      />
+                                      <span>
+                                        <strong>{practice.name}</strong>
+                                        <small>{dateLabel(practice.eventDate)} · {timeLabel(practice.startTime)}</small>
+                                      </span>
+                                    </label>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <footer className="gp-item-card-footer">
+                    <span className="gp-item-card-meta">
+                      {item.ownerName || '\u2014'} · {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '\u2014'}
+                    </span>
+                    <span className="gp-item-card-open" aria-hidden="true">
+                      Open <ChevronRight size={14} />
+                    </span>
+                  </footer>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  )
 }
 
 /** Load and manage a game's plays, scouting reports, practices, and linked events. */
@@ -97,12 +482,25 @@ export function GamePlanWorkspace({
   const [reportUnit, setReportUnit] = useState(null)
   const [reportTemplate, setReportTemplate] = useState('')
   const [selectedUnits, setSelectedUnits] = useState([])
+  const [selectedType, setSelectedType] = useState('all')
+  const [cardOrderState, setCardOrderState] = useState(null)
+  const [draggedCardKey, setDraggedCardKey] = useState(null)
+  const [dropEventId, setDropEventId] = useState(null)
+
+  const cardOrder = cardOrderState?.gameId === game.id
+    ? cardOrderState.order
+    : (Array.isArray(game.cardOrder) ? game.cardOrder : [])
 
   useEffect(() => {
     let active = true
-    Promise.all([api.listPlaybooks(), api.listScoutPlays(game.id), api.listScheduleEvents()])
-      .then(([books, reports, events]) => {
-        if (active) { setData({ books: books.items.filter((item) => !item._gridDeleted), reports: reports.items.filter((item) => !item._gridDeleted), events: events.items.filter((item) => !item._gridDeleted) }); setError(null) }
+    const loadGamePlan = typeof api.getGamePlan === 'function' ? api.getGamePlan(game.id).catch(() => null) : Promise.resolve(null)
+    Promise.all([api.listPlaybooks(), api.listScoutPlays(game.id), api.listScheduleEvents(), loadGamePlan])
+      .then(([books, reports, events, gamePlan]) => {
+        if (active) {
+          setData({ books: books.items.filter((item) => !item._gridDeleted), reports: reports.items.filter((item) => !item._gridDeleted), events: events.items.filter((item) => !item._gridDeleted) })
+          if (Array.isArray(gamePlan?.cardOrder)) setCardOrderState({ gameId: game.id, order: gamePlan.cardOrder })
+          setError(null)
+        }
       })
       .catch((failure) => { if (active) setError(failure) })
     return () => {
@@ -123,6 +521,7 @@ export function GamePlanWorkspace({
   const prep = gamePreparation(game.id, data?.books || [], data?.events || [], data?.reports || [])
   const activeItems = (items) => items.filter((item) => item.recordStatus !== 'Archived')
   const practices = prep.activities.filter((event) => event.eventType === 'Practice')
+  const eventsById = new Map(prep.activities.map((event) => [event.id, event]))
   const practiceEvent = prep.activities.find((event) => event.id === practiceId)
   const practiceGamePlanIds = new Set(practiceEvent?.gamePlanIds || [game.id])
   const practicePlaybooks = (data?.books || []).filter((item) => {
@@ -156,78 +555,93 @@ export function GamePlanWorkspace({
     setLinkOpen(false)
     setLinkIds(new Set())
   }
-  const groups = [{ id: 'installs', label: 'Installs', items: prep.installs }, { id: 'practiceScripts', label: 'Practice Scripts', items: prep.scripts }, { id: 'scoutingReports', label: 'Scouting Reports', items: prep.reports }]
-  const summaryItems = groups.flatMap((group) => {
-    const groupItems = activeItems(group.items).filter((item) => !selectedUnits.length || selectedUnits.includes(item.unit || item.category || game.category))
-    if (selectedUnits.length && !groupItems.length) return []
-    const header = {
-      id: group.id,
-      name: group.label,
-      description: `${groupItems.length} items`,
-      rowType: 'grouping',
-    }
-    return [header, ...groupItems.map((item) => ({
-      ...item,
-      unit: item.unit || item.category || game.category || 'Unit not set',
-      details: group.id === 'scoutingReports'
-        ? findPlayTemplate(item.template)?.label || item.template || 'Formation not set'
-        : `${playEntryCount(item)} play entries`,
-      gamePlanGroup: group.id,
-      rowType: undefined,
-    }))]
-  })
 
-  function summaryRowActions(item) {
-    if (item.rowType === 'grouping') return []
-    if (item.gamePlanGroup === 'scoutingReports') return reportActions(item)
-    const card = cardFor(item)
-    return [
-      { key: 'open', label: 'Open', icon: BookOpen, onClick: (row) => onOpen(card, row) },
-      { key: 'slideshow', label: 'Slideshow', icon: Presentation, onClick: (row) => onSlideshow(card, row) },
-      ...(canDuplicate ? [{ key: 'duplicate', label: 'Duplicate', icon: Copy, onClick: onDuplicate }] : []),
-      ...(!readOnly ? [{
-        key: item.recordStatus === 'Archived' ? 'restore' : 'archive',
-        label: item.recordStatus === 'Archived' ? 'Restore' : 'Archive',
-        icon: item.recordStatus === 'Archived' ? ArchiveRestore : Archive,
-        onClick: (row) => mutate(() => api.updatePlaybook(row.id, { recordStatus: item.recordStatus === 'Archived' ? 'Active' : 'Archived' })),
-      }] : []),
-      ...(canDelete ? [{ key: 'delete', label: 'Delete', icon: Trash2, destructive: true, onClick: onDelete }] : []),
-    ]
+  const orderedCards = buildGamePlanCards(prep, cardOrder, game.category)
+  const visibleCards = orderedCards.filter((item) => (
+    (selectedType === 'all' || item.gamePlanGroup === selectedType)
+    && (!selectedUnits.length || selectedUnits.includes(item.unit))
+  ))
+
+  // Persist a reordered card list while updating the local board optimistically.
+  async function persistCardOrder(nextOrder) {
+    const previousState = cardOrderState
+    setCardOrderState({ gameId: game.id, order: nextOrder })
+    if (typeof api.updateGamePlan !== 'function') return
+    try {
+      await api.updateGamePlan(game.id, { cardOrder: nextOrder })
+      setError(null)
+    } catch (failure) {
+      setCardOrderState(previousState)
+      setError(failure)
+    }
   }
 
-  const summaryColumns = [
-    { key: 'name', header: 'Content' },
-    { key: 'unit', header: 'Unit' },
-    { key: 'details', header: 'Details' },
-    ...practices.map((practice) => ({
-      key: `practice-${practice.id}`,
-      header: `Practice - ${dateLabel(practice.eventDate)} - ${practice.name}`,
-      render: (_, item) => {
-        if (!['installs', 'practiceScripts'].includes(item.gamePlanGroup)) return '\u2014'
-        const practiceEventIds = linkedPracticeEventIds(item)
-        return <label className="gp-practice-checkbox-cell"><input
-          className="gp-practice-checkbox"
-          type="checkbox"
-          aria-label={`Link ${item.name} to ${practice.name}`}
-          checked={practiceEventIds.includes(practice.id)}
-          disabled={readOnly || busy}
-          onChange={(event) => {
-            const nextPracticeEventIds = event.target.checked
-              ? [...practiceEventIds, practice.id]
-              : practiceEventIds.filter((eventId) => eventId !== practice.id)
-            mutate(() => api.updatePlaybook(item.id, { practiceEventIds: nextPracticeEventIds, gamePlanId: game.id }))
-          }}
-        /></label>
+  // Update a card's linked Practice events on the backend.
+  function togglePracticeLink(item, eventId, linked) {
+    if (item.gamePlanGroup === 'scoutingReports') return
+    const currentIds = linkedPracticeEventIds(item)
+    const nextPracticeEventIds = linked
+      ? (currentIds.includes(eventId) ? currentIds : [...currentIds, eventId])
+      : currentIds.filter((id) => id !== eventId)
+    if (nextPracticeEventIds.length === currentIds.length && linked === currentIds.includes(eventId)) return
+    mutate(() => api.updatePlaybook(item.id, { practiceEventIds: nextPracticeEventIds, gamePlanId: game.id }))
+  }
+
+  // Drill into a card using the existing breadcrumb navigation.
+  function openCardItem(item) {
+    if (item.gamePlanGroup === 'scoutingReports') onOpenReport(item)
+    else onOpen(cardFor(item), item)
+  }
+
+  function cardActions(item) {
+    const baseActions = item.gamePlanGroup === 'scoutingReports'
+      ? (reportActions?.(item) || [])
+      : (() => {
+        const card = cardFor(item)
+        return [
+          { key: 'open', label: 'Open', icon: BookOpen, onClick: (row) => onOpen(card, row) },
+          { key: 'slideshow', label: 'Slideshow', icon: Presentation, onClick: (row) => onSlideshow(card, row) },
+          ...(canDuplicate ? [{ key: 'duplicate', label: 'Duplicate', icon: Copy, onClick: onDuplicate }] : []),
+          ...(!readOnly ? [{
+            key: item.recordStatus === 'Archived' ? 'restore' : 'archive',
+            label: item.recordStatus === 'Archived' ? 'Restore' : 'Archive',
+            icon: item.recordStatus === 'Archived' ? ArchiveRestore : Archive,
+            onClick: (row) => mutate(() => api.updatePlaybook(row.id, { recordStatus: item.recordStatus === 'Archived' ? 'Active' : 'Archived' })),
+          }] : []),
+          ...(canDelete ? [{ key: 'delete', label: 'Delete', icon: Trash2, destructive: true, onClick: onDelete }] : []),
+        ]
+      })()
+
+    if (readOnly || orderedCards.length < 2) return baseActions
+    const index = orderedCards.findIndex((card) => card.cardKey === item.cardKey)
+    const moves = [
+      {
+        key: 'move-earlier',
+        label: 'Move Earlier',
+        icon: ArrowLeft,
+        disabled: index <= 0,
+        onClick: () => persistCardOrder(moveGamePlanCard(orderedCards, item.cardKey, -1)),
       },
-    })),
-    { key: 'updatedAt', header: 'Last Modified', render: (_, item) => item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '\u2014' },
-    { key: 'ownerName', header: 'Owner', render: (value) => value || '\u2014' },
-  ]
+      {
+        key: 'move-later',
+        label: 'Move Later',
+        icon: ArrowRight,
+        disabled: index < 0 || index >= orderedCards.length - 1,
+        onClick: () => persistCardOrder(moveGamePlanCard(orderedCards, item.cardKey, 1)),
+      },
+    ]
+    const destructiveIndex = baseActions.findIndex((action) => action.destructive)
+    const insertAt = destructiveIndex < 0 ? baseActions.length : destructiveIndex
+    return [...baseActions.slice(0, insertAt), ...moves, ...baseActions.slice(insertAt)]
+  }
 
   function openActivity(event) {
     if (event.eventType === 'Practice') onOpenPractice(event)
     else setActivityDialog(event)
   }
+
+  const draggedCard = draggedCardKey ? orderedCards.find((card) => card.cardKey === draggedCardKey) : null
+  const canDropOnPractice = Boolean(draggedCard && draggedCard.gamePlanGroup !== 'scoutingReports' && !readOnly && !busy)
 
   if (practiceId) return <section className="gp-workspace">
     <PracticeSheet key={`${practiceId}-${practiceRevision}-${practiceSheetRevisionToken}`} api={api} eventId={practiceId} canEdit={!readOnly} breadcrumbSettingsTarget={practiceBreadcrumbSettingsTarget} onGuardChange={onGuardChange} requestLeave={requestLeave} onEventLoaded={onPracticeLoaded} onCreateScoutPlay={(request) => onCreateScoutPlay?.({ ...request, gamePlanId: game.id })} onCreatePracticeScript={canCreate ? (practiceEventId) => addItem('scout', practiceEventId) : undefined} onOpenScoutPlay={onOpenScoutPlay} onEditEvent={setActivityDialog} onSaved={() => setRevision((value) => value + 1)} playbooks={practicePlaybooks} playbooksLoading={!data} onOpenScript={(item) => onOpen(cardFor(item), item)} onPrintAttachments={onPrintPracticeAttachments} />
@@ -243,15 +657,70 @@ export function GamePlanWorkspace({
     <GamePlanHeader game={game} />
     <ErrorDialog error={error} message="We couldn't complete the workspace action. Your existing records are unchanged unless the action succeeded." />
     {!data ? <div className="gp-empty">{error ? <button type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button> : <LoadingIndicator compact label="Loading Game Plan..." />}</div> : <div className="gp-overview">
-      <section className="gp-section gp-summary-section"><DataGrid id="gp-summary-grid" title="Game Plan" columns={summaryColumns} items={summaryItems} hidePager hideToolbarMenu busy={busy} suppressOpenHint toolbarContent={<div className="gp-summary-toolbar-content"><GamePlanUnitFilter selectedUnits={selectedUnits} onToggle={toggleUnit} /><div className="data-grid-toolbar-actions gp-quick-actions">{!readOnly && <><button type="button" className="primary-button" onClick={() => addItem('installs')} disabled={busy || !canCreate} title={!canCreate ? 'Playbook limit reached' : undefined}><Plus size={16} />Install</button><button type="button" className="primary-button" onClick={() => addItem('scout')} disabled={busy || !canCreate} title={!canCreate ? 'Playbook limit reached' : undefined}><Plus size={16} />Practice Script</button></>}{onNewReport && <button type="button" className="primary-button" onClick={() => setReportUnit(selectedUnit)} disabled={busy}><Plus size={16} />Scouting Report</button>}</div></div>} getRowIcon={(item) => ({ installs: BookOpenCheck, practiceScripts: ClipboardList, scoutingReports: ScanSearch })[item.gamePlanGroup || item.id]} rowActions={summaryRowActions} onRowDoubleClick={(item) => {
-        if (item.rowType === 'grouping') return
-        if (item.gamePlanGroup === 'scoutingReports') onOpenReport(item)
-        else onOpen(cardFor(item), item)
-      }} /></section>
+      <GamePlanCardBoard
+        cards={orderedCards}
+        visibleCards={visibleCards}
+        practices={practices}
+        eventsById={eventsById}
+        selectedType={selectedType}
+        onSelectType={setSelectedType}
+        selectedUnits={selectedUnits}
+        onToggleUnit={toggleUnit}
+        readOnly={readOnly}
+        busy={busy}
+        canCreate={canCreate}
+        onAddInstall={() => addItem('installs')}
+        onAddScript={() => addItem('scout')}
+        onNewReport={() => setReportUnit(selectedUnit)}
+        canNewReport={Boolean(onNewReport)}
+        onOpenCard={openCardItem}
+        cardActions={cardActions}
+        onTogglePracticeLink={togglePracticeLink}
+        onOpenLinkEvents={() => setLinkOpen(true)}
+        onReorderCards={(sourceKey, targetKey) => persistCardOrder(reorderGamePlanCards(orderedCards, sourceKey, targetKey))}
+        draggedCardKey={draggedCardKey}
+        onDragCardChange={(key) => {
+          setDraggedCardKey(key)
+          if (!key) setDropEventId(null)
+        }}
+      />
       <aside className="gp-overview-sidebar" aria-label="Linked events">
-        <section className="gp-section gp-linked-section"><header><p className="gp-eyebrow">Linked Events</p>{!readOnly && <button type="button" className="secondary-button" onClick={() => setLinkOpen(true)}><Link size={16} />Link Event</button>}</header>{prep.activities.length ? <div className="gp-activities">{[...prep.activities].sort(byEventStart).map((event) => <article className={`gp-event-card gp-linked-event-card gp-schedule-event schedule-event-${event.eventType.toLowerCase().replaceAll(' ', '-')}`} key={event.id}><button type="button" className="gp-linked-event-open" onClick={() => openActivity(event)}><EventTypeIcon type={event.eventType} size={20} /><span className="gp-event-copy"><small>{dateLabel(event.eventDate)} · {timeLabel(event.startTime)}</small><strong>{event.name}</strong>{event.eventType === 'Practice' && <span>{scriptedPlayEntries(event.id)} scripted play entries</span>}</span></button>{!readOnly && <ToolButton icon={Unlink} label={`Unlink ${event.name}`} disabled={busy} onClick={() => mutate(() => api.updateScheduleEvent(event.id, { gamePlanIds: event.gamePlanIds.filter((id) => id !== game.id) }))} />}</article>)}</div> : <p className="gp-empty">No events linked to this Game Plan.</p>}</section>
-        </aside>
-      </div>}
+        <section className="gp-section gp-linked-section"><header><p className="gp-eyebrow">Linked Events</p>{!readOnly && <button type="button" className="secondary-button" onClick={() => setLinkOpen(true)}><Link size={16} />Link Event</button>}</header>{prep.activities.length ? <div className="gp-activities">{[...prep.activities].sort(byEventStart).map((event) => {
+          const acceptsDrop = canDropOnPractice && event.eventType === 'Practice'
+          return (
+            <article
+              className={`gp-event-card gp-linked-event-card gp-schedule-event schedule-event-${event.eventType.toLowerCase().replaceAll(' ', '-')}${dropEventId === event.id ? ' is-drop-target' : ''}`}
+              key={event.id}
+              onDragOver={acceptsDrop ? (dragEvent) => {
+                dragEvent.preventDefault()
+                dragEvent.dataTransfer.dropEffect = 'link'
+                if (dropEventId !== event.id) setDropEventId(event.id)
+              } : undefined}
+              onDragLeave={() => {
+                if (dropEventId === event.id) setDropEventId(null)
+              }}
+              onDrop={acceptsDrop ? (dragEvent) => {
+                dragEvent.preventDefault()
+                const droppedCard = draggedCard
+                setDraggedCardKey(null)
+                setDropEventId(null)
+                if (droppedCard) togglePracticeLink(droppedCard, event.id, true)
+              } : undefined}
+            >
+              <button type="button" className="gp-linked-event-open" onClick={() => openActivity(event)}>
+                <EventTypeIcon type={event.eventType} size={20} />
+                <span className="gp-event-copy">
+                  <small>{dateLabel(event.eventDate)} · {timeLabel(event.startTime)}</small>
+                  <strong>{event.name}</strong>
+                  {event.eventType === 'Practice' && <span>{scriptedPlayEntries(event.id)} scripted play entries</span>}
+                </span>
+              </button>
+              {!readOnly && <ToolButton icon={Unlink} label={`Unlink ${event.name}`} disabled={busy} onClick={() => mutate(() => api.updateScheduleEvent(event.id, { gamePlanIds: event.gamePlanIds.filter((id) => id !== game.id) }))} />}
+            </article>
+          )
+        })}</div> : <p className="gp-empty">No events linked to this Game Plan.</p>}</section>
+      </aside>
+    </div>}
     {reportUnit !== null && <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setReportUnit(null) }}><form className="schedule-dialog" role="dialog" aria-modal="true" aria-labelledby="new-scouting-report-title" onSubmit={(event) => { event.preventDefault(); onNewReport(reportUnit, 'scoutingReports', selectedReportTemplate, scoutingTendencyRows(selectedReportTemplate, scoutingTendencies)); setReportUnit(null) }}>
       <header className="schedule-dialog-header"><div><ScanSearch size={20} aria-hidden="true" /><h2 id="new-scouting-report-title">New Scouting Report</h2></div><DialogCloseButton onClick={() => setReportUnit(null)} /></header>
       <div className="schedule-dialog-body">
