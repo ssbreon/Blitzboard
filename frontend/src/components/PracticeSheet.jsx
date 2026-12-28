@@ -6,7 +6,8 @@ import { LoadingIndicator } from './LoadingIndicator'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { DialogCloseButton } from './DialogCloseButton'
 import { DataGrid } from './DataGrid'
-import { linkedPracticeEventIds } from '../utils/gamePlanWorkspace'
+import { ToolbarPlusIcon } from './ToolbarPlusIcon'
+import { linkedPracticeEventIds, GAME_UNITS, practiceScriptCardIdForUnit } from '../utils/gamePlanWorkspace'
 import {
   ACTIVITY_GROUPS,
   PRACTICE_PLAN_GRID_COLUMNS,
@@ -27,11 +28,19 @@ import {
 import './PracticeSheet.css'
 import './GamePlanWorkspace.css'
 
+const CREATE_PRACTICE_SCRIPT_OPTION = '__create_new_practice_script__'
+
+function defaultPeriodScriptName(eventName, periodName, unit) {
+  const base = periodName?.trim() || eventName?.trim() || 'Practice'
+  return `${base} - ${unit} Script`
+}
+
 /** Render a practice plan and manage its editing, loading, and save lifecycle. */
 export function PracticeSheet({
   api,
   eventId,
   canEdit,
+  canCreatePracticeScript = true,
   periodSuggestions = [],
   breadcrumbSettingsTarget,
   onEditEvent,
@@ -63,8 +72,12 @@ export function PracticeSheet({
   const pendingPeriodScrollRef = useRef(null)
   const pendingActivityFocusRef = useRef(null)
   const [schedulePlaybooks, setSchedulePlaybooks] = useState([])
+  const [createdScripts, setCreatedScripts] = useState([])
   const [loadedPlaybooksFor, setLoadedPlaybooksFor] = useState(null)
   const loadingPlaybooks = playbooks === undefined && Boolean(event) && (loadedPlaybooksFor?.api !== api || loadedPlaybooksFor?.event !== event)
+  const [newScriptDialog, setNewScriptDialog] = useState(null)
+  const [creatingScript, setCreatingScript] = useState(false)
+  const [newScriptError, setNewScriptError] = useState(null)
   const [prevStaffSource, setPrevStaffSource] = useState({ api, canEdit })
   if (prevStaffSource.api !== api || prevStaffSource.canEdit !== canEdit) {
     setPrevStaffSource({ api, canEdit })
@@ -124,24 +137,20 @@ export function PracticeSheet({
     api.getScheduleEvent(eventId).then((result) => {
       if (!active) return
       setEvent(result)
+      setCreatedScripts([])
       onEventLoaded?.(result)
       const practiceSheet = result.practiceSheet || { periods: [] }
       const hasEmptyGroups = practiceSheet.periods?.some((period) => period.activities?.some((activity) => !activity.group))
       const hasMissingGroupBreakdown = practiceSheet.periods?.some((period) => period.groupBreakdown !== 'Yes' && period.groupBreakdown !== 'No')
-      const hasLegacyPeriodScripts = practiceSheet.periods?.some((period) => Object.hasOwn(period, 'practiceScriptId'))
-      const shouldNormalize = hasEmptyGroups || hasMissingGroupBreakdown || hasLegacyPeriodScripts
-      // Normalize legacy period fields on load so scripts are associated only with the Practice Sheet.
+      const shouldNormalize = hasEmptyGroups || hasMissingGroupBreakdown
+      // Normalize legacy period fields on load so group breakdowns and activities have consistent defaults.
       const normalizedSheet = shouldNormalize ? {
         ...practiceSheet,
-        periods: practiceSheet.periods.map((period) => {
-          const normalizedPeriod = { ...period }
-          delete normalizedPeriod.practiceScriptId
-          return {
-            ...normalizedPeriod,
-            groupBreakdown: period.groupBreakdown === 'Yes' ? 'Yes' : 'No',
-            activities: (period.activities || []).map((activity) => activity.group ? activity : { ...activity, group: 'Team' }),
-          }
-        }),
+        periods: practiceSheet.periods.map((period) => ({
+          ...period,
+          groupBreakdown: period.groupBreakdown === 'Yes' ? 'Yes' : 'No',
+          activities: (period.activities || []).map((activity) => activity.group ? activity : { ...activity, group: 'Team' }),
+        })),
       } : practiceSheet
       const basePeriods = normalizedSheet.periods || []
       const displayPeriods = getCanEdit() ? expandPracticePeriods(basePeriods, result.startTime) : basePeriods
@@ -361,10 +370,17 @@ export function PracticeSheet({
   const periods = sheet.periods || []
   const lastPeriod = periods[periods.length - 1]
   const gamePlanIds = new Set(event.gamePlanIds || [])
-  const attachablePlaybooks = (playbooks ?? schedulePlaybooks).filter((playbook) => {
-    const supportedType = playbook.gameCardId?.endsWith('-scout') || playbook.gameCardId?.endsWith('-installs')
+  const sourcePlaybooks = playbooks ?? schedulePlaybooks
+  const knownPlaybookIds = new Set(sourcePlaybooks.map((item) => item.id))
+  const allPlaybooks = [...sourcePlaybooks, ...createdScripts.filter((item) => !knownPlaybookIds.has(item.id))]
+  const attachablePlaybooks = allPlaybooks.filter((playbook) => {
+    const isInstall = playbook.gameCardId?.endsWith('-installs')
+    const isScript = playbook.gameCardId?.endsWith('-scout')
     const alreadyAttached = linkedPracticeEventIds(playbook).includes(eventId)
-    return supportedType && (alreadyAttached || (playbook.recordStatus !== 'Archived' && gamePlanIds.has(playbook.gamePlanId)))
+    if (alreadyAttached) return true
+    if (playbook.recordStatus === 'Archived') return false
+    if (isInstall) return true
+    return isScript && gamePlanIds.has(playbook.gamePlanId)
   })
   const attachedItems = attachablePlaybooks.filter((playbook) => linkedPracticeEventIds(playbook).includes(eventId))
   const attachedById = new Map(attachedItems.map((playbook) => [playbook.id, playbook]))
@@ -372,9 +388,67 @@ export function PracticeSheet({
   const orderedAttachedPlaybooks = orderedAttachedIds.map((id) => attachedById.get(id)).filter(Boolean)
   const orderedAttachedSet = new Set(orderedAttachedPlaybooks.map((playbook) => playbook.id))
   const attachedPlaybooks = [...orderedAttachedPlaybooks, ...attachedItems.filter((playbook) => !orderedAttachedSet.has(playbook.id))]
+  const linkedPracticeScripts = attachedPlaybooks.filter((playbook) => playbook.gameCardId?.endsWith('-scout') && playbook.recordStatus !== 'Archived')
+  const canCreatePeriodScript = canEdit && canCreatePracticeScript && (typeof api?.createPlaybook === 'function' || Boolean(onCreatePracticeScript))
   const attachmentChanges = attachablePlaybooks.some((playbook) => selectedAttachmentIds.has(playbook.id) !== linkedPracticeEventIds(playbook).includes(eventId))
-  const gridRows = practicePlanGridRows(periods.filter((period) => !isPracticePeriodBlank(period)))
+  const gridRows = practicePlanGridRows(periods.filter((period) => !isPracticePeriodBlank(period)), linkedPracticeScripts)
   const gridColumns = PRACTICE_PLAN_GRID_COLUMNS
+
+  // Attach an existing linked script to a period or launch new script creation.
+  function handlePeriodScriptChange(periodIndex, periodId, periodName, value) {
+    if (value === CREATE_PRACTICE_SCRIPT_OPTION) {
+      if (typeof api?.createPlaybook === 'function') {
+        setNewScriptError(null)
+        setNewScriptDialog({
+          periodId,
+          periodIndex,
+          periodName: periodName?.trim() || '',
+          unit: 'Offense',
+          name: defaultPeriodScriptName(event.name, periodName, 'Offense'),
+          nameEdited: false,
+        })
+      } else {
+        onCreatePracticeScript?.(eventId)
+      }
+      return
+    }
+    changePeriod(periodIndex, { practiceScriptId: value })
+  }
+
+  // Create a Practice Script linked to this Practice and attach it to the initiating period.
+  async function submitNewPeriodScript(submitEvent) {
+    submitEvent.preventDefault()
+    if (!newScriptDialog || creatingScript) return
+    const trimmedName = newScriptDialog.name.trim()
+    if (!trimmedName) return
+    setCreatingScript(true)
+    setNewScriptError(null)
+    try {
+      const payload = {
+        name: trimmedName,
+        category: newScriptDialog.unit,
+        year: Number((event.eventDate || '').slice(0, 4)) || new Date().getFullYear(),
+        ...(event.gamePlanIds?.[0] && { gamePlanId: event.gamePlanIds[0] }),
+        gameCardId: practiceScriptCardIdForUnit(newScriptDialog.unit),
+        practiceEventIds: [eventId],
+      }
+      const created = await api.createPlaybook(payload)
+      setCreatedScripts((current) => [...current, created])
+      if (playbooks === undefined) {
+        setSchedulePlaybooks((current) => [...current, created])
+      }
+      changePeriods((current) => current.map((period, index) => {
+        const currentId = period.id || String(index)
+        return currentId === newScriptDialog.periodId ? { ...period, practiceScriptId: created.id } : period
+      }))
+      setNewScriptDialog(null)
+      onSaved?.()
+    } catch (failure) {
+      setNewScriptError(failure)
+    } finally {
+      setCreatingScript(false)
+    }
+  }
 
   function openAttachmentDialog() {
     setSelectedAttachmentIds(new Set(attachedPlaybooks.map((playbook) => playbook.id)))
@@ -461,14 +535,21 @@ export function PracticeSheet({
         ...currentAttachedIds.filter((id) => selectedAttachmentIds.has(id)),
         ...attachablePlaybooks.filter((playbook) => selectedAttachmentIds.has(playbook.id) && !currentAttachedIds.includes(playbook.id)).map((playbook) => playbook.id),
       ]
-      const nextSheet = { ...sheet, periods: (sheet.periods || []).filter((period) => !isPracticePeriodBlank(period)), attachedPlaybookIds: nextAttachedPlaybookIds }
+      const nextPeriods = (sheet.periods || [])
+        .filter((period) => !isPracticePeriodBlank(period))
+        .map((period) => (period.practiceScriptId && !selectedAttachmentIds.has(period.practiceScriptId)
+          ? { ...period, practiceScriptId: '' }
+          : period))
+      const nextSheet = { ...sheet, periods: nextPeriods, attachedPlaybookIds: nextAttachedPlaybookIds }
       const savedEvent = await api.updateScheduleEvent(eventId, { practiceSheet: nextSheet })
-      setSchedulePlaybooks((current) => current.map((playbook) => {
+      const updateLinkedPlaybooks = (current) => current.map((playbook) => {
         if (!attachablePlaybooks.some((item) => item.id === playbook.id)) return playbook
         const practiceEventIds = linkedPracticeEventIds(playbook).filter((id) => id !== eventId)
         if (!selectedAttachmentIds.has(playbook.id)) return { ...playbook, practiceEventIds }
         return { ...playbook, practiceEventIds: [...practiceEventIds, eventId] }
-      }))
+      })
+      setSchedulePlaybooks(updateLinkedPlaybooks)
+      setCreatedScripts(updateLinkedPlaybooks)
       setEvent(savedEvent)
       const persistedSheet = savedEvent.practiceSheet || nextSheet
       setSheet(canEdit ? { ...persistedSheet, periods: expandPracticePeriods(persistedSheet.periods || [], savedEvent.startTime) } : persistedSheet)
@@ -512,7 +593,7 @@ export function PracticeSheet({
     <div className="practice-sheet-content">
       <datalist id="practice-period-suggestions">{periodSuggestions.map((value) => <option key={value} value={value} />)}</datalist>
       <datalist id={coachSuggestionsId}>{staffNames.map((name) => <option key={name} value={name} />)}</datalist>
-      <div className="practice-sheet-section-heading practice-plan-controls">{canEdit && <button type="button" className="primary-button practice-add-period" title="Add period" onClick={addPeriod} disabled={busy}><Plus size={16} aria-hidden="true" />Add Period</button>}<div className="toolbar-menu practice-plan-menu" ref={menuRef}>
+      <div className="practice-sheet-section-heading practice-plan-controls">{canEdit && <button type="button" className="primary-button practice-add-period" title="Add period" onClick={addPeriod} disabled={busy}><ToolbarPlusIcon icon={Clock3} />Add Period</button>}<div className="toolbar-menu practice-plan-menu" ref={menuRef}>
         <button type="button" className="hamburger-button" aria-label="Practice Plan options" aria-haspopup="true" aria-expanded={menuOpen} title="Practice Plan options" onClick={() => setMenuOpen((open) => !open)}><Menu size={19} aria-hidden="true" /></button>
         {menuOpen && <div className="toolbar-dropdown data-grid-toolbar-dropdown practice-plan-dropdown" role="menu" aria-label="Practice Plan options"><div className="data-grid-menu-panes">
           <div className="data-grid-status-filter" role="group" aria-label="Practice Plan view"><div className="account-menu-section-label">View</div>{[{ id: 'planning', label: 'Planning View', icon: ClipboardList }, { id: 'grid', label: 'Grid View', icon: Table2 }].map(({ id, label, icon: Icon }) => <button key={id} type="button" role="menuitemradio" className="menu-item-radio" aria-checked={practicePlanView === id} onClick={() => { setPracticePlanView(id); setMenuOpen(false) }}><Icon size={16} className="data-grid-option-icon" aria-hidden="true" /><span>{label}</span><Check size={16} className="data-grid-status-check" aria-hidden="true" /></button>)}</div>
@@ -520,7 +601,7 @@ export function PracticeSheet({
         </div></div>}
       </div>{canEdit && <button type="button" className="secondary-button" onClick={refreshPractice} disabled={!dirty || busy}>Cancel</button>}{canEdit && <button type="button" className="primary-button" onClick={save} disabled={!dirty || busy}><Save size={16} />{busy ? 'Saving...' : 'Save Sheet'}</button>}</div>
       {practicePlanView === 'grid' ? <DataGrid title="Practice Plan" rowIcon={Clock3} rowType="Period" columns={gridColumns} items={gridRows} compact hideToolbar hidePager /> : <div className="practice-period-list" ref={periodListRef}>
-      {Boolean(periods.length) && <div className={`practice-period-columns-header${canEdit ? ' has-tools' : ''}`} aria-hidden="true"><span>#</span><span>Start</span><span>Minutes</span><span>Period</span><span>Group Breakdown</span>{canEdit && <span className="practice-period-columns-tools-spacer" />}</div>}
+      {Boolean(periods.length) && <div className={`practice-period-columns-header${canEdit ? ' has-tools' : ''}`} aria-hidden="true"><span>#</span><span>Start</span><span>Minutes</span><span>Period</span><span>Group Breakdown</span><span>Practice Script</span>{canEdit && <span className="practice-period-columns-tools-spacer" />}</div>}
       {!periods.length && <p className="practice-sheet-empty">No periods added.</p>}
       {periods.map((period, periodIndex) => {
         const periodId = period.id || String(periodIndex)
@@ -530,6 +611,8 @@ export function PracticeSheet({
         const periodCollapsed = groupBreakdown !== 'Yes'
         const activities = period.activities || []
         const populatedActivitiesCount = activities.filter((activity) => Boolean(activity.name?.trim() || activity.coach?.trim())).length
+        const selectedScript = period.practiceScriptId ? attachedById.get(period.practiceScriptId) || null : null
+        const validSelectedScript = selectedScript?.gameCardId?.endsWith('-scout') ? selectedScript : null
         return <section className={`practice-period${periodDropTarget?.id === periodId ? periodDropTarget.after ? ' is-drop-after' : ' is-drop-before' : ''}`} key={periodId} ref={(element) => scrollNewPeriodIntoView(element, periodId)} aria-label={`Period ${periodIndex + 1}`} onDragOver={(event) => dragPeriodOver(event, periodIndex, periodId)} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPeriodDropTarget(null) }} onDrop={(event) => dropPeriod(event, periodIndex)}>
         <div className="practice-period-heading">
           <span className="practice-period-number">{String(periodIndex + 1).padStart(2, '0')}</span>
@@ -558,6 +641,47 @@ export function PracticeSheet({
               {groupBreakdown !== 'Yes' && populatedActivitiesCount > 0 && <small className="practice-group-saved-count">({populatedActivitiesCount})</small>}
             </button>
             <span className="practice-print-value">{groupBreakdown}</span>
+          </div>
+          <div className="practice-period-script-cell">
+            <span className="practice-period-group-mobile-label" aria-hidden="true">Practice Script</span>
+            <div className="practice-period-script-control">
+              <label className="practice-period-script-select">
+                <span>Practice Script</span>
+                <select
+                  aria-label={`Practice Script for period ${periodIndex + 1}`}
+                  className={!period.practiceScriptId ? 'is-empty' : undefined}
+                  value={period.practiceScriptId || ''}
+                  disabled={!canEdit || busy}
+                  onChange={(input) => handlePeriodScriptChange(periodIndex, periodId, period.name, input.target.value)}
+                >
+                  <option value="">None</option>
+                  {period.practiceScriptId && !linkedPracticeScripts.some((script) => script.id === period.practiceScriptId) && (
+                    <option value={period.practiceScriptId}>
+                      {validSelectedScript ? validSelectedScript.name : (loadingPlaybooks || playbooksLoading ? 'Loading script...' : 'Unavailable script')}
+                    </option>
+                  )}
+                  {linkedPracticeScripts.map((script) => (
+                    <option key={script.id} value={script.id}>{script.name}</option>
+                  ))}
+                  {canCreatePeriodScript && (
+                    <option value={CREATE_PRACTICE_SCRIPT_OPTION}>+ New Practice Script...</option>
+                  )}
+                </select>
+                <span className="practice-print-value">{validSelectedScript?.name || '—'}</span>
+              </label>
+              {validSelectedScript && onOpenScript && (
+                <button
+                  type="button"
+                  className="practice-script-launcher"
+                  title={`Open Practice Script: ${validSelectedScript.name}`}
+                  aria-label={`Open Practice Script ${validSelectedScript.name}`}
+                  disabled={busy}
+                  onClick={() => onOpenScript(validSelectedScript)}
+                >
+                  <ClipboardList size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
           {canEdit && <div className="practice-period-tools"><button type="button" title="Move period up" aria-label={`Move period ${periodIndex + 1} up`} disabled={busy || periodIndex === 0} onClick={() => movePeriod(periodIndex, -1)}><ArrowUp size={16} /></button><button type="button" title="Move period down" aria-label={`Move period ${periodIndex + 1} down`} disabled={busy || periodIndex === periods.length - 1} onClick={() => movePeriod(periodIndex, 1)}><ArrowDown size={16} /></button><button type="button" title="Delete period" aria-label={`Delete period ${periodIndex + 1}`} disabled={busy} onClick={() => { if (isPracticePeriodBlank(period)) changePeriods((current) => cascadePracticePeriodStarts(current.filter((_, index) => index !== periodIndex))); else setPeriodToDelete({ periodIndex, name: period.name?.trim() || '' }) }}><Trash2 size={16} /></button></div>}
         </div>
@@ -609,8 +733,26 @@ export function PracticeSheet({
     </div>
       {attachmentDialogOpen && <div className="schedule-overlay" onMouseDown={(input) => { if (input.target === input.currentTarget && !busy) setAttachmentDialogOpen(false) }}><form className="schedule-dialog practice-sheet-attachment-dialog" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-attachments-title" aria-busy={busy} onSubmit={(input) => { input.preventDefault(); saveAttachments() }}>
         <header className="schedule-dialog-header"><div><Paperclip size={20} aria-hidden="true" /><h2 id="practice-sheet-attachments-title">Attach to Practice Sheet</h2></div><DialogCloseButton onClick={() => setAttachmentDialogOpen(false)} disabled={busy} /></header>
-        <div className="schedule-dialog-body practice-sheet-attachment-options">{attachablePlaybooks.length ? attachablePlaybooks.map((playbook) => <label className="practice-sheet-attachment-option" key={playbook.id}><input type="checkbox" checked={selectedAttachmentIds.has(playbook.id)} disabled={busy} onChange={(input) => setSelectedAttachmentIds((current) => { const next = new Set(current); if (input.target.checked) next.add(playbook.id); else next.delete(playbook.id); return next })} /><span><strong>{playbook.name}</strong><small>{playbook.gameCardId?.endsWith('-installs') ? 'Install' : 'Practice Script'}{playbook.category ? ` · ${playbook.category}` : ''}{playbook.recordStatus === 'Archived' ? ' · Archived' : ''}</small></span></label>) : <p className="practice-sheet-empty">No Practice Scripts or Installs are available from this Practice's linked Game Plans.</p>}</div>
+        <div className="schedule-dialog-body practice-sheet-attachment-options">{attachablePlaybooks.length ? attachablePlaybooks.map((playbook) => <label className="practice-sheet-attachment-option" key={playbook.id}><input type="checkbox" checked={selectedAttachmentIds.has(playbook.id)} disabled={busy} onChange={(input) => setSelectedAttachmentIds((current) => { const next = new Set(current); if (input.target.checked) next.add(playbook.id); else next.delete(playbook.id); return next })} /><span><strong>{playbook.name}</strong><small>{playbook.gameCardId?.endsWith('-installs') ? 'Install' : 'Practice Script'}{playbook.category ? ` · ${playbook.category}` : ''}{playbook.recordStatus === 'Archived' ? ' · Archived' : ''}</small></span></label>) : <p className="practice-sheet-empty">No Practice Scripts or Installs are available to attach.</p>}</div>
         <footer className="schedule-dialog-actions">{onCreatePracticeScript && event.gamePlanIds?.length > 0 && <button type="button" className="secondary-button practice-sheet-new-script-button" onClick={() => { setAttachmentDialogOpen(false); onCreatePracticeScript(eventId) }} disabled={busy}><Plus size={16} />New Practice Script</button>}<button type="button" className="secondary-button" onClick={() => setAttachmentDialogOpen(false)} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !attachmentChanges}>{busy ? 'Saving...' : 'Save Attachments'}</button></footer>
+      </form></div>}
+      {newScriptDialog && <div className="dialog-overlay" onMouseDown={(input) => { if (input.target === input.currentTarget && !creatingScript) setNewScriptDialog(null) }}><form className="dialog-panel practice-sheet-new-script-dialog" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-new-script-title" aria-busy={creatingScript} onSubmit={submitNewPeriodScript}>
+        <h2 id="practice-sheet-new-script-title"><ClipboardList size={22} aria-hidden="true" />New Practice Script</h2>
+        <DialogCloseButton onClick={() => setNewScriptDialog(null)} disabled={creatingScript} />
+        <label className="dialog-field"><span>Unit</span><select value={newScriptDialog.unit} disabled={creatingScript} onChange={(input) => {
+          const nextUnit = input.target.value
+          setNewScriptDialog((current) => current ? {
+            ...current,
+            unit: nextUnit,
+            name: current.nameEdited ? current.name : defaultPeriodScriptName(event.name, current.periodName, nextUnit),
+          } : null)
+        }}>{GAME_UNITS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label className="dialog-field"><span>Name</span><input autoFocus required value={newScriptDialog.name} disabled={creatingScript} onChange={(input) => setNewScriptDialog((current) => current ? { ...current, name: input.target.value, nameEdited: true } : null)} /></label>
+        <ErrorDialog error={newScriptError} message="We couldn't create this Practice Script. Please try again." />
+        <div className="dialog-actions">
+          <button type="button" className="dialog-cancel secondary-button" disabled={creatingScript} onClick={() => setNewScriptDialog(null)}>Cancel</button>
+          <button type="submit" className="dialog-create primary-button" disabled={creatingScript || !newScriptDialog.name.trim()}>{creatingScript ? 'Creating...' : 'Create'}</button>
+        </div>
       </form></div>}
       {printDialogOpen && <div className="schedule-overlay" onMouseDown={(input) => { if (input.target === input.currentTarget) setPrintDialogOpen(false) }}><section className="schedule-dialog practice-sheet-print-dialog" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-print-title">
         <header className="schedule-dialog-header"><div><Printer size={20} aria-hidden="true" /><h2 id="practice-sheet-print-title">Print Practice Sheet</h2></div><DialogCloseButton onClick={() => setPrintDialogOpen(false)} /></header>

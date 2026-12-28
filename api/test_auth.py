@@ -1316,6 +1316,32 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(call_api("PATCH", f"playbooks/{item_ids[0]}", "local-coach", {"practiceEventIds": []}).status_code, 200)
         self.assertEqual(call_api("DELETE", f"game-plans/{game['id']}", "local-coach").status_code, 409)
 
+    def test_offseason_installs_report_install_play_count_and_attach_to_unlinked_practices(self):
+        book = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Base Offense", "category": "Offense"}))
+        play_one = response_json(call_api("POST", f"playbooks/{book['id']}/plays", "local-coach", {"name": "Inside Zone"}))
+        play_two = response_json(call_api("POST", f"playbooks/{book['id']}/plays", "local-coach", {"name": "Power"}))
+        camp_practice = response_json(call_api("POST", "schedule-events", "local-coach", {
+            "name": "Spring Practice #1", "eventType": "Practice", "eventDate": "2026-04-15",
+        }))
+        install = response_json(call_api("POST", "playbooks", "local-coach", {
+            "name": "Spring Ball Day 1",
+            "category": "Offense",
+            "year": 2026,
+            "gameCardId": "offense-installs",
+            "practiceEventIds": [camp_practice["id"]],
+            "installPlays": [
+                {"playbookId": book["id"], "playId": play_one["id"]},
+                {"playbookId": book["id"], "playId": play_two["id"]},
+            ],
+        }))
+        self.assertEqual(install["practiceEventIds"], [camp_practice["id"]])
+        self.assertNotIn("gamePlanId", install)
+        fetched = response_json(call_api("GET", f"playbooks/{install['id']}", "local-coach"))
+        self.assertEqual(fetched["playCount"], 2)
+        listed = response_json(call_api("GET", "playbooks", "local-coach"))["items"]
+        listed_install = next(item for item in listed if item["id"] == install["id"])
+        self.assertEqual(listed_install["playCount"], 2)
+
     def test_team_meal_schedule_event_is_accepted(self):
         event = response_json(call_api("POST", "schedule-events", "local-coach", {
             "name": "Team Dinner", "eventType": "Team Meal", "eventDate": "2026-11-19",

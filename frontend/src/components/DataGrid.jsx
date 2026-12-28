@@ -6,12 +6,24 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Archive, ArrowDown, ArrowUp, Check, Folder, FolderOpen, FolderPlus, GripVertical, Info, LoaderCircle, MoreVertical, RefreshCw, Search, ThumbsUp, X } from 'lucide-react'
+import { ToolbarPlusIcon } from './ToolbarPlusIcon'
 import { getCategoryBadgeStyle } from '../utils/categoryBadge'
 import { BreadcrumbCacheContext } from '../utils/breadcrumbCacheContext'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 
 const PAGE_SIZE = 50
+const PLUS_ICON = (
+  <svg className="toolbar-icon" viewBox="0 0 24 24" role="presentation" aria-hidden="true">
+    <path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
+  </svg>
+)
+
+function ToolbarButtonIcon({ icon: Icon, withPlus = false, fallback = PLUS_ICON }) {
+  if (!Icon) return fallback
+  if (!withPlus) return <Icon className="toolbar-icon" aria-hidden="true" />
+  return <ToolbarPlusIcon icon={Icon} />
+}
 
 // Render status cells with a consistent icon while leaving other values untouched.
 function renderGridCell(column, row) {
@@ -34,6 +46,7 @@ export function DataGrid({
   rowIcon: RowIcon,
   getRowIcon,
   rowType,
+  getRowType,
   categoryOptions,
   filterRows,
   localSearchFields,
@@ -44,11 +57,16 @@ export function DataGrid({
   fetchRows,
   onNew,
   newLabel = 'New',
+  newIcon,
+  newIconPlus = false,
   onSecondaryNew,
   secondaryNewLabel = 'New',
+  secondaryNewIcon = FolderPlus,
+  secondaryNewIconPlus = false,
   menuItems = [],
   viewMenuItems = [],
   toolbarContent,
+  toolbarFilters,
   toolbarEndContent,
   tableFooter,
   footerContent,
@@ -418,15 +436,14 @@ export function DataGrid({
       {!compact && !hideToolbar && <div className="data-grid-toolbar">
         {toolbarContent ?? <div className="data-grid-toolbar-actions">
           {!localSearchFields && !hideNewButton && <button type="button" className="primary-button" onClick={onNew} disabled={!onNew}>
-            <svg className="toolbar-icon" viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-              <path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
-            </svg>
+            <ToolbarButtonIcon icon={newIcon} withPlus={newIconPlus} />
             {newLabel}
           </button>}
           {onSecondaryNew && <button type="button" className="primary-button" onClick={onSecondaryNew}>
-            <FolderPlus className="toolbar-icon" aria-hidden="true" />
+            <ToolbarButtonIcon icon={secondaryNewIcon} withPlus={secondaryNewIconPlus} fallback={PLUS_ICON} />
             {secondaryNewLabel}
           </button>}
+          {toolbarFilters}
           {!isEditableGrid && <label className="data-grid-name-filter">
             <Search size={17} aria-hidden="true" />
             <input
@@ -645,7 +662,7 @@ export function DataGrid({
                       </>
                     ) : <>
                       {RowIconForRow && (
-                        <td className="data-grid-type-cell" aria-label={rowType} title={rowType}>
+                        <td className="data-grid-type-cell" aria-label={getRowType?.(row) || rowType} title={getRowType?.(row) || rowType}>
                           <RowIconForRow size={17} strokeWidth={2} aria-hidden="true" />
                         </td>
                       )}

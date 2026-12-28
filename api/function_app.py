@@ -468,7 +468,10 @@ def authenticate_request(req):
 def with_child_count(record, entity_type, owner_id):
     """Attach the current child-record count to a parent record."""
     record = dict(record)
-    record["playCount"] = len(storage.list(entity_type, record["id"], owner_id=owner_id))
+    if entity_type == "plays" and (record.get("gameCardId") or "").endswith("-installs"):
+        record["playCount"] = len(record.get("installPlays") or [])
+    else:
+        record["playCount"] = len(storage.list(entity_type, record["id"], owner_id=owner_id))
     return record
 
 

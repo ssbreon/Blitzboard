@@ -4604,6 +4604,84 @@ html.is-drilling-through * {
   min-width: 0;
 }
 
+.schedule-view-switch.playbooks-type-filter {
+  margin-left: 0;
+}
+
+.playbooks-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid hsl(228 58% 46% / 0.45);
+  background: hsl(228 58% 46% / 0.14);
+  color: hsl(228 60% 30%);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.playbooks-type-badge.is-install {
+  border-color: hsl(182 68% 36% / 0.48);
+  background: hsl(182 68% 36% / 0.15);
+  color: hsl(182 74% 24%);
+}
+
+.playbooks-practices-unlinked {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.install-practices-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--form-border);
+  background: var(--form-bg);
+}
+
+.install-practices-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.gp-item-linked-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gp-item-linked-open > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gp-item-linked-open:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.gp-item-linked-open:focus-visible {
+  outline: 2px solid var(--navy-light);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .data-grid-open-hint {
   display: flex;
   align-items: center;
@@ -4697,6 +4775,37 @@ html.is-drilling-through * {
 .toolbar-icon {
   width: 16px;
   height: 16px;
+}
+
+.toolbar-icon-plus-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.primary-button .toolbar-icon-plus-wrap {
+  color: inherit;
+}
+
+.toolbar-icon-plus-badge,
+.primary-button .toolbar-icon-plus-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: white;
+  color: var(--primary-button);
+  box-shadow: 0 0 0 1.5px var(--primary-button);
 }
 
 .toolbar-menu {

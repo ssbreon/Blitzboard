@@ -9,6 +9,7 @@ export const createEmptyPracticePeriod = (startTime = '', duration = '', name = 
   startTime,
   duration,
   groupBreakdown: 'No',
+  practiceScriptId: '',
   activities: [createEmptyPracticeActivity()],
 })
 
@@ -62,6 +63,7 @@ export const PRACTICE_PLAN_GRID_COLUMNS = [
       </div>
     ),
   },
+  { key: 'practiceScript', header: 'Practice Script', render: (value) => value || '—' },
 ]
 
 export function reorderPracticeSheetAttachments(playbookIds, draggedId, targetId) {
@@ -84,10 +86,11 @@ export function isPracticePeriodBlank(period = {}) {
   const hasDuration = String(period.duration ?? '').trim() !== ''
   const hasName = Boolean(period.name?.trim())
   const hasGroupBreakdown = practicePeriodGroupBreakdown(period) === 'Yes'
+  const hasPracticeScript = Boolean(period.practiceScriptId)
   const hasActivityContent = (period.activities || []).some(
     (activity) => Boolean(activity.name?.trim() || activity.coach?.trim() || (activity.group && activity.group !== 'Team'))
   )
-  return !hasDuration && !hasName && !hasGroupBreakdown && !hasActivityContent
+  return !hasDuration && !hasName && !hasGroupBreakdown && !hasPracticeScript && !hasActivityContent
 }
 
 // Pre-explode empty rows so coaches have at least targetCount period lines ready to fill.
@@ -163,12 +166,13 @@ export function summarizePracticeActivities(activities = []) {
 }
 
 // Map practice periods and linked scripts into rows for the plan grid.
-export function practicePlanGridRows(periods = []) {
+export function practicePlanGridRows(periods = [], scripts = []) {
   return periods.map((period, periodIndex) => ({
     id: period.id || String(periodIndex),
     period: period.name || `Period ${periodIndex + 1}`,
     start: period.startTime || '',
     minutes: period.duration || '',
     activities: groupPracticeActivities(period.activities || []),
+    practiceScript: scripts.find((script) => script.id === period.practiceScriptId)?.name || '',
   }))
 }

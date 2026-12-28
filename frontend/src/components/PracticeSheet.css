@@ -40,7 +40,7 @@
 	top: 0;
 	z-index: 2;
 	display: grid;
-	grid-template-columns: 26px 130px 90px minmax(200px, 1fr) 136px;
+	grid-template-columns: 26px 130px 90px minmax(160px, 1fr) 136px minmax(170px, 210px);
 	align-items: end;
 	gap: 10px 14px;
 	padding: 14px 14px 6px 56px;
@@ -64,14 +64,14 @@
 	text-transform: uppercase;
 }
 .practice-period-columns-header.has-tools {
-	grid-template-columns: 26px 130px 90px minmax(200px, 1fr) 136px 100px;
+	grid-template-columns: 26px 130px 90px minmax(160px, 1fr) 136px minmax(170px, 210px) 100px;
 }
 .practice-sheet-event-notes { display: flex; flex: 0 1 auto; align-items: baseline; gap: 8px; min-width: 0; max-width: 100%; margin: 0; overflow: hidden; color: #e5edf5; font-size: 14px; white-space: nowrap; }
 .practice-sheet-event-notes strong { flex: none; color: #fff; }
 .practice-sheet-event-notes span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .practice-sheet-section-heading { display: flex; justify-content: flex-start; align-items: center; gap: 12px; margin-bottom: 10px; }
 .practice-sheet-section-heading h2 { display: inline; margin: 0 12px 0 0; font-size: 20px; }
-.practice-sheet-section-heading span, .practice-sheet-empty { color: var(--text); font-size: 13px; }
+.practice-sheet-section-heading > span, .practice-sheet-empty { color: var(--text); font-size: 13px; }
 .practice-period-list > .practice-sheet-empty { padding: 18px 16px 18px 58px; margin: 0; border-top: 2px solid #7fb3f5; border-bottom: 1px solid #93c5fd; }
 .practice-plan-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; }
 .practice-plan-controls > .practice-plan-menu { margin-left: auto; }
@@ -145,8 +145,8 @@
 .practice-period:hover { background: rgba(239, 246, 255, 0.35); }
 .practice-period.is-drop-before { box-shadow: inset 0 3px 0 #2563eb; }
 .practice-period.is-drop-after { box-shadow: inset 0 -3px 0 #2563eb; }
-.practice-period-heading { position: relative; display: grid; grid-template-columns: 26px 130px 90px minmax(200px, 1fr) 136px; align-items: center; gap: 10px 14px; box-sizing: border-box; min-height: 42px; padding: 5px 14px 5px 56px; background: transparent; border-bottom: 0; }
-.practice-period-heading:has(.practice-period-tools) { grid-template-columns: 26px 130px 90px minmax(200px, 1fr) 136px 100px; }
+.practice-period-heading { position: relative; display: grid; grid-template-columns: 26px 130px 90px minmax(160px, 1fr) 136px minmax(170px, 210px); align-items: center; gap: 10px 14px; box-sizing: border-box; min-height: 42px; padding: 5px 14px 5px 56px; background: transparent; border-bottom: 0; }
+.practice-period-heading:has(.practice-period-tools) { grid-template-columns: 26px 130px 90px minmax(160px, 1fr) 136px minmax(170px, 210px) 100px; }
 .practice-period-drag-handle { position: absolute; top: 0; bottom: 0; left: 0; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 40px; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #8aa4c8; cursor: grab; }
 .practice-period-drag-handle:hover:not(:disabled) { background: rgba(147, 197, 253, 0.18); color: var(--navy-light); }
 .practice-period-drag-handle:active { cursor: grabbing; }
@@ -162,6 +162,14 @@
 .practice-add-activity-row { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 10px 14px; box-sizing: border-box; min-height: 42px; padding: 5px 14px 5px 56px; border-top: 1px solid #93c5fd; background: transparent; }
 .practice-period-number { grid-column: 1; grid-row: 1; align-self: center; color: #1e40af; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .practice-period-group-breakdown-cell { min-width: 0; }
+.practice-period-script-cell { min-width: 0; }
+.practice-period-script-control { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.practice-period-script-select { flex: 1; min-width: 0; }
+.practice-period-list .practice-period-heading .practice-period-script-select select.is-empty { color: #94a3b8; }
+.practice-period-list .practice-period-heading .practice-period-script-select select.is-empty option { color: #0f172a; }
+.practice-script-launcher { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; box-shadow: none; color: #1e40af; cursor: pointer; }
+.practice-script-launcher:hover:not(:disabled) { border-color: #93c5fd; background: rgba(239, 246, 255, 0.85); color: #1e3a8a; }
+.practice-script-launcher:disabled { opacity: .45; cursor: default; }
 .practice-period-group-mobile-label { display: none; }
 .practice-period-group-breakdown { white-space: nowrap; }
 .practice-sheet label { display: grid; min-width: 0; color: var(--text); font-size: 12px; font-weight: 650; }
@@ -193,7 +201,7 @@
 .practice-add-activity:disabled { opacity: .45; cursor: default; }
 .practice-print-value { display: none; }
 .practice-sheet button:focus-visible, .practice-sheet input:focus-visible, .practice-sheet textarea:focus-visible { outline: 2px solid var(--navy-light); outline-offset: 2px; }
-@media (max-width: 700px) { .practice-sheet-header { align-items: flex-start; flex-direction: column; padding: 18px 16px; } .practice-sheet-content { padding: 10px 8px; } .practice-period-list { padding-top: 12px; } .practice-period-columns-header { display: none; } .practice-period:first-of-type { border-top: 2px solid #7fb3f5; } .practice-period-heading, .practice-period-heading:has(.practice-period-tools) { grid-template-columns: auto minmax(0, 1fr) minmax(80px, 110px); align-items: end; padding: 8px 10px 10px 52px; } .practice-period-list .practice-period-heading label > span:first-child, .practice-period-list .practice-activity-row label > span:first-child { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; } .practice-period-heading label:nth-of-type(1) { grid-column: 2 / 4; grid-row: 1; } .practice-period-heading label:nth-of-type(2) { grid-column: 2; grid-row: 2; } .practice-period-heading label:nth-of-type(3) { grid-column: 3; grid-row: 2; } .practice-period-group-breakdown-cell { grid-column: 2 / 4; grid-row: 3; } .practice-period-group-mobile-label { display: block; margin-bottom: 2px; color: #4b6b94; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; } .practice-period-tools { grid-column: 2 / 4; grid-row: 4; justify-content: flex-end; } .practice-period-content { margin: 0; } .practice-activity-row, .practice-activity-row.has-tools { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: end; padding: 8px 10px 10px 52px; } .practice-activity-indent { display: none; } .practice-activity-badge { grid-column: 1; grid-row: 1; align-self: center; } .practice-activity-group-field { grid-column: 2 / 4; grid-row: 1; } .practice-activity-name-field { grid-column: 2; grid-row: 2; } .practice-activity-coach-field { grid-column: 3; grid-row: 2; } .practice-activity-row-tools { grid-column: 2 / 4; grid-row: 3; justify-content: flex-end; } .practice-add-activity-row { grid-template-columns: minmax(0, 1fr); padding: 5px 10px 5px 52px; } .practice-add-activity { grid-column: 1; } .practice-activity { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .practice-activity-tools { grid-column: 1 / -1; grid-row: auto; justify-content: flex-end; } }
+@media (max-width: 700px) { .practice-sheet-header { align-items: flex-start; flex-direction: column; padding: 18px 16px; } .practice-sheet-content { padding: 10px 8px; } .practice-period-list { padding-top: 12px; } .practice-period-columns-header { display: none; } .practice-period:first-of-type { border-top: 2px solid #7fb3f5; } .practice-period-heading, .practice-period-heading:has(.practice-period-tools) { grid-template-columns: auto minmax(0, 1fr) minmax(80px, 110px); align-items: end; padding: 8px 10px 10px 52px; } .practice-period-list .practice-period-heading label > span:first-child, .practice-period-list .practice-activity-row label > span:first-child { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; } .practice-period-heading > label:nth-of-type(1) { grid-column: 2 / 4; grid-row: 1; } .practice-period-heading > label:nth-of-type(2) { grid-column: 2; grid-row: 2; } .practice-period-heading > label:nth-of-type(3) { grid-column: 3; grid-row: 2; } .practice-period-group-breakdown-cell { grid-column: 2 / 4; grid-row: 3; } .practice-period-script-cell { grid-column: 2 / 4; grid-row: 4; } .practice-period-list .practice-period-heading .practice-period-script-select > span:first-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; } .practice-period-group-mobile-label { display: block; margin-bottom: 2px; color: #4b6b94; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; } .practice-period-tools { grid-column: 2 / 4; grid-row: 5; justify-content: flex-end; } .practice-period-content { margin: 0; } .practice-activity-row, .practice-activity-row.has-tools { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: end; padding: 8px 10px 10px 52px; } .practice-activity-indent { display: none; } .practice-activity-badge { grid-column: 1; grid-row: 1; align-self: center; } .practice-activity-group-field { grid-column: 2 / 4; grid-row: 1; } .practice-activity-name-field { grid-column: 2; grid-row: 2; } .practice-activity-coach-field { grid-column: 3; grid-row: 2; } .practice-activity-row-tools { grid-column: 2 / 4; grid-row: 3; justify-content: flex-end; } .practice-add-activity-row { grid-template-columns: minmax(0, 1fr); padding: 5px 10px 5px 52px; } .practice-add-activity { grid-column: 1; } .practice-activity { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .practice-activity-tools { grid-column: 1 / -1; grid-row: auto; justify-content: flex-end; } }
 @media print {
 	#root:has(.practice-sheet) { height: auto !important; overflow: visible !important; }
 	#root:has(.practice-sheet) > :has(.practice-sheet) { display: block !important; height: auto !important; overflow: visible !important; }
@@ -212,10 +220,10 @@
 	.practice-sheet-body { display: block; }
 	.practice-sheet-content { display: block; width: auto; max-width: none; min-height: 0; overflow: visible; margin: 0 auto; padding: 0; background: white; }
 	.practice-period-list { overflow: visible; box-shadow: none; border-color: #93c5fd; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-	.practice-period-columns-header, .practice-period-columns-header.has-tools, .practice-period-heading, .practice-period-heading:has(.practice-period-tools) { grid-template-columns: 26px 130px 90px minmax(200px, 1fr) 136px; }
+	.practice-period-columns-header, .practice-period-columns-header.has-tools, .practice-period-heading, .practice-period-heading:has(.practice-period-tools) { grid-template-columns: 26px 130px 90px minmax(160px, 1fr) 136px minmax(150px, 190px); }
 	.practice-activity-row, .practice-activity-row.has-tools { grid-template-columns: 26px 76px 144px minmax(200px, 1fr) 136px; }
 	.practice-period-columns-header { position: static; }
-	.practice-period-columns-tools-spacer, .practice-add-activity-row, .practice-period-group-mobile-label, .practice-period-group-breakdown, .practice-sheet-sidebar, .practice-plan-menu, .practice-period-tools, .practice-period-drag-handle, .practice-activity-tools, .practice-add-activity, .practice-add-period, .practice-sheet-section-heading button, .practice-sheet input, .practice-sheet select, .practice-sheet textarea { display: none !important; }
+	.practice-period-columns-tools-spacer, .practice-add-activity-row, .practice-period-group-mobile-label, .practice-period-group-breakdown, .practice-script-launcher, .practice-sheet-sidebar, .practice-plan-menu, .practice-period-tools, .practice-period-drag-handle, .practice-activity-tools, .practice-add-activity, .practice-add-period, .practice-sheet-section-heading button, .practice-sheet input, .practice-sheet select, .practice-sheet textarea { display: none !important; }
 	.practice-period-content[hidden] { display: block !important; }
 	.practice-print-value { display: block; color: black; font-size: 14px; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.practice-period { break-inside: avoid; }

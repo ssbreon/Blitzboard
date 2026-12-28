@@ -96,6 +96,8 @@
 .gp-workspace .gp-tool:hover { background: var(--form-bg); color: var(--navy-light); }
 .gp-workspace .gp-tool.is-destructive { color: #b33030; }
 .gp-empty { color: var(--text); font-size: 14px; padding: 20px 0; margin: 0; }
+.gp-workspace > .gp-empty,
+.gp-empty.gp-board-empty { color: whitesmoke; text-align: center; }
 .gp-workspace button:disabled:not(.primary-button):not(.secondary-button) { opacity: .5; cursor: not-allowed; }
 .gp-workspace button:focus-visible, .gp-workspace select:focus-visible { outline: 2px solid var(--navy-light); outline-offset: 3px; }
 @media (max-width: 760px) {

@@ -11,10 +11,31 @@ export const GAME_PLAN_CARD_TYPES = [
   { id: 'scoutingReports', label: 'Scouting Reports' },
 ]
 
-const PRACTICE_SCRIPT_CARD_IDS = {
+export const PRACTICE_SCRIPT_CARD_IDS = {
   Offense: 'offense-scout',
   Defense: 'defense-scout',
   'Special Teams': 'special-teams-scout',
+}
+
+export const INSTALL_CARD_IDS = {
+  Offense: 'offense-installs',
+  Defense: 'defense-installs',
+  'Special Teams': 'special-teams-installs',
+}
+
+/** Return whether a playbook record represents a play Install collection. */
+export function isInstallRecord(record) {
+  return Boolean(record?.gameCardId?.endsWith('-installs'))
+}
+
+/** Resolve the Practice Script card ID for a unit, defaulting to Offense. */
+export function practiceScriptCardIdForUnit(unit) {
+  return PRACTICE_SCRIPT_CARD_IDS[unit] || PRACTICE_SCRIPT_CARD_IDS.Offense
+}
+
+/** Resolve the Install card ID for a unit, defaulting to Offense. */
+export function installCardIdForUnit(unit) {
+  return INSTALL_CARD_IDS[unit] || INSTALL_CARD_IDS.Offense
 }
 
 /** Build the initial playbook payload for a generated practice script. */
@@ -61,7 +82,8 @@ export function gamePreparation(gameId, books, events, reports) {
   const practiceIds = new Set(activities.filter((event) => event.eventType === 'Practice').map((event) => event.id))
   return {
     activities,
-    installs: books.filter((book) => book.gamePlanId === gameId && book.gameCardId?.endsWith('-installs')),
+    installs: books.filter((book) => isInstallRecord(book) && (linkedPracticeEventIds(book).length
+      ? linkedPracticeEventIds(book).some((eventId) => practiceIds.has(eventId)) : book.gamePlanId === gameId)),
     scripts: books.filter((book) => book.gameCardId?.endsWith('-scout') && (linkedPracticeEventIds(book).length
       ? linkedPracticeEventIds(book).some((eventId) => practiceIds.has(eventId)) : book.gamePlanId === gameId)),
     reports,
@@ -75,7 +97,7 @@ export function nextPreparationActivity(activities, now = new Date()) {
 
 /** Count entries represented by either a normal playbook or an install list. */
 export function playEntryCount(record) {
-  return record.gameCardId?.endsWith('-installs') ? record.installPlays?.length || 0 : record.playCount || 0
+  return isInstallRecord(record) ? record.installPlays?.length || 0 : record.playCount || 0
 }
 
 /** Build a scout-play name from its populated offensive and defensive fields. */

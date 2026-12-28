@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FolderPlus, List, PencilRuler, Plus, Save, Trash2 } from 'lucide-react'
+import { Folder, List, PencilRuler, Plus, Save, ScanSearch, Trash2 } from 'lucide-react'
 import { DataGrid } from './DataGrid'
+import { ToolbarPlusIcon } from './ToolbarPlusIcon'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { PlayFieldView } from './PlayFieldView'
@@ -406,11 +407,11 @@ export function PracticeScriptPlayGrid({
           toolbarContent={canEdit ? (
             <div className="data-grid-toolbar-actions">
               <button type="button" className="primary-button practice-script-add-play" disabled={busy || saving} onClick={() => addDraft()}>
-                <Plus size={16} aria-hidden="true" />New Scout Play
+                <ToolbarPlusIcon icon={ScanSearch} />New Scout Play
               </button>
               {onNewGrouping && (
                 <button type="button" className="primary-button practice-script-add-grouping" disabled={busy || saving} onClick={onNewGrouping}>
-                  <FolderPlus size={16} aria-hidden="true" />New Scout Grouping
+                  <ToolbarPlusIcon icon={Folder} />New Scout Grouping
                 </button>
               )}
             </div>

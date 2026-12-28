@@ -9,6 +9,7 @@ import { getCategoryBadgeStyle } from '../utils/categoryBadge'
 import { EVENT_TYPE_ICONS } from '../utils/scheduleEventIcons'
 import { ScheduleEventDialog } from './TeamSchedule'
 import { PracticeSheet } from './PracticeSheet'
+import { ToolbarPlusIcon } from './ToolbarPlusIcon'
 import { GAME_PLAN_CARD_TYPES, GAME_UNITS, buildGamePlanCards, gamePreparation, generatedPracticeScriptPayload, linkableGamePlanActivities, linkedPracticeEventIds, moveGamePlanCard, playEntryCount, reorderGamePlanCards } from '../utils/gamePlanWorkspace'
 import { findPlayTemplate } from '../utils/formations'
 import { scoutingTendencyRows, scoutingTemplatesForUnit } from '../utils/scoutingTemplates'
@@ -88,7 +89,6 @@ export function GamePlanCardBoard({
   readOnly,
   busy,
   canCreate,
-  onAddInstall,
   onAddScript,
   onNewReport,
   canNewReport,
@@ -158,11 +158,10 @@ export function GamePlanCardBoard({
       <div className="data-grid-toolbar gp-summary-toolbar">
         <div className="gp-summary-toolbar-content">
           <div className="data-grid-toolbar-actions gp-quick-actions">
-            {!readOnly && <>
-              <button type="button" className="primary-button" onClick={onAddInstall} disabled={busy || !canCreate} title={!canCreate ? 'Playbook limit reached' : undefined}><Plus size={16} aria-hidden="true" />Install</button>
-              <button type="button" className="primary-button" onClick={onAddScript} disabled={busy || !canCreate} title={!canCreate ? 'Playbook limit reached' : undefined}><Plus size={16} aria-hidden="true" />Practice Script</button>
-            </>}
-            {canNewReport && <button type="button" className="primary-button" onClick={onNewReport} disabled={busy}><Plus size={16} aria-hidden="true" />Scouting Report</button>}
+            {!readOnly && (
+              <button type="button" className="primary-button" onClick={onAddScript} disabled={busy || !canCreate} title={!canCreate ? 'Playbook limit reached' : undefined}><ToolbarPlusIcon icon={ClipboardList} />Practice Script</button>
+            )}
+            {canNewReport && <button type="button" className="primary-button" onClick={onNewReport} disabled={busy}><ToolbarPlusIcon icon={ScanSearch} />Scouting Report</button>}
           </div>
           <div className="schedule-view-switch gp-type-filter" role="group" aria-label="Filter by card type">
             {GAME_PLAN_CARD_TYPES.map((option) => (
@@ -182,7 +181,7 @@ export function GamePlanCardBoard({
 
       <div className="gp-card-board-wrap">
         {!cards.length ? (
-          <p className="gp-empty gp-board-empty">No Game Plan cards yet. Create an Install, Practice Script, or Scouting Report above.</p>
+          <p className="gp-empty gp-board-empty">No Game Plan cards yet. Create a Practice Script or Scouting Report above, or attach an Install from Playbooks.</p>
         ) : !visibleCards.length ? (
           <p className="gp-empty gp-board-empty">No cards match the selected filters.</p>
         ) : (
@@ -584,7 +583,7 @@ export function GamePlanWorkspace({
       ? (currentIds.includes(eventId) ? currentIds : [...currentIds, eventId])
       : currentIds.filter((id) => id !== eventId)
     if (nextPracticeEventIds.length === currentIds.length && linked === currentIds.includes(eventId)) return
-    mutate(() => api.updatePlaybook(item.id, { practiceEventIds: nextPracticeEventIds, gamePlanId: game.id }))
+    mutate(() => api.updatePlaybook(item.id, { practiceEventIds: nextPracticeEventIds }))
   }
 
   // Drill into a card using the existing breadcrumb navigation.
@@ -669,7 +668,6 @@ export function GamePlanWorkspace({
         readOnly={readOnly}
         busy={busy}
         canCreate={canCreate}
-        onAddInstall={() => addItem('installs')}
         onAddScript={() => addItem('scout')}
         onNewReport={() => setReportUnit(selectedUnit)}
         canNewReport={Boolean(onNewReport)}

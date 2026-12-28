@@ -11,6 +11,7 @@ import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { DuplicateItemDialog } from './DuplicateItemDialog'
 import { DialogCloseButton } from './DialogCloseButton'
 import { DataGrid } from './DataGrid'
+import { ToolbarPlusIcon } from './ToolbarPlusIcon'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { PracticeSheet } from './PracticeSheet'
@@ -617,7 +618,7 @@ export function TeamSchedule({
     <main className="team-schedule">
       <header className="schedule-toolbar">
         <div className="schedule-subtoolbar-actions">
-          <button type="button" className="primary-button" disabled={!canEdit} onClick={() => setDialog({ date: dateKey(calendarDate) })}><Plus size={18} /> New Event</button>
+          <button type="button" className="primary-button" disabled={!canEdit} onClick={() => setDialog({ date: dateKey(calendarDate) })}><ToolbarPlusIcon icon={CalendarDays} />New Event</button>
           <label className="schedule-jump-picker" htmlFor="jump-to-date"><span>Jump to</span><input className="date-picker" id="jump-to-date" aria-label="Jump to date" type="date" value={dateKey(calendarDate)} onChange={(event) => { if (event.target.value) setCalendarDate(parseDate(event.target.value)) }} /></label>
         </div>
         <div className="schedule-toolbar-controls">
