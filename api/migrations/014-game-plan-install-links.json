@@ -1,0 +1,10 @@
+{
+  "version": 14,
+  "provider": "azure-cosmos-nosql",
+  "description": "Supports explicit, independent links between Game Plans and Installs.",
+  "fields": {
+    "gamePlans.installPlaybookIds": "Optional array of unique playbooks IDs for Installs in the same workspace; an empty array explicitly links no Installs"
+  },
+  "legacyCompatibility": "No bulk rewrite is required. When the array is absent, membership is inferred from existing game and practice links. The first edit saves the currently visible links as an explicit list.",
+  "lifecycle": "Linking or unlinking a Game Plan does not modify an Install or its Practice links. Deleted Install IDs are ignored and are removed from the list when it is next edited."
+}

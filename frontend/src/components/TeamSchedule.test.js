@@ -13,6 +13,387 @@ import { JSDOM } from 'jsdom'
 import { ScheduleView, defaultRelatedGameId, duplicateScheduleEventPayload, practiceGamePlans, practiceGamePlanRange, scheduleMonths, schedulePeriod, scheduleLoadPeriod, shiftScheduleDate, buildCalendarDays } from '../utils/scheduleCalendar.js'
 import { buildGamePlanCards, gamePreparation, generatedPracticeScriptPayload, linkableGamePlanActivities, moveGamePlanCard, nextPreparationActivity, reorderGamePlanCards, scoutPlayName } from '../utils/gamePlanWorkspace.js'
 
+test('game overview links and unlinks installs independently of practices', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  const game = { id: 'game', name: 'Falcons' }
+  const practice = { id: 'p1', name: 'Practice', eventType: 'Practice', eventDate: '2026-10-13', gamePlanIds: ['game', 'other-game'] }
+  const books = [
+    { id: 'existing', name: 'Existing Install', gameCardId: 'offense-installs', category: 'Offense', practiceEventIds: ['p1'] },
+    { id: 'camp', name: 'Camp Install', gameCardId: 'defense-installs', category: 'Defense', practiceEventIds: ['camp-practice'] },
+    { id: 'other', name: 'Other Game Install', gameCardId: 'offense-installs', category: 'Offense', gamePlanId: 'other-game' },
+    { id: 'archived', name: 'Archived Install', gameCardId: 'offense-installs', recordStatus: 'Archived' },
+    { id: 'book', name: 'Playbook', category: 'Offense' },
+  ]
+  const gameUpdates = []
+  const playbookUpdates = []
+  const api = {
+    listPlaybooks: async () => ({ items: books }),
+    listScoutPlays: async () => ({ items: [] }),
+    listScheduleEvents: async () => ({ items: [practice] }),
+    getGamePlan: async () => ({ ...game }),
+    updateGamePlan: async (_, payload) => { gameUpdates.push(payload); Object.assign(game, payload); return { ...game } },
+    updatePlaybook: async (...args) => { playbookUpdates.push(args) },
+  }
+  try {
+    const { GamePlanWorkspace } = await server.ssrLoadModule('/src/components/GamePlanWorkspace.jsx')
+    const props = { api, game, cards: [], onOpen: () => {}, onSlideshow: () => {}, onOpenReport: () => {} }
+    await act(async () => root.render(createElement(GamePlanWorkspace, props)))
+    const sidebar = document.querySelector('.gp-installs-section')
+    assert.ok(sidebar.textContent.includes('Existing Install'))
+    const linkInstallButton = [...sidebar.querySelectorAll('button')].find((button) => button.textContent.includes('Link Install'))
+    await act(async () => linkInstallButton.click())
+    let dialog = document.querySelector('[role="dialog"][aria-labelledby="link-game-plan-install-title"]')
+    assert.ok(dialog)
+    assert.ok(dialog.contains(document.activeElement))
+    assert.equal(dialog.querySelector('button[type="submit"]').disabled, true)
+    await act(async () => document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    assert.equal(document.querySelector('[aria-labelledby="link-game-plan-install-title"]'), null)
+    assert.equal(document.activeElement, linkInstallButton)
+    await act(async () => linkInstallButton.click())
+    dialog = document.querySelector('[role="dialog"][aria-labelledby="link-game-plan-install-title"]')
+    const options = [...dialog.querySelectorAll('.practice-sheet-attachment-option')]
+    assert.deepEqual(options.map((option) => option.querySelector('strong').textContent), ['Camp Install', 'Other Game Install'])
+    for (const option of options) await act(async () => option.querySelector('input').click())
+    await act(async () => dialog.querySelector('button[type="submit"]').click())
+    assert.deepEqual(gameUpdates[0], { installPlaybookIds: ['existing', 'camp', 'other'] })
+    assert.ok(sidebar.textContent.includes('Camp Install'))
+    assert.ok(sidebar.textContent.includes('Other Game Install'))
+    await act(async () => root.render(createElement(GamePlanWorkspace, { ...props, reloadToken: 1 })))
+    assert.ok(sidebar.textContent.includes('Camp Install'))
+    await act(async () => linkInstallButton.click())
+    const emptyDialog = document.querySelector('[aria-labelledby="link-game-plan-install-title"]')
+    assert.ok(emptyDialog.textContent.includes('No unlinked installs are available.'))
+    assert.equal(emptyDialog.querySelector('button[type="submit"]').disabled, true)
+    await act(async () => [...emptyDialog.querySelectorAll('button')].find((button) => button.textContent === 'Cancel').click())
+    await act(async () => sidebar.querySelector('[aria-label="Actions for Existing Install"]').click())
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Unlink from Game')).click())
+    assert.deepEqual(gameUpdates[1], { installPlaybookIds: ['camp', 'other'] })
+    assert.ok(!sidebar.textContent.includes('Existing Install'))
+    assert.deepEqual(books[0].practiceEventIds, ['p1'])
+    assert.deepEqual(playbookUpdates, [])
+    await act(async () => root.render(createElement(GamePlanWorkspace, { ...props, reloadToken: 2 })))
+    assert.ok(!sidebar.textContent.includes('Existing Install'))
+    assert.ok(gamePreparation('other-game', books, [practice], []).installs.some((item) => item.id === 'existing'))
+    await act(async () => root.render(createElement(GamePlanWorkspace, { ...props, readOnly: true, reloadToken: 2 })))
+    assert.ok(![...sidebar.querySelectorAll('button')].some((button) => button.textContent.includes('Link Install')))
+    await act(async () => sidebar.querySelector('[aria-label="Actions for Camp Install"]').click())
+    assert.ok(![...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent.includes('Unlink from Game')))
+    const { ErrorDialogProvider } = await server.ssrLoadModule('/src/components/ErrorDialog.jsx')
+    api.updateGamePlan = async () => { throw new Error('Unable to save install links') }
+    await act(async () => root.render(createElement(ErrorDialogProvider, null, createElement(GamePlanWorkspace, props))))
+    await act(async () => [...document.querySelectorAll('.gp-installs-section button')].find((button) => button.textContent.includes('Link Install')).click())
+    const retryDialog = document.querySelector('[aria-labelledby="link-game-plan-install-title"]')
+    await act(async () => retryDialog.querySelector('input').click())
+    await act(async () => retryDialog.querySelector('button[type="submit"]').click())
+    assert.ok(document.querySelector('[role="alertdialog"]').textContent.includes('Unable to save install links'))
+    assert.ok(retryDialog.querySelector('input').checked)
+    assert.deepEqual(game.installPlaybookIds, ['camp', 'other'])
+    await act(async () => [...document.querySelectorAll('[role="alertdialog"] button')].find((button) => button.textContent === 'OK').click())
+    await act(async () => [...retryDialog.querySelectorAll('button')].find((button) => button.textContent === 'Cancel').click())
+    api.getGamePlan = async () => { throw new Error('Unable to load current game') }
+    await act(async () => root.render(createElement(ErrorDialogProvider, null, createElement(GamePlanWorkspace, { ...props, key: 'load-failure' }))))
+    assert.ok(document.querySelector('[role="alertdialog"]').textContent.includes('Unable to load current game'))
+    assert.equal(document.querySelector('.gp-installs-section'), null)
+    assert.equal(gameUpdates.length, 2)
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.MutationObserver
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
+
+test('game overview keeps installs in the sidebar with their actions and practice links', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  const updates = []
+  const links = []
+  const opened = []
+  const openedReports = []
+  const game = { id: 'game', name: 'Falcons', cardOrder: ['installs:i1', 'scoutingReports:r1', 'installs:i2', 'scoutingReports:r2'] }
+  const practices = [
+    { id: 'p1', name: 'Tuesday Practice', eventType: 'Practice', eventDate: '2026-10-13', gamePlanIds: [game.id] },
+    { id: 'p2', name: 'Wednesday Practice', eventType: 'Practice', eventDate: '2026-10-14', gamePlanIds: [game.id] },
+  ]
+  const installs = [
+    { id: 'i1', name: 'Base Install', gameCardId: 'offense-installs', category: 'Offense', practiceEventIds: ['p1'] },
+    { id: 'i2', name: 'Pressure Install', gameCardId: 'defense-installs', category: 'Defense', practiceEventIds: ['p1'] },
+  ]
+  const reports = [
+    { id: 'r1', name: 'Offense Report', unit: 'Offense', scoutingTendencies: [
+      { id: 't1', tendency: 'Trips Right', notes: 'Run strength\nWatch motion' },
+      { id: 't2', tendency: 42, notes: 'Notes only' },
+      { id: 'empty', tendency: ' ', notes: '' },
+    ] },
+    { id: 'r2', name: 'Defense Report', unit: 'Defense' },
+  ]
+  const api = {
+    listPlaybooks: async () => ({ items: installs }),
+    listScoutPlays: async () => ({ items: reports }),
+    listScheduleEvents: async () => ({ items: practices }),
+    getGamePlan: async () => game,
+    updateGamePlan: async (_, payload) => { updates.push(payload) },
+    updatePlaybook: async (id, payload) => { links.push({ id, payload }) },
+  }
+  try {
+    const { GamePlanWorkspace, GamePlanCardBoard } = await server.ssrLoadModule('/src/components/GamePlanWorkspace.jsx')
+    const workspaceProps = {
+      api, game, cards: [{ id: 'offense-installs' }, { id: 'defense-installs' }],
+      onOpen: (_, item) => opened.push(item.id), onOpenReport: (item) => openedReports.push(item.id), reportActions: () => [],
+    }
+    await act(async () => root.render(createElement(GamePlanWorkspace, workspaceProps)))
+    const summary = document.querySelector('.gp-summary-section')
+    const sidebar = document.querySelector('.gp-overview-sidebar')
+    assert.ok(summary.textContent.includes('Offense Report'))
+    assert.equal(summary.querySelector('.gp-item-type-scoutingReports'), null)
+    const reportGrip = summary.querySelector('[aria-label="Scouting Report: Offense Report"].is-draggable .gp-item-card-grip')
+    assert.ok(reportGrip)
+    assert.ok(summary.querySelector('[aria-label="Scouting Report: Offense Report"] .gp-event-icon .lucide-scan-search'))
+    assert.ok(summary.querySelector('[aria-label="Scouting Report: Offense Report"] .gp-item-card-footer .gp-item-card-badges .category-badge'))
+    const reportTendencies = summary.querySelector('[aria-label="Scouting Report: Offense Report"] .gp-card-tendencies')
+    assert.ok(reportTendencies.textContent.includes('Trips Right'))
+    assert.ok(reportTendencies.textContent.includes('Run strength\nWatch motion'))
+    assert.ok(reportTendencies.textContent.includes('Notes only'))
+    assert.equal(reportTendencies.querySelectorAll('li').length, 2)
+    assert.equal(summary.querySelector('[aria-label="Scouting Report: Defense Report"] .gp-card-tendencies'), null)
+    assert.ok(!summary.textContent.includes('Base Install'))
+    assert.ok(sidebar.querySelector('.gp-installs-section').textContent.includes('Base Install'))
+    assert.equal(sidebar.querySelector('.gp-item-type-installs'), null)
+    assert.ok(sidebar.querySelector('[aria-label="Install: Base Install"] .gp-event-icon .lucide-book-open-check'))
+    assert.ok(sidebar.querySelector('[aria-label="Install: Base Install"] .gp-item-card-footer .gp-item-card-badges .category-badge'))
+    assert.ok(sidebar.querySelector('[aria-label="Install: Base Install"] .gp-item-card-header .gp-item-card-title'))
+    const installGrip = sidebar.querySelector('[aria-label="Install: Base Install"].is-draggable .gp-item-card-grip')
+    assert.ok(installGrip)
+    assert.ok(!sidebar.querySelector('.gp-installs-section').textContent.includes('Offense Report'))
+    assert.ok(sidebar.textContent.includes('Tuesday Practice'))
+    assert.ok(sidebar.querySelector('.gp-schedule-event.schedule-event-practice .lucide-sport-shoe'))
+    assert.equal(document.querySelector('.gp-item-card-open'), null)
+    await act(async () => reportGrip.click())
+    assert.deepEqual(openedReports, [])
+    await act(async () => summary.querySelector('[aria-label="Scouting Report: Offense Report"]').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    assert.deepEqual(openedReports, ['r1'])
+    await act(async () => installGrip.click())
+    assert.deepEqual(opened, [])
+    await act(async () => sidebar.querySelector('[aria-label="Install: Base Install"]').click())
+    assert.deepEqual(opened, ['i1'])
+    await act(async () => sidebar.querySelector('[aria-label="Actions for Base Install"]').click())
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Move Later')).click())
+    assert.deepEqual(updates[0].cardOrder, ['installs:i2', 'scoutingReports:r1', 'installs:i1', 'scoutingReports:r2'])
+    const reportDrag = new dom.window.Event('dragstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(reportDrag, 'dataTransfer', { value: { setData: () => {} } })
+    await act(async () => reportGrip.dispatchEvent(reportDrag))
+    await act(async () => summary.querySelector('[aria-label="Scouting Report: Defense Report"]').dispatchEvent(new dom.window.Event('drop', { bubbles: true, cancelable: true })))
+    assert.deepEqual(updates[1].cardOrder, ['installs:i2', 'scoutingReports:r2', 'installs:i1', 'scoutingReports:r1'])
+    assert.equal(sidebar.querySelector('.gp-item-link-button'), null)
+    await act(async () => sidebar.querySelector('[aria-label="Actions for Base Install"]').click())
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Link Event')).click())
+    const linkDialog = document.querySelector('[role="dialog"][aria-label="Link Base Install to practice"]')
+    assert.ok(linkDialog)
+    assert.ok(linkDialog.contains(document.activeElement))
+    const practiceOption = [...linkDialog.querySelectorAll('.gp-item-link-option')].find((option) => option.textContent.includes('Wednesday Practice'))
+    await act(async () => practiceOption.querySelector('input').click())
+    assert.deepEqual(links[0], { id: 'i1', payload: { practiceEventIds: ['p1', 'p2'] } })
+    await act(async () => document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    assert.equal(document.querySelector('[aria-label="Link Base Install to practice"]'), null)
+    assert.equal(document.activeElement.getAttribute('aria-label'), 'Actions for Base Install')
+    await act(async () => [...summary.querySelectorAll('.category-filter-badge')].find((button) => button.textContent === 'Defense').click())
+    assert.ok(!summary.textContent.includes('Offense Report'))
+    assert.ok(summary.textContent.includes('Defense Report'))
+    assert.ok(sidebar.textContent.includes('Base Install'))
+    api.listPlaybooks = async () => ({ items: [installs[0]] })
+    await act(async () => root.render(createElement(GamePlanWorkspace, { ...workspaceProps, reloadToken: 1 })))
+    const installCard = sidebar.querySelector('[aria-label="Install: Base Install"]')
+    assert.equal(installCard.draggable, true)
+    const dragStart = new dom.window.Event('dragstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(dragStart, 'dataTransfer', { value: { setData: () => {} } })
+    await act(async () => installCard.querySelector('.gp-item-card-grip').dispatchEvent(dragStart))
+    const practiceCard = [...sidebar.querySelectorAll('.gp-schedule-event')].find((item) => item.textContent.includes('Wednesday Practice'))
+    await act(async () => practiceCard.dispatchEvent(new dom.window.Event('drop', { bubbles: true, cancelable: true })))
+    assert.deepEqual(links[1], { id: 'i1', payload: { practiceEventIds: ['p1', 'p2'] } })
+    await act(async () => root.render(createElement(GamePlanWorkspace, { ...workspaceProps, readOnly: true, reloadToken: 1 })))
+    assert.equal(sidebar.querySelector('[aria-label="Install: Base Install"] .gp-item-card-grip'), null)
+    assert.equal(sidebar.querySelector('[aria-label="Install: Base Install"].is-draggable'), null)
+    assert.equal(summary.querySelector('.gp-item-card-grip'), null)
+    assert.equal(summary.querySelector('.gp-item-card.is-draggable'), null)
+    await act(async () => sidebar.querySelector('[aria-label="Actions for Base Install"]').click())
+    assert.ok(![...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent.includes('Link Event')))
+    let openLinkEvents = 0
+    const standaloneInstall = { ...installs[0], gamePlanGroup: 'installs', cardKey: 'installs:i1', unit: 'Offense', linkedEventIds: [] }
+    await act(async () => root.render(createElement(GamePlanCardBoard, {
+      group: 'installs', cards: [standaloneInstall], visibleCards: [standaloneInstall], practices: [], eventsById: new Map(),
+      cardActions: () => [{ key: 'open', label: 'Open', onClick: () => {} }], onOpenLinkEvents: () => { openLinkEvents += 1 },
+    })))
+    await act(async () => document.querySelector('[aria-label="Actions for Base Install"]').click())
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Link Event')).click())
+    assert.equal(openLinkEvents, 1)
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.MutationObserver
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
+
+test('practice script breadcrumb restores through its practice and returns to the sheet', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.sessionStorage = dom.window.sessionStorage
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.scrollTo = () => {}
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  const practice = { id: 'practice-1', name: 'Tuesday Practice', eventType: 'Practice', eventDate: '2026-10-13', gamePlanIds: ['game-1'], practiceSheet: { periods: [] } }
+  const script = { id: 'script-1', name: 'Team Script', gameCardId: 'offense-scout', category: 'Offense', practiceEventIds: [practice.id] }
+  const game = { id: 'game-1', name: 'Falcons', gameDate: '2026-10-16' }
+  const api = new Proxy({
+    getPlaybook: async () => script,
+    getGamePlan: async () => game,
+    getScheduleEvent: async () => practice,
+    listPlaybooks: async () => ({ items: [script] }),
+    listScheduleEvents: async () => ({ items: [practice] }),
+    search: async () => ({ items: [{ ...script, entityType: 'playbooks', type: 'Practice Script' }] }),
+    breadcrumbCache: { subscribe: () => () => {}, getSnapshot: () => 0, setOwner: () => {} },
+  }, { get: (target, key) => key in target ? target[key] : async () => ({ items: [] }) })
+  api.breadcrumbs = api
+  sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
+    view: 'teamSchedule', parent: null, practice: { id: practice.id, name: practice.name, source: 'schedule' },
+    gameCardId: script.gameCardId, cardPlaybookId: script.id,
+  }))
+  try {
+    const { WorkspaceApp } = await server.ssrLoadModule('/src/App.jsx')
+    const workspaceProps = {
+      authUser: { userId: 'coach', name: 'Coach', preferences: {} },
+      workspace: { id: 'workspace-1', name: 'Team', kind: 'individual', capabilities: { edit: true }, subscription: { kind: 'individual' }, usage: {}, limits: {} },
+      api, requestLeave: (action) => action(), onGuardChange: () => {}, onWorkspaceUpdated: () => {},
+    }
+    await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
+    const breadcrumbs = document.querySelector('.responsive-breadcrumbs') || document.querySelector('nav[aria-label="Breadcrumb"]')
+    assert.ok(breadcrumbs)
+    assert.match(breadcrumbs.textContent, /Team Schedule.*Tuesday Practice.*Team Script/)
+    const practiceButton = [...breadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Tuesday Practice'))
+    assert.ok(practiceButton)
+    await act(async () => practiceButton.click())
+    assert.ok(!breadcrumbs.textContent.includes('Team Script'))
+    assert.ok(document.querySelector('.practice-sheet'))
+    await act(async () => document.querySelector('button[title="Open Practice Script: Team Script"]').click())
+    assert.match(breadcrumbs.textContent, /Team Schedule.*Tuesday Practice.*Team Script/)
+    await act(async () => root.render(null))
+    sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
+      view: 'teamSchedule', parent: { kind: 'gamePlan', id: game.id },
+      practice: { id: practice.id, name: practice.name, source: 'game' },
+      gameCardId: script.gameCardId, cardPlaybookId: script.id,
+    }))
+    await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
+    const gameBreadcrumbs = document.querySelector('nav[aria-label="Breadcrumb"]')
+    assert.match(gameBreadcrumbs.textContent, /Team Schedule.*Falcons.*Tuesday Practice.*Team Script/)
+    await act(async () => [...gameBreadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Tuesday Practice')).click())
+    assert.ok(!gameBreadcrumbs.textContent.includes('Team Script'))
+    assert.ok(document.querySelector('.practice-sheet'))
+    const search = document.querySelector('input[aria-label="Global search"]')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(search, 'Team Script')
+      search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)) })
+    await act(async () => document.querySelector('.global-search-results tbody tr').click())
+    assert.match(gameBreadcrumbs.textContent, /Team Schedule.*Tuesday Practice.*Team Script/)
+    assert.ok(!gameBreadcrumbs.textContent.includes('Falcons'))
+    const install = { id: 'install-1', name: 'Unlinked Install', gameCardId: 'offense-installs', category: 'Offense', gamePlanId: game.id, practiceEventIds: [practice.id] }
+    api.getPlaybook = async () => install
+    api.getGamePlan = async () => { throw new Error('Unlinked install must not open the old game') }
+    api.search = async () => ({ items: [{ ...install, entityType: 'playbooks', type: 'Install', gamePlanContexts: [] }] })
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(search, 'Unlinked Install')
+      search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)) })
+    await act(async () => document.querySelector('.global-search-results tbody tr').click())
+    assert.match(gameBreadcrumbs.textContent, /Playbooks.*Unlinked Install/)
+    assert.ok(!gameBreadcrumbs.textContent.includes('Falcons'))
+    await act(async () => root.render(null))
+    sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
+      view: 'teamSchedule', parent: null, practice: { id: practice.id, name: practice.name, source: 'schedule' },
+    }))
+    api.getGamePlan = async () => ({ ...game, installPlaybookIds: [] })
+    api.listPlaybooks = async () => ({ items: [script, install] })
+    await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
+    await act(async () => document.querySelector('button[title="Open Install: Unlinked Install"]').click())
+    assert.match(document.querySelector('nav[aria-label="Breadcrumb"]').textContent, /Playbooks.*Unlinked Install/)
+    assert.ok(!document.querySelector('nav[aria-label="Breadcrumb"]').textContent.includes('Falcons'))
+    await act(async () => root.render(null))
+    sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
+      view: 'teamSchedule', parent: null, practice: { id: practice.id, name: practice.name, source: 'schedule' },
+    }))
+    api.getGamePlan = async () => { const error = new Error('Game not found'); error.status = 404; throw error }
+    await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
+    await act(async () => document.querySelector('button[title="Open Install: Unlinked Install"]').click())
+    assert.match(document.querySelector('nav[aria-label="Breadcrumb"]').textContent, /Playbooks.*Unlinked Install/)
+
+    await act(async () => root.render(null))
+    game.installPlaybookIds = [install.id]
+    const copies = []
+    api.getGamePlan = async () => ({ ...game })
+    api.listPlaybooks = async () => ({ items: [install, ...copies] })
+    api.createPlaybook = async (payload) => { const copy = { ...payload, id: 'install-copy' }; copies.push(copy); return copy }
+    api.updateGamePlan = async (_, payload) => { Object.assign(game, payload); return { ...game } }
+    sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({ view: 'teamSchedule', parent: { kind: 'gamePlan', id: game.id } }))
+    await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
+    await act(async () => document.querySelector('[aria-label="Actions for Unlinked Install"]').click())
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes('Duplicate')).click())
+    const duplicateDialog = document.querySelector('[role="dialog"][aria-labelledby="duplicate-item-title"]')
+    const duplicateName = duplicateDialog.querySelector('input')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(duplicateName, 'Copied Install')
+      duplicateName.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    await act(async () => duplicateDialog.querySelector('button[type="submit"]').click())
+    assert.deepEqual(game.installPlaybookIds, [install.id, 'install-copy'])
+    assert.ok(document.querySelector('.gp-installs-section').textContent.includes('Copied Install'))
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.sessionStorage
+    delete globalThis.MutationObserver
+    delete globalThis.getComputedStyle
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
+
 test('practice sheet cancel delegates unsaved changes to the shared guard', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window
@@ -32,7 +413,7 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
     members: async () => ({ items: [{ name: 'Coach Smith-Price' }, { name: 'Coach Heck' }, { name: 'Coach Heck' }] }),
     workspace: async () => ({ id: 'team', kind: 'team', name: 'Varsity Eagles' }),
     workspaceLogo: async () => new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], { type: 'image/svg+xml' }),
-    getScheduleEvent: async () => { loads += 1; return { name: 'Practice', startTime: '15:30', practiceSheet: { periods: [] } } },
+    getScheduleEvent: async () => { loads += 1; return { name: 'Practice', startTime: '15:30' } },
     updateScheduleEvent: async (_, payload) => { savedPayloads.push(payload); return { name: 'Practice', startTime: '15:30', practiceSheet: payload.practiceSheet } },
   }
 
@@ -134,7 +515,7 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
   }
 })
 
-test('game preparation uses explicit activity links and preserves unassigned legacy scripts', () => {
+test('game preparation counts only scripts linked to its practices', () => {
   const events = [
     { id: 'unlinked', eventType: 'Practice', eventDate: '2026-11-10', startTime: '15:00' },
     { id: 'practice', eventType: 'Practice', eventDate: '2026-11-11', startTime: '15:00', gamePlanIds: ['game'] },
@@ -151,8 +532,10 @@ test('game preparation uses explicit activity links and preserves unassigned leg
     { id: 'multi-practice', gameCardId: 'offense-scout', practiceEventIds: ['practice', 'practice-two'] },
   ]
   const prep = gamePreparation('game', books, events, [])
-  assert.deepEqual(prep.scripts.map((item) => item.id), ['legacy', 'shared', 'multi-practice'])
+  assert.deepEqual(prep.scripts.map((item) => item.id), ['shared', 'multi-practice'])
   assert.deepEqual(prep.installs.map((item) => item.id), ['install', 'shared-install'])
+  assert.deepEqual(gamePreparation('game', books, events, [], ['offseason-install']).installs.map((item) => item.id), ['offseason-install'])
+  assert.deepEqual(gamePreparation('game', books, events, [], []).installs, [])
   assert.equal(nextPreparationActivity(prep.activities, new Date('2026-11-11T12:00')).id, 'practice')
   assert.equal(nextPreparationActivity(prep.activities, new Date('2026-11-13T12:00')), null)
   const practice = { id: 'practice-id', name: 'Wednesday Practice', eventDate: '2026-11-11' }
@@ -300,12 +683,10 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
       ],
     }
     const builtCards = buildGamePlanCards(samplePrep, ['scoutingReports:rep-1', 'installs:inst-1'])
-    assert.deepEqual(builtCards.map((card) => card.cardKey), ['practiceScripts:scr-1', 'scoutingReports:rep-1', 'installs:inst-1'])
-    assert.deepEqual(reorderGamePlanCards(builtCards, 'installs:inst-1', 'practiceScripts:scr-1'), ['installs:inst-1', 'practiceScripts:scr-1', 'scoutingReports:rep-1'])
-    assert.deepEqual(moveGamePlanCard(builtCards, 'scoutingReports:rep-1', -1), ['scoutingReports:rep-1', 'practiceScripts:scr-1', 'installs:inst-1'])
-    const boardMarkup = renderToStaticMarkup(createElement(GamePlanCardBoard, {
-      cards: builtCards,
-      visibleCards: builtCards,
+    assert.deepEqual(builtCards.map((card) => card.cardKey), ['scoutingReports:rep-1', 'installs:inst-1'])
+    assert.deepEqual(reorderGamePlanCards(builtCards, 'installs:inst-1', 'scoutingReports:rep-1'), ['installs:inst-1', 'scoutingReports:rep-1'])
+    assert.deepEqual(moveGamePlanCard(builtCards, 'installs:inst-1', -1), ['installs:inst-1', 'scoutingReports:rep-1'])
+    const boardProps = {
       practices: [
         { id: 'prac-1', name: 'PRACTICE', eventDate: '2026-12-22', startTime: '15:30', eventType: 'Practice' },
         { id: 'prac-2', name: 'Pre-Game Walkthrough', eventDate: '2026-12-24', startTime: '15:30', eventType: 'Practice' },
@@ -331,20 +712,26 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
       onReorderCards: () => {},
       draggedCardKey: null,
       onDragCardChange: () => {},
-    }))
+    }
+    const reportCards = builtCards.filter((card) => card.gamePlanGroup === 'scoutingReports')
+    const installCards = builtCards.filter((card) => card.gamePlanGroup === 'installs')
+    const boardMarkup = renderToStaticMarkup(createElement(GamePlanCardBoard, { ...boardProps, cards: reportCards, visibleCards: reportCards }))
+    const installsMarkup = renderToStaticMarkup(createElement(GamePlanCardBoard, { ...boardProps, group: 'installs', cards: installCards, visibleCards: installCards }))
     assert.ok(boardMarkup.includes('class="data-grid-toolbar gp-summary-toolbar"'))
     assert.ok(!boardMarkup.includes('>Install</button>'))
-    assert.ok(boardMarkup.includes('>Practice Script</button>'))
+    assert.ok(!boardMarkup.includes('>Practice Script</button>'))
     assert.ok(boardMarkup.includes('class="primary-button"'))
-    assert.ok(boardMarkup.includes('class="schedule-view-switch gp-type-filter"'))
+    assert.ok(!boardMarkup.includes('class="schedule-view-switch gp-type-filter"'))
     assert.ok(boardMarkup.includes('class="gp-card-board"'))
-    assert.ok(boardMarkup.includes('Test Offense Install'))
-    assert.ok(boardMarkup.includes('4 play entries'))
-    assert.ok(boardMarkup.includes('9 play entries'))
+    assert.ok(!boardMarkup.includes('Test Offense Install'))
+    assert.ok(installsMarkup.includes('Test Offense Install'))
+    assert.ok(installsMarkup.includes('4 play entries'))
+    assert.ok(!installsMarkup.includes('Offense Scouting Report for Test'))
+    assert.ok(!boardMarkup.includes('9 play entries'))
     assert.ok(boardMarkup.includes('Pro Set vs 4-3 Over'))
     const expectedShortPracticeDate = new Date('2026-12-24T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    assert.ok(boardMarkup.includes(`${expectedShortPracticeDate} · Pre-Game Walkthrough`))
-    assert.ok(boardMarkup.includes('secondary-button gp-item-link-button'))
+    assert.ok(installsMarkup.includes(`${expectedShortPracticeDate} · Pre-Game Walkthrough`))
+    assert.ok(!installsMarkup.includes('gp-item-link-button'))
     assert.ok(boardMarkup.includes('class="row-actions-button"'))
     assert.ok(!boardMarkup.includes('gp-summary-grid'))
     assert.ok(!boardMarkup.includes('gp-tabs'))
@@ -464,12 +851,16 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     const eventsByDate = new Map([['2026-01-15', [
       { id: 'practice', kind: 'event', eventType: 'Practice', name: 'Practice <test>', startTime: '16:30', notes: 'Bring indoor shoes' },
       { id: 'film-review', kind: 'event', eventType: 'Film Review', name: 'Film Review', notes: 'Review red-zone coverage' },
+      { id: 'meal', kind: 'event', eventType: 'Team Meal', name: 'Team Dinner' },
       { id: 'other', kind: 'event', eventType: 'Other', name: 'Team Activity', notes: 'Bring equipment' },
       { id: 'game', kind: 'game', eventType: 'Game', opponent: 'Northern York', name: 'Game vs. Northern York', startTime: '19:00', location: 'North Gym', result: 'W 37-12' },
     ]]])
     const month = renderToStaticMarkup(createElement(MonthCalendar, { month: january, eventsByDate, showHeading: true, highlightCurrent: true, canEdit: true }))
     assert.ok(month.includes('schedule-centered-month'))
     assert.ok(month.includes('Practice &lt;test&gt;'))
+    assert.match(month, /schedule-event-practice[\s\S]*?lucide-sport-shoe[\s\S]*?Practice &lt;test&gt;/)
+    assert.match(month, /schedule-event-film-review[\s\S]*?lucide-video[\s\S]*?Film Review/)
+    assert.match(month, /schedule-event-team-meal[\s\S]*?lucide-utensils-crossed[\s\S]*?Team Dinner/)
     assert.match(month, /class="schedule-event-label"><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<span class="schedule-event-name">Practice &lt;test&gt;<\/span>/)
     assert.ok(month.includes('class="schedule-event-notes" title="Bring indoor shoes">Bring indoor shoes</span>'))
     assert.ok(month.includes('class="schedule-event-notes" title="Review red-zone coverage">Review red-zone coverage</span>'))
@@ -742,7 +1133,7 @@ test('practice sheet allows attaching off-season installs without a game plan', 
     listPlaybooks: async () => ({
       items: [
         { id: 'inst-offseason', name: 'Spring Base Install', category: 'Offense', gameCardId: 'offense-installs' },
-        { id: 'scr-other', name: 'Week 1 Script', category: 'Offense', gameCardId: 'offense-scout', gamePlanId: 'game-1' },
+        { id: 'scr-other', name: 'Week 1 Script', category: 'Offense', gameCardId: 'offense-scout', practiceEventIds: ['another-practice'] },
       ],
     }),
     updatePlaybook: async (id, payload) => {
@@ -758,8 +1149,9 @@ test('practice sheet allows attaching off-season installs without a game plan', 
     })))
     await act(async () => document.querySelector('.practice-sheet-attach-button').click())
     const options = [...document.querySelectorAll('.practice-sheet-attachment-option')].map((el) => el.textContent)
-    assert.equal(options.length, 1)
+    assert.equal(options.length, 2)
     assert.ok(options[0].includes('Spring Base Install'))
+    assert.ok(options[1].includes('Week 1 Script'))
     await act(async () => document.querySelector('.practice-sheet-attachment-option input').click())
     await act(async () => document.querySelector('.practice-sheet-attachment-dialog button[type="submit"]').click())
     assert.deepEqual(playbookUpdates, [{ id: 'inst-offseason', payload: { practiceEventIds: ['camp-1'] } }])
@@ -790,6 +1182,7 @@ test('practice sheet period Practice Script column links existing scripts and cr
   const savedSheets = []
   const openedScripts = []
   const playbookUpdates = []
+  const deletedPlaybooks = []
   let persistedEvent = {
     id: 'prac-1',
     name: 'Tuesday Practice',
@@ -805,8 +1198,8 @@ test('practice sheet period Practice Script column links existing scripts and cr
     },
   }
   const playbooks = [
-    { id: 'scr-linked', name: 'Linked Offense Script', category: 'Offense', gameCardId: 'offense-scout', gamePlanId: 'game-1', practiceEventIds: ['prac-1'] },
-    { id: 'scr-unlinked', name: 'Other Practice Script', category: 'Offense', gameCardId: 'offense-scout', gamePlanId: 'game-1', practiceEventIds: ['prac-other'] },
+    { id: 'scr-linked', name: 'Linked Offense Script', category: 'Offense', gameCardId: 'offense-scout', practiceEventIds: ['prac-1', 'prac-other'] },
+    { id: 'scr-unlinked', name: 'Other Practice Script', category: 'Offense', gameCardId: 'offense-scout', practiceEventIds: ['prac-other'] },
     { id: 'inst-linked', name: 'Linked Install', category: 'Offense', gameCardId: 'offense-installs', gamePlanId: 'game-1', practiceEventIds: ['prac-1'] },
   ]
   const api = {
@@ -829,6 +1222,7 @@ test('practice sheet period Practice Script column links existing scripts and cr
       playbookUpdates.push({ id, payload })
       return { id, ...payload }
     },
+    deletePlaybook: async (id) => { deletedPlaybooks.push(id) },
   }
 
   try {
@@ -837,6 +1231,7 @@ test('practice sheet period Practice Script column links existing scripts and cr
       api,
       eventId: 'prac-1',
       canEdit: true,
+      canDelete: true,
       onOpenScript: (script) => openedScripts.push(script),
     })))
 
@@ -882,7 +1277,6 @@ test('practice sheet period Practice Script column links existing scripts and cr
       name: '7 on 7 - Defense Script',
       category: 'Defense',
       year: 2026,
-      gamePlanId: 'game-1',
       gameCardId: 'defense-scout',
       practiceEventIds: ['prac-1'],
     })
@@ -895,24 +1289,104 @@ test('practice sheet period Practice Script column links existing scripts and cr
     assert.equal(savedSheets[0].periods[0].practiceScriptId, 'scr-linked')
     assert.equal(savedSheets[0].periods[1].practiceScriptId, 'scr-new-1')
 
-    // Re-mount PracticeSheet and verify persisted period scripts remain attached.
+    // Re-mount PracticeSheet and verify persisted period scripts remain attached without pre-filling 10 period rows.
     await act(async () => root.render(createElement(PracticeSheet, {
       api,
       eventId: 'prac-1',
       canEdit: true,
+      canDelete: true,
       onOpenScript: (script) => openedScripts.push(script),
     })))
+    assert.equal(document.querySelectorAll('.practice-period').length, 2)
     assert.equal(document.querySelector('select[aria-label="Practice Script for period 1"]').value, 'scr-linked')
     assert.equal(document.querySelector('select[aria-label="Practice Script for period 2"]').value, 'scr-new-1')
 
-    // Unattaching a script from the Practice clears its period link as well.
+    // Unattaching a script from the Practice clears its period link as well without pre-filling 10 period rows.
     await act(async () => document.querySelector('.practice-sheet-attach-button').click())
+    const newCheckbox = [...document.querySelectorAll('.practice-sheet-attachment-option')].find((el) => el.textContent.includes('7 on 7 - Defense Script')).querySelector('input')
+    assert.equal(newCheckbox.disabled, true)
     const linkedCheckbox = [...document.querySelectorAll('.practice-sheet-attachment-option')].find((el) => el.textContent.includes('Linked Offense Script')).querySelector('input')
     await act(async () => linkedCheckbox.click())
     await act(async () => document.querySelector('.practice-sheet-attachment-dialog button[type="submit"]').click())
-    assert.deepEqual(playbookUpdates, [{ id: 'scr-linked', payload: { practiceEventIds: [] } }])
+    assert.deepEqual(playbookUpdates, [{ id: 'scr-linked', payload: { practiceEventIds: ['prac-other'] } }])
+    assert.equal(document.querySelectorAll('.practice-period').length, 2)
     assert.equal(document.querySelector('select[aria-label="Practice Script for period 1"]').value, '')
     assert.equal(document.querySelector('select[aria-label="Practice Script for period 2"]').value, 'scr-new-1')
+    await act(async () => document.querySelector('.practice-sheet-attach-button').click())
+    await act(async () => document.querySelector('button[aria-label="Delete 7 on 7 - Defense Script"]').click())
+    await act(async () => document.querySelector('.delete-confirmation-panel .dialog-delete').click())
+    assert.deepEqual(deletedPlaybooks, ['scr-new-1'])
+    assert.equal(persistedEvent.practiceSheet.periods[1].practiceScriptId, '')
+    assert.ok(!document.querySelector('.practice-sheet-attachment-options').textContent.includes('7 on 7 - Defense Script'))
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.MutationObserver
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
+
+test('practice sheet defaults 10 period rows only on initial add and not when reopening', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  let persistedEvent = { id: 'prac-new', name: 'Wednesday Practice', eventType: 'Practice', startTime: '15:30' }
+  const api = {
+    members: async () => ({ items: [] }),
+    workspace: async () => ({ id: 'team', kind: 'team', name: 'Varsity Eagles' }),
+    workspaceLogo: async () => null,
+    getScheduleEvent: async () => persistedEvent,
+    updateScheduleEvent: async (_, payload) => {
+      persistedEvent = { ...persistedEvent, practiceSheet: payload.practiceSheet }
+      return persistedEvent
+    },
+  }
+
+  try {
+    const { PracticeSheet } = await server.ssrLoadModule('/src/components/PracticeSheet.jsx')
+
+    // Initial add of the practice sheet defaults 10 period rows.
+    await act(async () => root.render(createElement(PracticeSheet, {
+      key: 'open-1', api, eventId: 'prac-new', canEdit: true, playbooks: [],
+    })))
+    assert.equal(document.querySelectorAll('.practice-period-list .practice-period').length, 10)
+
+    // Save 1 populated period and reopen the practice sheet.
+    const minutesInput = document.querySelector('input[aria-label="Period 1 minutes"]')
+    const nameInput = document.querySelector('input[aria-label="Period 1 name"]')
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(minutesInput, '15')
+    await act(async () => minutesInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(nameInput, 'Stretch')
+    await act(async () => nameInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+    await act(async () => [...document.querySelectorAll('.practice-plan-controls button')].find((button) => button.textContent.includes('Save Sheet')).click())
+
+    await act(async () => root.render(createElement(PracticeSheet, {
+      key: 'open-2', api, eventId: 'prac-new', canEdit: true, playbooks: [],
+    })))
+    assert.equal(document.querySelectorAll('.practice-period-list .practice-period').length, 1)
+    assert.equal(document.querySelector('input[aria-label="Period 1 name"]').value, 'Stretch')
+
+    // Delete the saved period, save the empty sheet, and reopen without pre-filling 10 rows.
+    await act(async () => document.querySelector('button[aria-label="Delete period 1"]').click())
+    await act(async () => document.querySelector('[role="alertdialog"] .dialog-delete').click())
+    await act(async () => [...document.querySelectorAll('.practice-plan-controls button')].find((button) => button.textContent.includes('Save Sheet')).click())
+
+    await act(async () => root.render(createElement(PracticeSheet, {
+      key: 'open-3', api, eventId: 'prac-new', canEdit: true, playbooks: [],
+    })))
+    assert.equal(document.querySelectorAll('.practice-period-list .practice-period').length, 0)
+    assert.equal(document.querySelector('.practice-period-list .practice-sheet-empty')?.textContent, 'No periods added.')
   } finally {
     await act(async () => root.unmount())
     await server.close()

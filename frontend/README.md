@@ -345,6 +345,8 @@ Entra setup does not provision Azure application infrastructure or authorize dep
 	range requests and event/Game Plan linking.
 - Practice Sheets and Practice Scripts with period editing, play grids, print
 	preparation, game-result handling, and Team Meal event support.
+- Practice Scripts belong to one or more Practice events, including standalone
+	practices, and open through the Practice breadcrumb rather than a Game Plan.
 - Scouting tendency controls and alignments in the play designer, account-level
 	suggestion lists, and improved responsive toolbar/context-menu behavior.
 - Team logos in the private team-logos Blob container, including print title-page use.

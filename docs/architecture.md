@@ -95,6 +95,7 @@ flowchart TD
 - **Game Plans, Schedule, Search & Exports (`api/function_app.py`)**:
   - Routes under `/api/game-plans/**`, `/api/schedule-events/**`, `/api/search` (limit 100 across `gamePlans`, `playbooks`, `plays`, `scoutPlays`), and `/api/exports/**`.
   - Enforces Practice-to-GamePlan and Script/Install-to-Practice referential integrity and past-game score format validation (`W|L|T HH-LL`).
+  - Game Plans may explicitly link multiple Installs through `installPlaybookIds`; when absent, install membership is inferred from legacy game and practice links. Unlinking a game does not modify practice links.
 - **Accounts, RBAC, Quotas & Invitations (`api/accounts.py`, `api/bootstrap_product_owner.py`)**:
   - `owner` and `coach` roles (`ROLE_PERMISSIONS`), subscription edit/read/18-month retention gates, and last-Owner transfer protection (`/api/workspace/ownership/transfer`).
   - Usage quota tracking (`workspaceUsage` ledger) and seat limit (`TEAM_SEAT_LIMIT = 20`).

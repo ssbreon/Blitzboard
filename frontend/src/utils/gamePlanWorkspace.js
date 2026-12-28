@@ -7,7 +7,6 @@ export const GAME_UNITS = ['Offense', 'Defense', 'Special Teams']
 export const GAME_PLAN_CARD_TYPES = [
   { id: 'all', label: 'All' },
   { id: 'installs', label: 'Installs' },
-  { id: 'practiceScripts', label: 'Practice Scripts' },
   { id: 'scoutingReports', label: 'Scouting Reports' },
 ]
 
@@ -76,16 +75,18 @@ export function linkableGamePlanActivities(gameDate, events) {
 }
 
 /** Group a game's linked activities, installs, scripts, and scouting reports. */
-export function gamePreparation(gameId, books, events, reports) {
+export function gamePreparation(gameId, books, events, reports, installPlaybookIds) {
   const activities = events.filter((event) => event.gamePlanIds?.includes(gameId))
     .sort((left, right) => `${left.eventDate}T${left.startTime || '23:59'}`.localeCompare(`${right.eventDate}T${right.startTime || '23:59'}`))
   const practiceIds = new Set(activities.filter((event) => event.eventType === 'Practice').map((event) => event.id))
   return {
     activities,
-    installs: books.filter((book) => isInstallRecord(book) && (linkedPracticeEventIds(book).length
-      ? linkedPracticeEventIds(book).some((eventId) => practiceIds.has(eventId)) : book.gamePlanId === gameId)),
-    scripts: books.filter((book) => book.gameCardId?.endsWith('-scout') && (linkedPracticeEventIds(book).length
-      ? linkedPracticeEventIds(book).some((eventId) => practiceIds.has(eventId)) : book.gamePlanId === gameId)),
+    installs: books.filter((book) => isInstallRecord(book) && (Array.isArray(installPlaybookIds)
+      ? installPlaybookIds.includes(book.id)
+      : linkedPracticeEventIds(book).length
+        ? linkedPracticeEventIds(book).some((eventId) => practiceIds.has(eventId)) : book.gamePlanId === gameId)),
+    scripts: books.filter((book) => book.gameCardId?.endsWith('-scout')
+      && linkedPracticeEventIds(book).some((eventId) => practiceIds.has(eventId))),
     reports,
   }
 }
@@ -120,7 +121,7 @@ export function gamePlanCardKey(item) {
 }
 
 /** Flatten active installs, scripts, and scouting reports into ordered free-flow cards. */
-export function buildGamePlanCards({ installs = [], scripts = [], reports = [] }, savedOrder = [], defaultUnit = '') {
+export function buildGamePlanCards({ installs = [], reports = [] }, savedOrder = [], defaultUnit = '') {
   const active = (items, group) => items
     .filter((item) => item.recordStatus !== 'Archived')
     .map((item) => ({
@@ -133,7 +134,6 @@ export function buildGamePlanCards({ installs = [], scripts = [], reports = [] }
 
   const cards = [
     ...active(installs, 'installs'),
-    ...active(scripts, 'practiceScripts'),
     ...active(reports, 'scoutingReports'),
   ]
   if (!Array.isArray(savedOrder) || !savedOrder.length) return cards

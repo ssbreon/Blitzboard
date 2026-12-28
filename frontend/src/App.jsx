@@ -1349,7 +1349,7 @@ function BreadcrumbView({ active, children }) {
 }
 
 /** Coordinate workspace navigation, record workflows, and shared dialogs. */
-function WorkspaceApp({
+export function WorkspaceApp({
   authUser,
   workspace,
   api,
@@ -1372,7 +1372,7 @@ function WorkspaceApp({
   const [parentSettingsRequestId, setParentSettingsRequestId] = useState(null)
   const breadcrumbKey = `blitzboard:breadcrumb:${workspace.id}`
   const [storedBreadcrumb] = useState(() => readStoredBreadcrumb(breadcrumbKey))
-  const [restoring, setRestoring] = useState(Boolean(storedBreadcrumb?.parent?.id))
+  const [restoring, setRestoring] = useState(Boolean(storedBreadcrumb?.parent?.id || storedBreadcrumb?.cardPlaybookId))
   const [view, setView] = useState(ROOT_VIEWS.includes(storedBreadcrumb?.view) ? storedBreadcrumb.view : 'playbooks')
   const [scheduleDisplayMode, setScheduleDisplayMode] = useState('calendar')
   const [accountDialog, setAccountDialog] = useState(null)
@@ -1464,12 +1464,13 @@ function WorkspaceApp({
     await api.createPlaybook({
       name,
       category: card.unit,
-      year: Number(parent.year || new Date().getFullYear()),
-      gamePlanId: parent.id,
+      year: Number(parent?.year || newDialog.practiceEvent?.eventDate?.slice(0, 4) || new Date().getFullYear()),
+      ...(card.tab === 'installs' && { gamePlanId: parent.id }),
       gameCardId: card.id,
       ...(card.tab === 'scout' && { practiceEventIds: [practiceEventId] }),
     })
     setPlaybooksReloadToken((token) => token + 1)
+    if (card.tab === 'scout') setPracticeSheetRevisionToken((token) => token + 1)
     setNewDialog(null)
     onWorkspaceUpdated(await api.workspace())
   }
@@ -1488,7 +1489,7 @@ function WorkspaceApp({
       name,
       category: item.category,
       year: item.year,
-      gamePlanId: item.gamePlanId,
+      gamePlanId: isInstallRecord(item) ? parent?.id : item.gamePlanId,
       gameCardId: item.gameCardId,
       ...(Array.isArray(item.practiceEventIds)
         ? { practiceEventIds: [...item.practiceEventIds] }
@@ -1514,6 +1515,12 @@ function WorkspaceApp({
             textAnnotations: play.textAnnotations,
             zones: play.zones,
           })
+        }
+      }
+      if (card?.tab === 'installs' && parent?.kind === 'gamePlan') {
+        const game = await api.getGamePlan(parent.id)
+        if (Array.isArray(game.installPlaybookIds)) {
+          await api.updateGamePlan(parent.id, { installPlaybookIds: [...game.installPlaybookIds, duplicate.id] })
         }
       }
     } catch (failure) {
@@ -1592,7 +1599,7 @@ function WorkspaceApp({
 
   function handleOpenGameCardItem(card, item, present = false) {
     requestLeave(() => {
-      setPractice(null)
+      if (card?.tab !== 'scout') setPractice(null)
       setDesigner(null)
       setGamePlanUnit(card.unit)
       setGamePlanTab(card.tab === 'installs' ? 'installs' : 'practiceScripts')
@@ -1604,7 +1611,22 @@ function WorkspaceApp({
 
   async function handleOpenSchedulePracticeScript(script) {
     try {
-      const game = script.gamePlanId ? { ...await api.getGamePlan(script.gamePlanId), kind: 'gamePlan' } : null
+      if (script.gameCardId?.endsWith('-scout')) {
+        const card = GAME_CARD_VIEWS.find((item) => item.id === script.gameCardId)
+        requestLeave(() => {
+          setDesigner(null)
+          setSlideshow(false)
+          setGameCard(card)
+          setCardPlaybook({ ...script, kind: 'playbook' })
+        }, 'Open Practice Script')
+        return
+      }
+      const linkedGame = script.gamePlanId ? await api.getGamePlan(script.gamePlanId).catch((failure) => {
+        if (failure.status === 404) return null
+        throw failure
+      }) : null
+      const game = linkedGame && (!Array.isArray(linkedGame.installPlaybookIds) || linkedGame.installPlaybookIds.includes(script.id))
+        ? { ...linkedGame, kind: 'gamePlan' } : null
       const card = GAME_CARD_VIEWS.find((item) => item.id === script.gameCardId)
       const itemType = card?.tab === 'installs' ? 'Install' : 'Practice Script'
       requestLeave(() => {
@@ -1631,18 +1653,13 @@ function WorkspaceApp({
   async function handleCreateSchedulePracticeScript(practiceEventId) {
     try {
       const event = await api.getScheduleEvent(practiceEventId)
-      const gamePlanId = event.gamePlanIds?.[0]
-      if (!gamePlanId) throw new Error('Link this Practice to a Game Plan before adding a Practice Script.')
-      const game = { ...await api.getGamePlan(gamePlanId), kind: 'gamePlan' }
       const card = GAME_CARD_VIEWS.find((item) => item.unit === gamePlanUnit && item.tab === 'scout')
       requestLeave(() => {
-        setPractice({ id: event.id, name: event.name, source: 'game' })
-        setParent(game)
         setGameCard(null)
         setCardPlaybook(null)
         setDesigner(null)
         setSlideshow(false)
-        setNewDialog({ target: 'gameCardItem', card, practices: [event], practiceEventId: event.id })
+        setNewDialog({ target: 'gameCardItem', card, practices: [event], practiceEventId: event.id, practiceEvent: event })
       }, 'Add Practice Script')
     } catch (failure) {
       setStatusError({ ...failure, message: `Unable to add Practice Script: ${failure.message}` })
@@ -1989,19 +2006,24 @@ function WorkspaceApp({
         const collection = isReport || result.entityType === 'gamePlans'
           ? { ...await api.getGamePlan(isReport ? result.parentId : result.id), kind: 'gamePlan' }
           : { ...await api.getPlaybook(isPlay ? result.parentId : result.id), kind: 'playbook' }
-        const contextId = result.gamePlanContexts?.find((context) => context.id === parent?.id)?.id || result.gamePlanContexts?.[0]?.id || collection.gamePlanId
-        const card = collection.kind === 'playbook' && contextId
+        const isScript = collection.kind === 'playbook' && collection.gameCardId?.endsWith('-scout')
+        const scriptPracticeId = isScript ? linkedPracticeEventIds(collection)[0] : null
+        const scriptPractice = scriptPracticeId ? await api.getScheduleEvent(scriptPracticeId) : null
+        const contextId = Array.isArray(result.gamePlanContexts)
+          ? result.gamePlanContexts.find((context) => context.id === parent?.id)?.id || result.gamePlanContexts[0]?.id
+          : collection.gamePlanId
+        const card = collection.kind === 'playbook' && (contextId || scriptPractice)
           ? GAME_CARD_VIEWS.find((item) => item.id === collection.gameCardId)
           : null
-        const root = card ? { ...await api.getGamePlan(contextId), kind: 'gamePlan' } : collection
+        const root = scriptPractice ? null : card ? { ...await api.getGamePlan(contextId), kind: 'gamePlan' } : collection
         const row = isPlay ? await api.getPlay(collection.id, result.id)
           : isReport ? await api.getScoutPlay(collection.id, result.id) : null
         setAccountDialog(null)
-        setPractice(null)
+        setPractice(scriptPractice ? { id: scriptPractice.id, name: scriptPractice.name, source: 'schedule' } : null)
         setParentSettingsRequestId(null)
         setSlideshow(false)
         setDesigner(null)
-        setView(root.kind === 'gamePlan' ? 'teamSchedule' : 'playbooks')
+        setView(scriptPractice || root.kind === 'gamePlan' ? 'teamSchedule' : 'playbooks')
         setParent(root)
         setGameCard(card || null)
         setCardPlaybook(card ? collection : null)
@@ -2083,12 +2105,12 @@ function WorkspaceApp({
   const restoreBreadcrumb = useEffectEvent(async (isActive) => {
     const { parent: storedParent, gameCardId, cardPlaybookId, designer: storedDesigner } = storedBreadcrumb
     try {
-      const parentRecord = { ...(storedParent.kind === 'gamePlan' ? await api.getGamePlan(storedParent.id) : await api.getPlaybook(storedParent.id)), kind: storedParent.kind === 'gamePlan' ? 'gamePlan' : 'playbook' }
+      const parentRecord = storedParent ? { ...(storedParent.kind === 'gamePlan' ? await api.getGamePlan(storedParent.id) : await api.getPlaybook(storedParent.id)), kind: storedParent.kind === 'gamePlan' ? 'gamePlan' : 'playbook' } : null
       if (!isActive()) return
       setParent(parentRecord)
       let collection = parentRecord
       const card = GAME_CARD_VIEWS.find((item) => item.id === gameCardId)
-      if (parentRecord.kind === 'gamePlan' && card && cardPlaybookId) {
+      if (card && cardPlaybookId && (parentRecord?.kind === 'gamePlan' || storedBreadcrumb.practice?.source === 'schedule')) {
         collection = { ...(await api.getPlaybook(cardPlaybookId)), kind: 'playbook' }
         if (!isActive()) return
         setGameCard(card)
@@ -2111,7 +2133,7 @@ function WorkspaceApp({
 
   useEffect(() => {
     let active = true
-    if (storedBreadcrumb?.parent?.id) {
+    if (storedBreadcrumb?.parent?.id || storedBreadcrumb?.cardPlaybookId) {
       Promise.resolve().then(() => {
         if (active) return restoreBreadcrumb(() => active)
         return undefined
@@ -2232,11 +2254,11 @@ function WorkspaceApp({
                   setGameCard(null)
                   setCardPlaybook(null)
                   setPractice(null)
-                  setView(parent?.kind === 'playbook' ? 'playbooks' : 'teamSchedule')
-                }, parent?.kind === 'playbook' ? 'Leave playbook' : 'Return to Team Schedule')}
+                  setView(parent?.kind === 'playbook' && !practice ? 'playbooks' : 'teamSchedule')
+                }, parent?.kind === 'playbook' && !practice ? 'Leave playbook' : 'Return to Team Schedule')}
               >
-                <BreadcrumbLabel icon={parent?.kind === 'playbook' ? LibraryBig : CalendarDays}>
-                  {parent?.kind === 'playbook' ? 'Playbooks' : 'Team Schedule'}
+                <BreadcrumbLabel icon={parent?.kind === 'playbook' && !practice ? LibraryBig : CalendarDays}>
+                  {parent?.kind === 'playbook' && !practice ? 'Playbooks' : 'Team Schedule'}
                 </BreadcrumbLabel>
               </button>
             ) : (
@@ -2249,7 +2271,7 @@ function WorkspaceApp({
           </li>
           {parent && <li>
             {parent.kind === 'gamePlan' && practice?.source === 'game' ? (
-              <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setPractice(null) }, 'Return to Game Plan')}><BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel></button>
+              <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setPractice(null); setGameCard(null); setCardPlaybook(null) }, 'Return to Game Plan')}><BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel></button>
             ) : parent.kind === 'gamePlan' && gameCard ? (
               <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setGameCard(null); setCardPlaybook(null) }, 'Return to game cards')}>
                 <BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel>
@@ -2269,8 +2291,8 @@ function WorkspaceApp({
             )}
             {!slideshow && !practice && ((parent.kind === 'gamePlan' && !gameCard) || (parent.kind === 'playbook' && (!parent.gameCardId || isInstallRecord(parent)))) && <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />}
           </li>}
-          {practice && <li>{designer || slideshow
-            ? <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false) }, 'Return to Practice Sheet')}><BreadcrumbLabel icon={ClipboardList}>{practice.name || 'Practice Sheet'}</BreadcrumbLabel></button>
+          {practice && <li>{designer || slideshow || cardPlaybook
+            ? <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setGameCard(null); setCardPlaybook(null) }, 'Return to Practice Sheet')}><BreadcrumbLabel icon={ClipboardList}>{practice.name || 'Practice Sheet'}</BreadcrumbLabel></button>
             : <span aria-current="page"><BreadcrumbLabel icon={ClipboardList}>{practice.name || 'Practice Sheet'}</BreadcrumbLabel></span>}{!designer && !slideshow && !cardPlaybook && <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />}</li>}
           {cardPlaybook && <li>
             {designer || slideshow
@@ -2314,7 +2336,7 @@ function WorkspaceApp({
         <footer className="schedule-dialog-actions"><button type="button" className="secondary-button" onClick={() => setPracticeScoutRequest(null)}>Cancel</button><button type="submit" className="primary-button" disabled={!selectedPracticeScoutGameId}>Continue</button></footer>
       </form></div>}
       {groupingDialog && <GroupingDialog key={groupingDialog.grouping?.id || 'new-grouping'} grouping={groupingDialog.grouping} scoutGrouping={groupingDialog.scoutGrouping} onCancel={() => setGroupingDialog(null)} onSave={handleSaveGrouping} />}
-      {newDialog?.target === 'gameCardItem' && <GameCardItemDialog game={parent} card={newDialog.card} practices={newDialog.practices} initialPracticeEventId={newDialog.practiceEventId} initialName={gameCardItemDefaultName(parent, newDialog.card)} onCancel={() => setNewDialog(null)} onCreate={handleCreateGameCardItem} />}
+      {newDialog?.target === 'gameCardItem' && <GameCardItemDialog game={newDialog.practiceEvent || parent} card={newDialog.card} practices={newDialog.practices} initialPracticeEventId={newDialog.practiceEventId} initialName={gameCardItemDefaultName(newDialog.practiceEvent || parent, newDialog.card)} onCancel={() => setNewDialog(null)} onCreate={handleCreateGameCardItem} />}
       {showNewPlaybookDialog && (
         <NewCollectionDialog
           title="Add New Playbook"
@@ -2506,7 +2528,7 @@ function WorkspaceApp({
         </BreadcrumbView>
       )}
       {!restoring && (
-        <BreadcrumbView active={!parent}>
+        <BreadcrumbView active={!parent && !cardPlaybook && !designer && !slideshow}>
       {view === 'teamSchedule' && (
         <>
           {showFreePlanUpgrade && <FreePlanUpgradeBanner onUpgrade={() => setAccountDialog('billing')} area="teamSchedule" />}

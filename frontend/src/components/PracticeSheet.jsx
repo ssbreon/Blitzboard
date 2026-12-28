@@ -40,6 +40,7 @@ export function PracticeSheet({
   api,
   eventId,
   canEdit,
+  canDelete = false,
   canCreatePracticeScript = true,
   periodSuggestions = [],
   breadcrumbSettingsTarget,
@@ -67,6 +68,8 @@ export function PracticeSheet({
   const [menuOpen, setMenuOpen] = useState(false)
   const [activityToDelete, setActivityToDelete] = useState(null)
   const [periodToDelete, setPeriodToDelete] = useState(null)
+  const [scriptToDelete, setScriptToDelete] = useState(null)
+  const [deletedScriptIds, setDeletedScriptIds] = useState([])
   const menuRef = useRef(null)
   const periodListRef = useRef(null)
   const pendingPeriodScrollRef = useRef(null)
@@ -139,6 +142,7 @@ export function PracticeSheet({
       setEvent(result)
       setCreatedScripts([])
       onEventLoaded?.(result)
+      const isInitialPracticeSheet = !result.practiceSheet
       const practiceSheet = result.practiceSheet || { periods: [] }
       const hasEmptyGroups = practiceSheet.periods?.some((period) => period.activities?.some((activity) => !activity.group))
       const hasMissingGroupBreakdown = practiceSheet.periods?.some((period) => period.groupBreakdown !== 'Yes' && period.groupBreakdown !== 'No')
@@ -153,7 +157,7 @@ export function PracticeSheet({
         })),
       } : practiceSheet
       const basePeriods = normalizedSheet.periods || []
-      const displayPeriods = getCanEdit() ? expandPracticePeriods(basePeriods, result.startTime) : basePeriods
+      const displayPeriods = isInitialPracticeSheet && getCanEdit() ? expandPracticePeriods(basePeriods, result.startTime) : basePeriods
       setSheet({ ...normalizedSheet, periods: displayPeriods })
       setDirty(Boolean(getCanEdit() && shouldNormalize))
       setError(null)
@@ -369,10 +373,9 @@ export function PracticeSheet({
 
   const periods = sheet.periods || []
   const lastPeriod = periods[periods.length - 1]
-  const gamePlanIds = new Set(event.gamePlanIds || [])
   const sourcePlaybooks = playbooks ?? schedulePlaybooks
   const knownPlaybookIds = new Set(sourcePlaybooks.map((item) => item.id))
-  const allPlaybooks = [...sourcePlaybooks, ...createdScripts.filter((item) => !knownPlaybookIds.has(item.id))]
+  const allPlaybooks = [...sourcePlaybooks, ...createdScripts.filter((item) => !knownPlaybookIds.has(item.id))].filter((item) => !deletedScriptIds.includes(item.id))
   const attachablePlaybooks = allPlaybooks.filter((playbook) => {
     const isInstall = playbook.gameCardId?.endsWith('-installs')
     const isScript = playbook.gameCardId?.endsWith('-scout')
@@ -380,7 +383,7 @@ export function PracticeSheet({
     if (alreadyAttached) return true
     if (playbook.recordStatus === 'Archived') return false
     if (isInstall) return true
-    return isScript && gamePlanIds.has(playbook.gamePlanId)
+    return isScript
   })
   const attachedItems = attachablePlaybooks.filter((playbook) => linkedPracticeEventIds(playbook).includes(eventId))
   const attachedById = new Map(attachedItems.map((playbook) => [playbook.id, playbook]))
@@ -428,7 +431,6 @@ export function PracticeSheet({
         name: trimmedName,
         category: newScriptDialog.unit,
         year: Number((event.eventDate || '').slice(0, 4)) || new Date().getFullYear(),
-        ...(event.gamePlanIds?.[0] && { gamePlanId: event.gamePlanIds[0] }),
         gameCardId: practiceScriptCardIdForUnit(newScriptDialog.unit),
         practiceEventIds: [eventId],
       }
@@ -552,7 +554,7 @@ export function PracticeSheet({
       setCreatedScripts(updateLinkedPlaybooks)
       setEvent(savedEvent)
       const persistedSheet = savedEvent.practiceSheet || nextSheet
-      setSheet(canEdit ? { ...persistedSheet, periods: expandPracticePeriods(persistedSheet.periods || [], savedEvent.startTime) } : persistedSheet)
+      setSheet({ ...persistedSheet, periods: persistedSheet.periods || [] })
       setDirty(false)
       setAttachmentDialogOpen(false)
       onSaved?.()
@@ -560,6 +562,27 @@ export function PracticeSheet({
     finally { setBusy(false) }
   }
   return <section className="practice-sheet" aria-label="Practice sheet" aria-busy={busy}>
+    {scriptToDelete && <DeleteConfirmationDialog
+      message={`Delete "${scriptToDelete.name}" and its plays? This cannot be undone.`}
+      onCancel={() => setScriptToDelete(null)}
+      onConfirm={async () => {
+        const latestEvent = await api.getScheduleEvent(eventId)
+        const currentSheet = latestEvent.practiceSheet || { periods: [] }
+        const nextSheet = {
+          ...currentSheet,
+          periods: (currentSheet.periods || []).map((period) => period.practiceScriptId === scriptToDelete.id ? { ...period, practiceScriptId: '' } : period),
+          attachedPlaybookIds: (currentSheet.attachedPlaybookIds || []).filter((id) => id !== scriptToDelete.id),
+        }
+        const savedEvent = await api.updateScheduleEvent(eventId, { practiceSheet: nextSheet })
+        setEvent(savedEvent)
+        setSheet(nextSheet)
+        setDirty(false)
+        await api.deletePlaybook(scriptToDelete.id)
+        setDeletedScriptIds((current) => [...current, scriptToDelete.id])
+        setSelectedAttachmentIds((current) => { const next = new Set(current); next.delete(scriptToDelete.id); return next })
+        onSaved?.()
+      }}
+    />}
     {canEdit && breadcrumbSettingsTarget && createPortal(<button type="button" className="breadcrumb-settings breadcrumb-settings-icon-only" onClick={() => requestLeave(() => onEditEvent(event), 'Edit Event')} disabled={busy} title="Edit Event" aria-label="Edit Event"><Pencil size={18} aria-hidden="true" /></button>, breadcrumbSettingsTarget)}
     <header className="practice-sheet-header">
       <div className="practice-sheet-header-details"><p className="practice-sheet-eyebrow">Practice Sheet</p><h1>{event.name}</h1><div className="practice-sheet-header-meta-overlay"><p className="practice-sheet-meta"><CalendarDays size={16} /><span>{practiceSheetDateLabel(event.eventDate)}</span>{(event.startTime || event.endTime) && <span>{event.startTime && practiceSheetTimeLabel(event.startTime)}{event.startTime && event.endTime && ' - '}{!event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}{event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}</span>}{event.location && <span>at {event.location}</span>}</p>{(event.dress || event.notes) && <div className="practice-sheet-dress-row">{event.dress && <p className="practice-sheet-dress"><strong>Dress</strong><span>{event.dress}</span></p>}{event.notes && <p className="practice-sheet-event-notes" title={event.notes}><strong>Notes</strong><span>{event.notes}</span></p>}</div>}</div></div>
@@ -733,8 +756,8 @@ export function PracticeSheet({
     </div>
       {attachmentDialogOpen && <div className="schedule-overlay" onMouseDown={(input) => { if (input.target === input.currentTarget && !busy) setAttachmentDialogOpen(false) }}><form className="schedule-dialog practice-sheet-attachment-dialog" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-attachments-title" aria-busy={busy} onSubmit={(input) => { input.preventDefault(); saveAttachments() }}>
         <header className="schedule-dialog-header"><div><Paperclip size={20} aria-hidden="true" /><h2 id="practice-sheet-attachments-title">Attach to Practice Sheet</h2></div><DialogCloseButton onClick={() => setAttachmentDialogOpen(false)} disabled={busy} /></header>
-        <div className="schedule-dialog-body practice-sheet-attachment-options">{attachablePlaybooks.length ? attachablePlaybooks.map((playbook) => <label className="practice-sheet-attachment-option" key={playbook.id}><input type="checkbox" checked={selectedAttachmentIds.has(playbook.id)} disabled={busy} onChange={(input) => setSelectedAttachmentIds((current) => { const next = new Set(current); if (input.target.checked) next.add(playbook.id); else next.delete(playbook.id); return next })} /><span><strong>{playbook.name}</strong><small>{playbook.gameCardId?.endsWith('-installs') ? 'Install' : 'Practice Script'}{playbook.category ? ` · ${playbook.category}` : ''}{playbook.recordStatus === 'Archived' ? ' · Archived' : ''}</small></span></label>) : <p className="practice-sheet-empty">No Practice Scripts or Installs are available to attach.</p>}</div>
-        <footer className="schedule-dialog-actions">{onCreatePracticeScript && event.gamePlanIds?.length > 0 && <button type="button" className="secondary-button practice-sheet-new-script-button" onClick={() => { setAttachmentDialogOpen(false); onCreatePracticeScript(eventId) }} disabled={busy}><Plus size={16} />New Practice Script</button>}<button type="button" className="secondary-button" onClick={() => setAttachmentDialogOpen(false)} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !attachmentChanges}>{busy ? 'Saving...' : 'Save Attachments'}</button></footer>
+        <div className="schedule-dialog-body practice-sheet-attachment-options">{attachablePlaybooks.length ? attachablePlaybooks.map((playbook) => { const lastPractice = playbook.gameCardId?.endsWith('-scout') && linkedPracticeEventIds(playbook).length === 1 && linkedPracticeEventIds(playbook).includes(eventId); return <div className="practice-sheet-attachment-row" key={playbook.id}><label className="practice-sheet-attachment-option"><input type="checkbox" checked={selectedAttachmentIds.has(playbook.id)} disabled={busy || lastPractice} onChange={(input) => setSelectedAttachmentIds((current) => { const next = new Set(current); if (input.target.checked) next.add(playbook.id); else next.delete(playbook.id); return next })} /><span><strong>{playbook.name}</strong><small>{playbook.gameCardId?.endsWith('-installs') ? 'Install' : 'Practice Script'}{playbook.category ? ` · ${playbook.category}` : ''}{playbook.recordStatus === 'Archived' ? ' · Archived' : ''}{lastPractice ? ' · Must remain linked to a Practice' : ''}</small></span></label>{lastPractice && canDelete && <button type="button" className="gp-tool is-destructive" aria-label={`Delete ${playbook.name}`} title={`Delete ${playbook.name}`} disabled={busy} onClick={() => requestLeave ? requestLeave(() => setScriptToDelete(playbook), 'Delete Practice Script') : setScriptToDelete(playbook)}><Trash2 size={17} aria-hidden="true" /></button>}</div> }) : <p className="practice-sheet-empty">No Practice Scripts or Installs are available to attach.</p>}</div>
+        <footer className="schedule-dialog-actions">{onCreatePracticeScript && <button type="button" className="secondary-button practice-sheet-new-script-button" onClick={() => { setAttachmentDialogOpen(false); onCreatePracticeScript(eventId) }} disabled={busy}><Plus size={16} />New Practice Script</button>}<button type="button" className="secondary-button" onClick={() => setAttachmentDialogOpen(false)} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !attachmentChanges}>{busy ? 'Saving...' : 'Save Attachments'}</button></footer>
       </form></div>}
       {newScriptDialog && <div className="dialog-overlay" onMouseDown={(input) => { if (input.target === input.currentTarget && !creatingScript) setNewScriptDialog(null) }}><form className="dialog-panel practice-sheet-new-script-dialog" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-new-script-title" aria-busy={creatingScript} onSubmit={submitNewPeriodScript}>
         <h2 id="practice-sheet-new-script-title"><ClipboardList size={22} aria-hidden="true" />New Practice Script</h2>

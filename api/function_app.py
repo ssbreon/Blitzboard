@@ -585,10 +585,13 @@ def validate_preparation_links(entity_type, record):
                                          for book in storage.list("playbooks", workspace_id=workspace["id"]))
             if has_preparation_items and record.get("eventType") != "Practice":
                 raise accounts.AccountError("VALIDATION_ERROR", "An event linked to preparation items must remain a Practice")
-            if has_preparation_items and not links:
-                raise accounts.AccountError("PRACTICE_HAS_SCRIPTS", "Reassign or delete this practice's preparation items before unlinking its last Game Plan", 409)
     if entity_type == "playbooks":
         event_ids = practice_event_ids(record)
+        if (record.get("gameCardId") or "").endswith("-scout"):
+            if record.get("gamePlanId"):
+                raise accounts.AccountError("VALIDATION_ERROR", "Practice Scripts cannot be associated with a Game Plan")
+            if not event_ids:
+                raise accounts.AccountError("VALIDATION_ERROR", "Practice Scripts require at least one Practice event")
         if event_ids:
             if not (record.get("gameCardId") or "").endswith(("-scout", "-installs")):
                 raise accounts.AccountError("VALIDATION_ERROR", "Only Practice Scripts and Installs may belong to Practice events")
@@ -598,11 +601,23 @@ def validate_preparation_links(entity_type, record):
                     raise accounts.AccountError("VALIDATION_ERROR", "Practice Scripts and Installs require Practice events in this workspace")
 
 
+def validate_game_plan_installs(install_ids):
+    workspace = request_workspace.get()
+    if not isinstance(install_ids, list) or any(not isinstance(item, str) or not item for item in install_ids) or len(set(install_ids)) != len(install_ids):
+        raise accounts.AccountError("VALIDATION_ERROR", "installPlaybookIds must be a list of unique Install IDs")
+    for install_id in install_ids:
+        install = storage.get("playbooks", install_id)
+        if install is None or not accounts.belongs(install, workspace) or not (install.get("gameCardId") or "").endswith("-installs"):
+            raise accounts.AccountError("VALIDATION_ERROR", "Linked Install was not found in this workspace")
+
+
 def create_record(entity_type, payload, owner_id, parent_id=None):
     """Validate and create a workspace-scoped record, including usage accounting."""
     validate_record_status(entity_type, payload)
     if entity_type == "gamePlans" and "result" in payload:
         validate_game_plan_result(payload["result"], payload.get("gameDate"))
+    if entity_type == "gamePlans" and "installPlaybookIds" in payload:
+        validate_game_plan_installs(payload["installPlaybookIds"])
     validate_preparation_links(entity_type, payload)
     payload = {key: value for key, value in payload.items() if key not in {"_etag", "_rid", "_self", "_ts", "_attachments"}}
     if entity_type in {"playbooks", "scoutPlays"}:
@@ -634,6 +649,8 @@ def update_record(entity_type, item_id, payload):
         return None
     if entity_type == "gamePlans" and "result" in payload:
         validate_game_plan_result(payload["result"], payload.get("gameDate", record.get("gameDate")))
+    if entity_type == "gamePlans" and "installPlaybookIds" in payload:
+        validate_game_plan_installs(payload["installPlaybookIds"])
     validate_preparation_links(entity_type, {**record, **payload})
     if entity_type in {"plays", "scoutPlays"}:
         expected_etag = payload.get("_etag")
@@ -826,13 +843,26 @@ def dispatch(req, user, workspace, role):
         events = storage.list("scheduleEvents", owner_id=owner_id) if game_read else []
         practice_contexts = {event["id"]: set(event.get("gamePlanIds", [])) & games_by_id.keys()
                              for event in events if event.get("eventType") == "Practice"}
+        explicit_games = {game["id"] for game in games if isinstance(game.get("installPlaybookIds"), list)}
+        explicit_install_contexts = {}
+        for game in games:
+            if game["id"] in explicit_games:
+                for install_id in game["installPlaybookIds"]:
+                    if isinstance(install_id, str):
+                        explicit_install_contexts.setdefault(install_id, set()).add(game["id"])
+        inferred_games = games_by_id.keys() - explicit_games
         direct_contexts = {}
         for book in books:
             event_ids = practice_event_ids(book)
-            if event_ids:
+            if (book.get("gameCardId") or "").endswith("-scout"):
+                direct_contexts[book["id"]] = set()
+            elif (book.get("gameCardId") or "").endswith("-installs"):
                 contexts = set().union(*(practice_contexts.get(event_id, set()) for event_id in event_ids))
-                if (book.get("gameCardId") or "").endswith("-installs") and book.get("gamePlanId") in games_by_id:
+                if not event_ids and book.get("gamePlanId") in games_by_id:
                     contexts.add(book["gamePlanId"])
+                direct_contexts[book["id"]] = (contexts & inferred_games) | explicit_install_contexts.get(book["id"], set())
+            elif event_ids:
+                contexts = set().union(*(practice_contexts.get(event_id, set()) for event_id in event_ids))
                 direct_contexts[book["id"]] = contexts
             else:
                 direct_contexts[book["id"]] = {book["gamePlanId"]} if book.get("gamePlanId") in games_by_id else set()
@@ -954,9 +984,6 @@ def dispatch(req, user, workspace, role):
                 return update_record("gamePlans", game_plan_id, body(req))
             if method == "DELETE":
                 linked_events = [event for event in storage.list("scheduleEvents", owner_id=owner_id) if game_plan_id in event.get("gamePlanIds", [])]
-                script_event_ids = {event_id for book in storage.list("playbooks", owner_id=owner_id) for event_id in practice_event_ids(book)}
-                if any(event["id"] in script_event_ids and len(event["gamePlanIds"]) == 1 for event in linked_events):
-                    raise accounts.AccountError("PRACTICE_HAS_SCRIPTS", "Link the practice to another Game Plan, or reassign or delete its scripts before deleting this Game Plan", 409)
                 for event in linked_events:
                     storage.save("scheduleEvents", {**event, "gamePlanIds": [game_id for game_id in event["gamePlanIds"] if game_id != game_plan_id], "updatedAt": now()})
                 storage.delete_tree("gamePlans", game_plan_id)

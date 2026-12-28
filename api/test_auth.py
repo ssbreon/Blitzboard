@@ -1260,13 +1260,14 @@ class AuthenticationTests(unittest.TestCase):
         game = response_json(call_api("POST", "game-plans", "local-coach", {"name": "Falcons"}))
         event_payload = {"name": "Wednesday", "eventType": "Practice", "eventDate": "2026-11-11", "gamePlanIds": [game["id"]]}
         event = response_json(call_api("POST", "schedule-events", "local-coach", event_payload))
-        script_payload = {"name": "Team", "gameCardId": "offense-scout", "gamePlanId": game["id"], "practiceEventId": event["id"]}
+        script_payload = {"name": "Team", "gameCardId": "offense-scout", "practiceEventId": event["id"]}
         script = response_json(call_api("POST", "playbooks", "local-coach", script_payload))
         self.assertEqual(script["practiceEventId"], event["id"])
         self.assertEqual(call_api("DELETE", f"schedule-events/{event['id']}", "local-coach").status_code, 409)
         self.assertEqual(call_api("PATCH", f"schedule-events/{event['id']}", "local-coach", {"eventType": "Other"}).status_code, 400)
-        self.assertEqual(call_api("PATCH", f"schedule-events/{event['id']}", "local-coach", {"gamePlanIds": []}).status_code, 409)
-        self.assertEqual(call_api("DELETE", f"game-plans/{game['id']}", "local-coach").status_code, 409)
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event['id']}", "local-coach", {"gamePlanIds": []}).status_code, 200)
+        self.assertEqual(call_api("PATCH", f"playbooks/{script['id']}", "local-coach", {"gamePlanId": game["id"]}).status_code, 400)
+        self.assertEqual(call_api("POST", "playbooks", "local-coach", {"name": "No practice", "gameCardId": "offense-scout"}).status_code, 400)
         self.assertEqual(call_api("POST", "playbooks", "local-coach", {**script_payload, "practiceEventId": "missing"}).status_code, 400)
         self.assertEqual(call_api("POST", "playbooks", "local-coach", {**script_payload, "practiceEventId": [event["id"]]}).status_code, 400)
         foreign = response_json(call_api("POST", "game-plans", "other-coach", {"name": "Private"}))
@@ -1289,7 +1290,7 @@ class AuthenticationTests(unittest.TestCase):
         for game_card_id in ("offense-scout", "offense-installs"):
             with self.subTest(game_card_id=game_card_id):
                 item = response_json(call_api("POST", "playbooks", "local-coach", {
-                    "name": "Preparation", "gamePlanId": game["id"], "gameCardId": game_card_id,
+                    "name": "Preparation", "gameCardId": game_card_id,
                     "practiceEventIds": event_ids,
                 }))
                 item_ids.append(item["id"])
@@ -1312,9 +1313,50 @@ class AuthenticationTests(unittest.TestCase):
         search_request = FakeRequest("GET", "search", "local-coach")
         search_request.params = {"q": "Preparation", "scope": "gamePlan", "gamePlanId": game["id"]}
         search_result = function_app.api(search_request)
-        self.assertEqual(sorted(item["id"] for item in response_json(search_result)["items"]), sorted(item_ids))
-        self.assertEqual(call_api("PATCH", f"playbooks/{item_ids[0]}", "local-coach", {"practiceEventIds": []}).status_code, 200)
-        self.assertEqual(call_api("DELETE", f"game-plans/{game['id']}", "local-coach").status_code, 409)
+        self.assertEqual([item["id"] for item in response_json(search_result)["items"]], [item_ids[1]])
+        self.assertEqual(call_api("PATCH", f"playbooks/{item_ids[0]}", "local-coach", {"practiceEventIds": []}).status_code, 400)
+        self.assertEqual(call_api("DELETE", f"game-plans/{game['id']}", "local-coach").status_code, 204)
+        self.assertEqual(response_json(call_api("GET", f"playbooks/{item_ids[0]}", "local-coach"))["practiceEventIds"], event_ids)
+
+    def test_game_install_links_validate_and_control_search_independently_of_practices(self):
+        game = response_json(call_api("POST", "game-plans", "local-coach", {"name": "Falcons"}))
+        other = response_json(call_api("POST", "game-plans", "local-coach", {"name": "Other"}))
+        practice = response_json(call_api("POST", "schedule-events", "local-coach", {
+            "name": "Practice", "eventType": "Practice", "eventDate": "2026-11-11", "gamePlanIds": [game["id"]],
+        }))
+        book = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Needle book"}))
+        play = response_json(call_api("POST", f"playbooks/{book['id']}/plays", "local-coach", {"name": "Needle play"}))
+        install = response_json(call_api("POST", "playbooks", "local-coach", {
+            "name": "Needle install", "gameCardId": "offense-installs", "gamePlanId": other["id"], "practiceEventIds": [practice["id"]],
+            "installPlays": [{"playbookId": book["id"], "playId": play["id"]}],
+        }))
+        foreign = response_json(call_api("POST", "playbooks", "other-coach", {"name": "Private", "gameCardId": "offense-installs"}))
+        game_path = f"game-plans/{game['id']}"
+        other_path = f"game-plans/{other['id']}"
+        for invalid in (None, "invalid", [""], ["missing"], [book["id"]], [foreign["id"]], [install["id"], install["id"]]):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(call_api("PATCH", game_path, "local-coach", {"installPlaybookIds": invalid}).status_code, 400)
+        request = FakeRequest("GET", "search", "local-coach")
+        request.params = {"q": "Needle", "scope": "gamePlan", "gamePlanId": other["id"]}
+        self.assertEqual(response_json(function_app.api(request))["items"], [])
+        for path in (game_path, other_path):
+            self.assertEqual(call_api("PATCH", path, "local-coach", {"installPlaybookIds": [install["id"]]}).status_code, 200)
+        rows = response_json(function_app.api(request))["items"]
+        self.assertEqual({row["id"] for row in rows}, {book["id"], play["id"], install["id"]})
+        self.assertEqual({context["id"] for context in next(row for row in rows if row["id"] == install["id"])["gamePlanContexts"]}, {game["id"], other["id"]})
+        self.assertEqual(call_api("PATCH", game_path, "local-coach", {"installPlaybookIds": []}).status_code, 200)
+        request.params["gamePlanId"] = game["id"]
+        self.assertEqual(response_json(function_app.api(request))["items"], [])
+        request.params["gamePlanId"] = other["id"]
+        self.assertEqual({row["id"] for row in response_json(function_app.api(request))["items"]}, {book["id"], play["id"], install["id"]})
+        self.assertEqual(response_json(call_api("GET", f"playbooks/{install['id']}", "local-coach"))["practiceEventIds"], [practice["id"]])
+        created = call_api("POST", "game-plans", "local-coach", {"name": "New", "installPlaybookIds": [install["id"]]})
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(response_json(created)["installPlaybookIds"], [install["id"]])
+        self.assertEqual(call_api("POST", "game-plans", "local-coach", {"name": "Invalid", "installPlaybookIds": [foreign["id"]]}).status_code, 400)
+        self.assertEqual(call_api("DELETE", f"playbooks/{install['id']}", "local-coach").status_code, 204)
+        self.assertEqual(call_api("PATCH", other_path, "local-coach", {"name": "Renamed"}).status_code, 200)
+        self.assertEqual(call_api("PATCH", other_path, "local-coach", {"installPlaybookIds": []}).status_code, 200)
 
     def test_offseason_installs_report_install_play_count_and_attach_to_unlinked_practices(self):
         book = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Base Offense", "category": "Offense"}))
@@ -1375,8 +1417,9 @@ class AuthenticationTests(unittest.TestCase):
                 self.assertEqual(response_json(result)["error"]["code"], "VALIDATION_ERROR")
 
     def test_schedule_summary_omits_expanded_data_and_child_queries(self):
+        install = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Install", "gameCardId": "offense-installs"}))
         for path, date_field, extra in (("schedule-events", "eventDate", {"eventType": "Practice"}), ("game-plans", "gameDate", {"opponent": "Falcons", "result": "W 37-12"})):
-            call_api("POST", path, "local-coach", {"name": "Summary", date_field: "2026-01-15", "startTime": "16:30", "location": "Main Stadium", "notes": "Large notes", "installPlaybookIds": ["book"], **extra})
+            call_api("POST", path, "local-coach", {"name": "Summary", date_field: "2026-01-15", "startTime": "16:30", "location": "Main Stadium", "notes": "Large notes", "installPlaybookIds": [install["id"]], **extra})
             request = FakeRequest("GET", path, "local-coach")
             request.params = {"start": "2026-01-01", "end": "2026-12-31", "scheduleSummary": "true"}
             with patch.object(function_app, "with_child_count", side_effect=AssertionError("Year summary should not load child counts")):
@@ -1478,7 +1521,8 @@ class AuthenticationTests(unittest.TestCase):
         book = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Falcons Book", "year": 2026}))
         game = response_json(call_api("POST", "game-plans", "local-coach", {"name": "Falcons Game", "year": 2027}))
         install = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Falcons Install", "year": 2028, "gamePlanId": game["id"], "gameCardId": "offense-installs"}))
-        script = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Falcons Script", "year": 2029, "gamePlanId": game["id"], "gameCardId": "defense-scout"}))
+        practice = response_json(call_api("POST", "schedule-events", "local-coach", {"name": "Practice", "eventType": "Practice", "eventDate": "2026-11-11"}))
+        script = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Falcons Script", "year": 2029, "practiceEventIds": [practice["id"]], "gameCardId": "defense-scout"}))
         play = response_json(call_api("POST", f"playbooks/{book['id']}/plays", "local-coach", {"name": "Falcons Play", "markers": [{"id": "QB"}]}))
         scout = response_json(call_api("POST", f"playbooks/{script['id']}/plays", "local-coach", {"name": "Falcons Scout"}))
         report = response_json(call_api("POST", f"game-plans/{game['id']}/scout-plays", "local-coach", {"name": "Falcons Report", "unit": "Defense"}))
@@ -1514,14 +1558,12 @@ class AuthenticationTests(unittest.TestCase):
             "name": "Needle install", "gamePlanId": game["id"], "gameCardId": "offense-installs",
             "installPlays": [{"playbookId": book["id"], "playId": play["id"]}]}))
         script = response_json(call_api("POST", "playbooks", "local-coach", {
-            "name": "Needle script", "gamePlanId": other["id"], "gameCardId": "defense-scout", "practiceEventId": event["id"]}))
+            "name": "Needle script", "gameCardId": "defense-scout", "practiceEventId": event["id"]}))
         report = response_json(call_api("POST", f"game-plans/{game['id']}/scout-plays", "local-coach", {"name": "Needle report"}))
         request = FakeRequest("GET", "search", "local-coach")
         request.params = {"q": "needle", "scope": "gamePlan", "gamePlanId": game["id"]}
         result = response_json(function_app.api(request))
-        self.assertEqual({row["id"] for row in result["items"]}, {book["id"], play["id"], install["id"], script["id"], report["id"]})
-        shared = next(row for row in result["items"] if row["id"] == script["id"])
-        self.assertEqual({context["id"] for context in shared["gamePlanContexts"]}, {game["id"], other["id"]})
+        self.assertEqual({row["id"] for row in result["items"]}, {book["id"], play["id"], install["id"], report["id"]})
         request.params["gamePlanId"] = "missing"
         self.assertEqual(function_app.api(request).status_code, 404)
         request.params = {"q": "needle", "scope": "playbooks"}
@@ -1792,9 +1834,11 @@ class AuthenticationTests(unittest.TestCase):
     def test_installs_and_practice_scripts_do_not_count_as_playbooks(self):
         with patch.dict(function_app.accounts.FREE_LIMITS, {"playbooks": 1}):
             book = response_json(call_api("POST", "playbooks", "free-coach", {"name": "Real Playbook"}))
+            practice = response_json(call_api("POST", "schedule-events", "free-coach", {"name": "Practice", "eventType": "Practice", "eventDate": "2026-11-11"}))
             for index, game_card_id in enumerate(("offense-installs", "defense-scout")):
                 result = call_api("POST", "playbooks", "free-coach", {
                     "name": f"Preparation Item {index}", "gameCardId": game_card_id,
+                    "practiceEventIds": [practice["id"]],
                 })
                 self.assertEqual(result.status_code, 201)
 

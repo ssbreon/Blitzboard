@@ -3,13 +3,13 @@
  * Copyright (c) 2027 Seventh Star Technologies LLC
  * All Rights Reserved
  */
-import { CalendarDays, ClipboardList, Dumbbell, Trophy, Users } from 'lucide-react'
+import { CalendarDays, SportShoe, Trophy, Users, UtensilsCrossed, Video } from 'lucide-react'
 
 export const EVENT_TYPE_ICONS = {
   Game: Trophy,
-  Practice: Dumbbell,
-  'Film Review': ClipboardList,
+  Practice: SportShoe,
+  'Film Review': Video,
   'Team Meeting': Users,
-  'Team Meal': Users,
+  'Team Meal': UtensilsCrossed,
   Other: CalendarDays,
 }
