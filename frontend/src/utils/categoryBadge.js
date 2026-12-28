@@ -23,6 +23,7 @@ const CATEGORY_COLORS = {
   'Film Review': { hue: 215, saturation: '72%' },
   'Team Meeting': { hue: 275, saturation: '62%' },
   'Team Meal': { hue: 275, saturation: '62%' },
+  'Board Bus': { hue: 46, saturation: '95%' },
   Other: { hue: 220, saturation: '8%' },
 }
 

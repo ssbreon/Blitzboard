@@ -6690,6 +6690,7 @@ html.is-drilling-through * {
 .schedule-indicator-team-meeting { color: #687386; }
 .schedule-indicator-team-meal { color: #687386; }
 .schedule-indicator-film-review { color: #a55c0a; }
+.schedule-indicator-board-bus { color: #765b00; }
 .schedule-indicator-other { color: var(--text-h); }
 
 @media (max-width: 1100px) {
@@ -6991,11 +6992,19 @@ html.is-drilling-through * {
   color: var(--navy);
 }
 
+.schedule-event-board-bus,
+.gp-overview-sidebar .gp-event-card.gp-schedule-event.schedule-event-board-bus {
+  background: #fff4bf;
+  border-color: #765b00;
+  color: #765b00;
+}
+
 .schedule-event-film-review {
   font-weight: 650;
 }
 
-.schedule-event-other .schedule-event-label {
+.schedule-event-other .schedule-event-label,
+.schedule-event-board-bus .schedule-event-label {
   font-weight: 650;
 }
 
@@ -7011,7 +7020,8 @@ html.is-drilling-through * {
   font-weight: 650;
 }
 
-.schedule-event-other .schedule-event-time {
+.schedule-event-other .schedule-event-time,
+.schedule-event-board-bus .schedule-event-time {
   font-weight: 650;
 }
 
@@ -7220,6 +7230,69 @@ html.is-drilling-through * {
 
 .schedule-dialog-header > div {
   gap: 9px;
+}
+
+.schedule-dialog-with-rosters {
+  width: min(950px, 100%);
+}
+
+.schedule-dialog-content {
+  display: flex;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--form-bg);
+}
+
+.schedule-dialog-content > .schedule-dialog-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.schedule-rosters {
+  box-sizing: border-box;
+  width: 340px;
+  flex: 0 0 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-left: 1px solid var(--border);
+}
+
+.schedule-rosters-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.schedule-roster-card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 14px 15px 12px;
+  border: 1px solid var(--form-border);
+  border-top: 4px solid #765b00;
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text-h);
+  box-shadow: 0 1px 2px rgba(10, 25, 47, .08);
+}
+
+.schedule-roster-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.schedule-roster-card h3 svg {
+  color: #765b00;
+}
+
+@media (max-width: 700px) {
+  .schedule-dialog-content { flex-direction: column; }
+  .schedule-dialog-content > .schedule-dialog-body { flex: none; overflow: visible; }
+  .schedule-rosters { width: auto; flex: none; border-left: 0; border-top: 1px solid var(--border); }
 }
 
 .schedule-game-header .schedule-icon-button {

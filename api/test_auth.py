@@ -1703,6 +1703,22 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(call_api("POST", "schedule-events", "local-coach", {**payload, "eventType": "Film Review", "dress": "Full Pads"}, team["id"]).status_code, 400)
         self.assertEqual(call_api("DELETE", f"schedule-events/{event['id']}", "local-coach", workspace_id=team["id"]).status_code, 204)
 
+    def test_board_bus_rosters_are_saved_and_only_valid_on_board_bus_events(self):
+        payload = {"name": "Board Bus", "eventType": "Board Bus", "eventDate": "2026-10-13", "addBusRosters": "No", "busRosters": ["", "", ""]}
+        created = call_api("POST", "schedule-events", "local-coach", payload)
+        self.assertEqual(created.status_code, 201)
+        event = response_json(created)
+        rosters = ["Coach Adams\nPlayer One", "Player Two", "Player Three"]
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event['id']}", "local-coach", {"addBusRosters": "Yes", "busRosters": rosters}).status_code, 200)
+        saved = response_json(call_api("GET", f"schedule-events/{event['id']}", "local-coach"))
+        self.assertEqual(saved["addBusRosters"], "Yes")
+        self.assertEqual(saved["busRosters"], rosters)
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event['id']}", "local-coach", {"addBusRosters": "No"}).status_code, 200)
+        self.assertEqual(response_json(call_api("GET", f"schedule-events/{event['id']}", "local-coach"))["busRosters"], rosters)
+        for invalid in ({"addBusRosters": "Maybe"}, {"busRosters": ["one"]}, {"busRosters": ["one", "two", 3]}, {"eventType": "Other"}):
+            self.assertEqual(call_api("PATCH", f"schedule-events/{event['id']}", "local-coach", invalid).status_code, 400)
+        self.assertEqual(call_api("POST", "schedule-events", "local-coach", {**payload, "eventType": "Other"}).status_code, 400)
+
     def test_content_limits_load_from_app_settings(self):
         defaults = {"playbooks": 100, "gamePlans": 100, "plays": 5000, "scoutPlays": 5000}
         self.assertEqual(function_app.accounts.load_limits({}), defaults)

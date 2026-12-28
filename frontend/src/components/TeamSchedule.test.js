@@ -13,6 +13,89 @@ import { JSDOM } from 'jsdom'
 import { ScheduleView, defaultRelatedGameId, duplicateScheduleEventPayload, practiceGamePlans, practiceGamePlanRange, scheduleMonths, schedulePeriod, scheduleLoadPeriod, shiftScheduleDate, buildCalendarDays } from '../utils/scheduleCalendar.js'
 import { buildGamePlanCards, gamePreparation, generatedPracticeScriptPayload, linkableGamePlanActivities, moveGamePlanCard, nextPreparationActivity, reorderGamePlanCards, scoutPlayName } from '../utils/gamePlanWorkspace.js'
 
+test('Board Bus rosters toggle, preserve text, save, reopen and duplicate', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  const saved = []
+  try {
+    const { ScheduleEventDialog, TeamSchedule } = await server.ssrLoadModule('/src/components/TeamSchedule.jsx')
+    const api = { listGamePlans: async () => ({ items: [] }) }
+    const event = { id: 'bus', kind: 'event', eventType: 'Board Bus', name: 'Board Bus', eventDate: '2026-11-10' }
+    const props = { api, initialEvent: event, canEdit: true, onCancel: () => {}, onSave: async (value) => saved.push(value) }
+    await act(async () => root.render(createElement(ScheduleEventDialog, props)))
+    const select = [...document.querySelectorAll('label')].find((label) => label.textContent.includes('Add Bus Rosters?')).querySelector('select')
+    assert.equal(select.value, 'No')
+    assert.equal(document.querySelector('aside'), null)
+    await act(async () => { select.value = 'Yes'; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
+    assert.deepEqual([...document.querySelectorAll('.schedule-roster-card h3')].map((heading) => heading.textContent), ['Bus 1', 'Bus 2', 'Bus 3'])
+    assert.equal(document.querySelectorAll('.schedule-roster-card h3 svg[aria-hidden="true"]').length, 3)
+    const roster = document.querySelector('.schedule-roster-card textarea')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(roster, 'Coach Adams\nPlayer One')
+      roster.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    await act(async () => { select.value = 'No'; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
+    assert.equal(document.querySelector('aside'), null)
+    await act(async () => { select.value = 'Yes'; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
+    assert.equal(document.querySelector('.schedule-roster-card textarea').value, 'Coach Adams\nPlayer One')
+    await act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
+    assert.equal(saved[0].addBusRosters, 'Yes')
+    assert.deepEqual(saved[0].busRosters, ['Coach Adams\nPlayer One', '', ''])
+    const copy = duplicateScheduleEventPayload(saved[0], 'Second Bus')
+    assert.deepEqual(copy.busRosters, saved[0].busRosters)
+    assert.notEqual(copy.busRosters, saved[0].busRosters)
+    await act(async () => root.render(createElement(ScheduleEventDialog, { ...props, key: 'reopen', initialEvent: { ...event, ...saved[0] } })))
+    assert.equal(document.querySelector('.schedule-roster-card textarea').value, 'Coach Adams\nPlayer One')
+    await act(async () => root.render(createElement(ScheduleEventDialog, { ...props, key: 'other', initialEvent: { ...event, eventType: 'Other' } })))
+    assert.ok(!document.body.textContent.includes('Add Bus Rosters?'))
+    assert.equal(document.querySelector('aside'), null)
+    const created = []
+    const scheduleApi = {
+      breadcrumbCache: { subscribe: () => () => {}, getSnapshot: () => 0 },
+      listGamePlans: async () => ({ items: [] }),
+      listScheduleEvents: async () => ({ items: [] }),
+      createScheduleEvent: async (value) => { created.push(value); return { ...value, id: 'created' } },
+    }
+    await act(async () => root.render(createElement(TeamSchedule, { api: scheduleApi, canEdit: true, displayMode: 'calendar' })))
+    await act(async () => [...document.querySelectorAll('button')].find((button) => button.textContent.includes('New Event')).click())
+    const typeSelect = [...document.querySelectorAll('label')].find((label) => label.textContent.includes('Event type')).querySelector('select')
+    await act(async () => { typeSelect.value = 'Board Bus'; typeSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
+    const nameInput = [...document.querySelectorAll('label')].find((label) => label.textContent.includes('Event name')).querySelector('input')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(nameInput, 'Travel')
+      nameInput.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    const rosterSelect = [...document.querySelectorAll('label')].find((label) => label.textContent.includes('Add Bus Rosters?')).querySelector('select')
+    await act(async () => { rosterSelect.value = 'Yes'; rosterSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
+    const firstRoster = document.querySelector('.schedule-roster-card textarea')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(firstRoster, 'Coach Adams')
+      firstRoster.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    await act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
+    assert.equal(created[0].eventType, 'Board Bus')
+    assert.equal(created[0].addBusRosters, 'Yes')
+    assert.deepEqual(created[0].busRosters, ['Coach Adams', '', ''])
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.MutationObserver
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
+
 test('game overview links and unlinks installs independently of practices', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window

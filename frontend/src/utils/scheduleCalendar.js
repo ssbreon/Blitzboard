@@ -20,6 +20,7 @@ export function duplicateScheduleEventPayload(event, name) {
     ...(event.eventType === 'Practice' && event.dress ? { dress: event.dress } : {}),
     ...(event.gamePlanIds?.length ? { gamePlanIds: [...event.gamePlanIds] } : {}),
     ...(event.eventType === 'Practice' && event.practiceSheet ? { practiceSheet: structuredClone(event.practiceSheet) } : {}),
+    ...(event.eventType === 'Board Bus' && { addBusRosters: event.addBusRosters || 'No', busRosters: [...(event.busRosters || ['', '', ''])] }),
   }
 }
 
