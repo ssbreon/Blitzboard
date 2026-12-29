@@ -86,6 +86,31 @@
 .practice-attachment-grip { display: inline-flex; flex: 0 0 28px; width: 28px; align-self: stretch; align-items: center; justify-content: center; padding: 0; border: 0; border-right: 1px solid var(--form-border); border-radius: 5px 0 0 5px; background: var(--column-header-bg); color: var(--text); cursor: grab; }
 .practice-attachment-grip:active { cursor: grabbing; }
 .practice-attachment-grip:disabled { cursor: default; opacity: .6; }
+.practice-attendance-badge { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 3px 9px; border: 1px solid #86efac; border-radius: 999px; background: #dcfce7; color: #14532d; font: inherit; font-size: 13px; font-weight: 700; }
+button.practice-attendance-badge { cursor: pointer; }
+.practice-attendance-dialog { max-width: 520px; }
+.practice-attendance-dialog .schedule-dialog-body { min-height: 0; overflow: hidden; }
+.practice-attendance-dialog .schedule-dialog-actions { border-top: 1px solid var(--form-border); }
+.practice-attendance-summary { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.practice-attendance-summary > span { min-width: 0; text-align: right; }
+.practice-attendance-sort { display: flex; flex: none; gap: 4px; }
+.practice-attendance-dialog .practice-attendance-mark-remaining { margin-right: auto; }
+.practice-attendance-sort button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--secondary-button-border); border-radius: 4px; background: var(--input-bg); color: var(--text-h); cursor: pointer; }
+.practice-attendance-sort button[aria-pressed="true"] { border-color: var(--navy-light); background: var(--navy-light); color: #fff; }
+.practice-attendance-list { min-height: 0; margin: 0; padding: 0 6px 0 0; overflow-y: auto; list-style: none; }
+.practice-attendance-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--form-border); }
+.practice-attendance-number { color: var(--text); font-size: 12px; font-weight: 700; text-align: right; }
+.practice-attendance-name { overflow-wrap: anywhere; }
+.practice-attendance-toggle { display: inline-flex; }
+.practice-attendance-toggle button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 88px; padding: 3px 10px; border: 1px solid var(--secondary-button-border); background: var(--input-bg); color: var(--text-h); font: inherit; font-size: 13px; cursor: pointer; }
+.practice-attendance-toggle button:first-child { border-radius: 4px 0 0 4px; }
+.practice-attendance-toggle button:last-child { margin-left: -1px; border-radius: 0 4px 4px 0; }
+.practice-attendance-toggle button[data-status="present"] svg { color: #15803d; }
+.practice-attendance-toggle button[data-status="absent"] svg { color: #b42318; }
+.practice-attendance-toggle button[aria-pressed="true"] { position: relative; color: #fff; }
+.practice-attendance-toggle button[data-status="present"][aria-pressed="true"] { border-color: #15803d; background: #15803d; }
+.practice-attendance-toggle button[data-status="absent"][aria-pressed="true"] { border-color: #b42318; background: #b42318; }
+.practice-attendance-toggle button[aria-pressed="true"] svg { color: #fff; }
 .practice-sheet-attachment-dialog { max-width: 560px; }
 .practice-sheet-print-dialog { max-width: 520px; }
 .practice-sheet-print-dialog .schedule-dialog-body { box-sizing: border-box; min-width: 0; overflow-x: hidden; }

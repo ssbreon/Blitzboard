@@ -708,6 +708,15 @@ def validate_schedule_event(payload, partial=False):
                 if key in occupants:
                     return "Each person may occupy only one bus seat"
                 occupants.add(key)
+    if "attendance" in payload:
+        if payload.get("eventType") != "Practice":
+            return "attendance is only valid for Practice events"
+        attendance = payload["attendance"]
+        entries = attendance.get("entries") if isinstance(attendance, dict) else None
+        if (not isinstance(entries, dict) or set(attendance) != {"entries", "complete"}
+                or type(attendance["complete"]) is not bool or len(entries) > 2000
+                or any(len(player_id) > 254 or status not in ("present", "absent") for player_id, status in entries.items())):
+            return "attendance must contain complete and present or absent entries by player"
     if "dress" in payload and payload["dress"] not in allowed_dresses | {""}:
         return "dress must be Full Pads, Half Pads, Uppers, Helmets, or Athletic"
     if payload.get("dress") and payload.get("eventType") != "Practice":

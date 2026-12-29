@@ -1703,6 +1703,18 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(call_api("POST", "schedule-events", "local-coach", {**payload, "eventType": "Film Review", "dress": "Full Pads"}, team["id"]).status_code, 400)
         self.assertEqual(call_api("DELETE", f"schedule-events/{event['id']}", "local-coach", workspace_id=team["id"]).status_code, 204)
 
+    def test_practice_attendance_is_saved_and_validated(self):
+        payload = {"name": "Practice", "eventType": "Practice", "eventDate": "2026-10-13"}
+        event = response_json(call_api("POST", "schedule-events", "local-coach", payload))
+        path = f"schedule-events/{event['id']}"
+        attendance = {"entries": {"player-1": "present", "player-2": "absent"}, "complete": True}
+        self.assertEqual(call_api("PATCH", path, "local-coach", {"attendance": attendance}).status_code, 200)
+        self.assertEqual(call_api("PATCH", path, "local-coach", {"location": "Field"}).status_code, 200)
+        self.assertEqual(response_json(call_api("GET", path, "local-coach"))["attendance"], attendance)
+        for invalid in (None, {"entries": {}}, {"entries": {"player-1": "late"}, "complete": True}, {"entries": [], "complete": False}):
+            self.assertEqual(call_api("PATCH", path, "local-coach", {"attendance": invalid}).status_code, 400)
+        self.assertEqual(call_api("POST", "schedule-events", "local-coach", {**payload, "eventType": "Other", "attendance": attendance}).status_code, 400)
+
     def test_board_bus_rosters_are_saved_and_only_valid_on_board_bus_events(self):
         payload = {"name": "Board Bus", "eventType": "Board Bus", "eventDate": "2026-10-13", "addBusRosters": "No", "busRosters": ["", "", ""]}
         created = call_api("POST", "schedule-events", "local-coach", payload)

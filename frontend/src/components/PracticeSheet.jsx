@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, BookOpenCheck, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Clock3, CornerDownRight, GripVertical, Menu, Paperclip, Pencil, Plus, Printer, RefreshCw, Save, Table2, Trash2, Users } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpenCheck, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Clock3, CornerDownRight, GripVertical, Menu, Paperclip, Pencil, Plus, Printer, RefreshCw, Save, Table2, Trash2, UserCheck, Users } from 'lucide-react'
+import { AttendanceDialog } from './AttendanceDialog'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
@@ -68,6 +69,7 @@ export function PracticeSheet({
   const [revision, setRevision] = useState(0)
   const [practicePlanView, setPracticePlanView] = useState('planning')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [attendanceDialogOpen, setAttendanceDialogOpen] = useState(false)
   const [activityToDelete, setActivityToDelete] = useState(null)
   const [periodToDelete, setPeriodToDelete] = useState(null)
   const [scriptToDelete, setScriptToDelete] = useState(null)
@@ -130,7 +132,7 @@ export function PracticeSheet({
     api.workspace().then((workspace) => {
       if (!active || !workspace) return
       const name = workspace.kind === 'individual' ? '' : workspace.name?.trim() || ''
-      setTeamInfo({ api, name })
+      setTeamInfo({ api, name, kind: workspace.kind })
     }).catch(() => {})
 
     return () => { active = false }
@@ -374,6 +376,9 @@ export function PracticeSheet({
   if (!event) return <section className="practice-sheet"><ErrorDialog error={error} message="We couldn't load this practice." />{error ? <button type="button" className="secondary-button" onClick={() => setRevision((value) => value + 1)}>Retry</button> : <LoadingIndicator label="Loading practice..." />}</section>
 
   const periods = sheet.periods || []
+  const canTakeAttendance = canEdit && typeof api.roster === 'function' && !(teamInfo?.api === api && teamInfo.kind === 'individual')
+  const attendanceStatuses = event.attendance?.complete ? Object.values(event.attendance.entries) : null
+  const attendanceLabel = attendanceStatuses && `Attendance taken: ${attendanceStatuses.filter((status) => status === 'present').length} present, ${attendanceStatuses.filter((status) => status === 'absent').length} absent`
   const lastPeriod = periods[periods.length - 1]
   const sourcePlaybooks = playbooks ?? schedulePlaybooks
   const knownPlaybookIds = new Set(sourcePlaybooks.map((item) => item.id))
@@ -587,7 +592,9 @@ export function PracticeSheet({
     />}
     {canEdit && breadcrumbSettingsTarget && createPortal(<button type="button" className="breadcrumb-settings breadcrumb-settings-icon-only" onClick={() => requestLeave(() => onEditEvent(event), 'Edit Event')} disabled={busy} title="Edit Event" aria-label="Edit Event"><Pencil size={18} aria-hidden="true" /></button>, breadcrumbSettingsTarget)}
     <header className="practice-sheet-header">
-      <div className="practice-sheet-header-details"><p className="practice-sheet-eyebrow">Practice Sheet</p><h1>{event.name}</h1><div className="practice-sheet-header-meta-overlay"><p className="practice-sheet-meta"><CalendarDays size={16} /><span>{practiceSheetDateLabel(event.eventDate)}</span>{(event.startTime || event.endTime) && <span>{event.startTime && practiceSheetTimeLabel(event.startTime)}{event.startTime && event.endTime && ' - '}{!event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}{event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}</span>}{event.location && <span>at {event.location}</span>}</p>{(event.dress || event.notes) && <div className="practice-sheet-dress-row">{event.dress && <p className="practice-sheet-dress"><strong>Dress</strong><span>{event.dress}</span></p>}{event.notes && <p className="practice-sheet-event-notes" title={event.notes}><strong>Notes</strong><span>{event.notes}</span></p>}</div>}</div></div>
+      <div className="practice-sheet-header-details"><p className="practice-sheet-eyebrow">Practice Sheet</p><h1>{event.name}</h1><div className="practice-sheet-header-meta-overlay"><p className="practice-sheet-meta"><CalendarDays size={16} /><span>{practiceSheetDateLabel(event.eventDate)}</span>{(event.startTime || event.endTime) && <span>{event.startTime && practiceSheetTimeLabel(event.startTime)}{event.startTime && event.endTime && ' - '}{!event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}{event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}</span>}{event.location && <span>at {event.location}</span>}</p>{(event.dress || event.notes) && <div className="practice-sheet-dress-row">{event.dress && <p className="practice-sheet-dress"><strong>Dress</strong><span>{event.dress}</span></p>}{event.notes && <p className="practice-sheet-event-notes" title={event.notes}><strong>Notes</strong><span>{event.notes}</span></p>}</div>}{attendanceLabel && (canTakeAttendance
+        ? <button type="button" className="practice-attendance-badge" title="Edit attendance" onClick={() => setAttendanceDialogOpen(true)}><UserCheck size={15} aria-hidden="true" />{attendanceLabel}</button>
+        : <span className="practice-attendance-badge"><UserCheck size={15} aria-hidden="true" />{attendanceLabel}</span>)}</div></div>
       {(teamLogoUrl || teamName) && (
         <div className="practice-sheet-print-brand">
           {teamLogoUrl && <img className="practice-sheet-print-logo" src={teamLogoUrl} alt={teamName ? `${teamName} logo` : 'Team logo'} />}
@@ -623,7 +630,7 @@ export function PracticeSheet({
         <button type="button" className="hamburger-button" aria-label="Practice Plan options" aria-haspopup="true" aria-expanded={menuOpen} title="Practice Plan options" onClick={() => setMenuOpen((open) => !open)}><Menu size={19} aria-hidden="true" /></button>
         {menuOpen && <div className="toolbar-dropdown data-grid-toolbar-dropdown practice-plan-dropdown" role="menu" aria-label="Practice Plan options"><div className="data-grid-menu-panes">
           <div className="data-grid-status-filter" role="group" aria-label="Practice Plan view"><div className="account-menu-section-label">View</div>{[{ id: 'planning', label: 'Planning View', icon: ClipboardList }, { id: 'grid', label: 'Grid View', icon: Table2 }].map(({ id, label, icon: Icon }) => <button key={id} type="button" role="menuitemradio" className="menu-item-radio" aria-checked={practicePlanView === id} onClick={() => { setPracticePlanView(id); setMenuOpen(false) }}><Icon size={16} className="data-grid-option-icon" aria-hidden="true" /><span>{label}</span><Check size={16} className="data-grid-status-check" aria-hidden="true" /></button>)}</div>
-          <div className="data-grid-menu-actions" role="group" aria-label="Practice Plan actions"><div className="account-menu-section-label">Actions</div><button type="button" role="menuitem" className="menu-item" onClick={refreshPractice}><RefreshCw className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Refresh</span></button><button type="button" role="menuitem" className="menu-item" onClick={requestPrintSheet}><Printer className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Print Sheet...</span></button></div>
+          <div className="data-grid-menu-actions" role="group" aria-label="Practice Plan actions"><div className="account-menu-section-label">Actions</div>{canTakeAttendance && <button type="button" role="menuitem" className="menu-item" onClick={() => { setMenuOpen(false); setAttendanceDialogOpen(true) }}><UserCheck className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Take Attendance</span></button>}<button type="button" role="menuitem" className="menu-item" onClick={refreshPractice}><RefreshCw className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Refresh</span></button><button type="button" role="menuitem" className="menu-item" onClick={requestPrintSheet}><Printer className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Print Sheet...</span></button></div>
         </div></div>}
       </div>{canEdit && <button type="button" className="secondary-button" onClick={refreshPractice} disabled={!dirty || busy}>Cancel</button>}{canEdit && <button type="button" className="primary-button" onClick={save} disabled={!dirty || busy}><Save size={16} />{busy ? 'Saving...' : 'Save Sheet'}</button>}</div>
       {practicePlanView === 'grid' ? <DataGrid title="Practice Plan" rowIcon={Clock3} rowType="Period" columns={gridColumns} items={gridRows} compact hideToolbar hidePager /> : <div className="practice-period-list" ref={periodListRef}>
@@ -788,6 +795,10 @@ export function PracticeSheet({
           <button type="submit" className="dialog-create primary-button" disabled={creatingScript || !newScriptDialog.name.trim()}>{creatingScript ? 'Creating...' : 'Create'}</button>
         </div>
       </form></div>}
+      {attendanceDialogOpen && <AttendanceDialog api={api} attendance={event.attendance} onClose={() => setAttendanceDialogOpen(false)} onSave={async (attendance) => {
+        setEvent(await api.updateScheduleEvent(eventId, { attendance }))
+        onSaved?.()
+      }} />}
       {printDialogOpen && <div className="schedule-overlay" onMouseDown={(input) => { if (input.target === input.currentTarget) setPrintDialogOpen(false) }}><section className="schedule-dialog practice-sheet-print-dialog" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-print-title">
         <header className="schedule-dialog-header"><div><Printer size={20} aria-hidden="true" /><h2 id="practice-sheet-print-title">Print Practice Sheet</h2></div><DialogCloseButton onClick={() => setPrintDialogOpen(false)} /></header>
         <div className="schedule-dialog-body"><p>{attachedPlaybooks.length} attached {attachedPlaybooks.length === 1 ? 'item is' : 'items are'} available to print after the Practice Sheet.</p><label className="practice-sheet-print-attachments"><input type="checkbox" checked={printAttachmentsSelected} onChange={(input) => setPrintAttachmentsSelected(input.target.checked)} /><span>Print attached Practice Scripts and Installs after the schedule</span></label></div>
