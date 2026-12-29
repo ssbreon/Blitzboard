@@ -1,0 +1,38 @@
+.board-bus-view { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; overflow: hidden; background: var(--form-bg); color: var(--text-h); text-align: left; }
+.board-bus-header { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/bus-team-travel.jpg'); }
+.board-bus-header .practice-sheet-header-meta-overlay span { display: inline-flex; align-items: center; gap: 5px; }
+.board-bus-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--form-border); }
+.board-bus-toolbar > div { display: flex; align-items: center; gap: 10px; }
+.board-bus-toolbar span, .board-bus-card h2 span, .board-bus-people h2 span { color: var(--text); font-size: 12px; font-weight: 400; }
+.board-bus-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.board-bus-content { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.board-bus-cards { display: grid; flex: 1; align-content: start; grid-template-columns: repeat(3, minmax(255px, 1fr)); gap: 16px; min-width: 0; overflow: auto; padding: 18px; }
+.board-bus-card { min-width: 0; }
+.board-bus-card h2, .board-bus-people h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 16px; }
+.board-bus-card h2 span { margin-left: auto; }
+.board-bus-shell { padding: 16px 10px 24px; border: 2px solid #718398; border-radius: 30px 30px 18px 18px; background: #e8edf2; box-shadow: inset 0 8px 0 #c5d2df; }
+.board-bus-driver { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 12px 16px; padding: 7px 10px; border: 1px solid #c5ced8; border-radius: 4px; background: #dce3eb; font-size: 12px; font-weight: 700; }
+.board-bus-seating { display: grid; grid-template-columns: 20px repeat(2, minmax(0, 1fr)) 16px repeat(2, minmax(0, 1fr)); gap: 6px; }
+.board-bus-column { text-align: center; font-size: 12px; font-weight: 700; }
+.board-bus-column-C { grid-column: 5; }
+.board-bus-seat-row { display: contents; }
+.board-bus-row-number { align-self: center; text-align: center; font-size: 12px; font-weight: 700; }
+.board-bus-seat-C { grid-column: 5; }
+.board-bus-seat-wrap { position: relative; min-width: 0; }
+.board-bus-seat { display: flex; width: 100%; height: 46px; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 2px; border: 1px dashed #a3aeb9; border-radius: 5px; background: #f9fafb; color: #64748b; cursor: pointer; }
+.board-bus-seat.is-occupied { border: 1px solid #67a8eb; background: #cbe4fa; color: #14283b; }
+.board-bus-seat.is-drop-target { border: 2px solid var(--navy-light); background: #a9d2f3; color: var(--navy-light); box-shadow: 0 0 0 2px #fff; }
+.board-bus-seat.is-selected, .board-bus-person.is-selected { outline: 2px solid var(--navy-light); outline-offset: 1px; }
+.board-bus-seat small, .board-bus-seat strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.15; }
+.board-bus-seat small { font-size: 10px; }
+.board-bus-remove { position: absolute; top: -5px; right: -5px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: #435d75; color: white; cursor: pointer; }
+.board-bus-people { box-sizing: border-box; flex: 0 0 230px; overflow-y: auto; padding: 18px 14px; border-left: 1px solid var(--form-border); background: var(--left-pane-bg); }
+.board-bus-people h2 { justify-content: space-between; }
+.board-bus-people h3 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; }
+.board-bus-person { display: flex; width: 100%; align-items: center; gap: 8px; margin-bottom: 5px; padding: 8px; border: 1px solid var(--form-border); border-radius: 4px; background: var(--form-bg); color: var(--text-h); text-align: left; cursor: grab; }
+.board-bus-person span { display: grid; min-width: 0; gap: 2px; }
+.board-bus-person strong { overflow-wrap: anywhere; font-size: 13px; }
+.board-bus-person small { color: var(--text); }
+.board-bus-clear-selection { border: 0; background: transparent; color: var(--navy-light); text-decoration: underline; cursor: pointer; }
+@media (max-width: 900px) { .board-bus-cards { grid-template-columns: repeat(3, 280px); } .board-bus-people { flex-basis: 185px; } }
+@media (max-width: 600px) { .board-bus-content { flex-direction: column-reverse; overflow: auto; } .board-bus-cards { flex: none; overflow-x: auto; } .board-bus-people { flex: none; max-height: 220px; border-left: 0; border-bottom: 1px solid var(--form-border); } .board-bus-toolbar { flex-wrap: wrap; } }

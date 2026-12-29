@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, Bus, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react'
 import { api } from './api'
 import { clearPendingInvitation, createApi, getAuthenticationError, isDevelopmentAuth, isEntraAuth, isSignedOut, pendingInvitation, resetSession, selectedDevelopmentPlan, signIn, signOut } from './api/client'
 import { AccountViews } from './components/account/AccountView'
@@ -31,6 +31,7 @@ import { PlayDesigner } from './components/PlayDesigner'
 import { PlaybookSlideshow } from './components/PlaybookSlideshow'
 import { PrintPreviewDialog } from './components/PrintPreviewDialog'
 import { TeamSchedule } from './components/TeamSchedule'
+import { BoardBusView } from './components/BoardBusView'
 import { GamePlanWorkspace } from './components/GamePlanWorkspace'
 import { PracticeScriptPlayGrid } from './components/PracticeScriptPlayGrid'
 import { applyPlayerLabelOption, buildMarkersFromTemplate, DEFAULT_PLAY_TEMPLATE, findPlayTemplate } from './utils/formations'
@@ -1386,6 +1387,10 @@ export function WorkspaceApp({
     if (saved.source === 'game' && storedBreadcrumb.parent?.kind === 'gamePlan') return saved
     return null
   })
+  const [boardBus, setBoardBus] = useState(() => storedBreadcrumb?.view === 'teamSchedule' && typeof storedBreadcrumb?.boardBus?.id === 'string' ? storedBreadcrumb.boardBus : null)
+  const handleBoardBusLoaded = useCallback((event) => {
+    setBoardBus((current) => current?.id === event.id && current.name !== event.name ? { ...current, name: event.name } : current)
+  }, [])
   const [practiceSheetRevisionToken, setPracticeSheetRevisionToken] = useState(0)
   const handlePracticeLoaded = useCallback((event) => {
     setPractice((current) => current?.id === event.id && current.name !== event.name ? { ...current, name: event.name } : current)
@@ -1422,7 +1427,7 @@ export function WorkspaceApp({
   const [duplicateRequest, setDuplicateRequest] = useState(null)
 
   const writable = workspace.capabilities.edit
-  const showFreePlanUpgrade = workspace.subscription.kind === 'free' && !parent && !designer && !slideshow && !cardPlaybook
+  const showFreePlanUpgrade = workspace.subscription.kind === 'free' && !parent && !designer && !slideshow && !cardPlaybook && !boardBus
   const defaults = workspace.kind === 'team'
     ? { ...authUser.preferences, ...workspace.defaults }
     : authUser.preferences
@@ -2019,6 +2024,7 @@ export function WorkspaceApp({
         const row = isPlay ? await api.getPlay(collection.id, result.id)
           : isReport ? await api.getScoutPlay(collection.id, result.id) : null
         setAccountDialog(null)
+        setBoardBus(null)
         setPractice(scriptPractice ? { id: scriptPractice.id, name: scriptPractice.name, source: 'schedule' } : null)
         setParentSettingsRequestId(null)
         setSlideshow(false)
@@ -2148,6 +2154,7 @@ export function WorkspaceApp({
     gamePlanTab,
     parent: parent ? { kind: parent.kind, id: parent.id } : null,
     practice,
+    boardBus,
     gameCardId: gameCard?.id ?? null,
     cardPlaybookId: cardPlaybook?.id ?? null,
     slideshow,
@@ -2222,6 +2229,7 @@ export function WorkspaceApp({
         onAdministration={() => requestLeave(() => setAdministrationOpen(true), 'Open Administrative Tools')}
         onNavigate={(nextView) => requestLeave(() => {
           setPractice(null)
+          setBoardBus(null)
           setSlideshow(false)
           if (['settings', 'profile', 'billing', 'team'].includes(nextView)) {
             setDesigner(null)
@@ -2243,7 +2251,7 @@ export function WorkspaceApp({
 
       <ResponsiveBreadcrumbs>
           <li>
-            {parent || practice ? (
+            {parent || practice || boardBus ? (
               <button
                 type="button"
                 disabled={busy}
@@ -2254,6 +2262,7 @@ export function WorkspaceApp({
                   setGameCard(null)
                   setCardPlaybook(null)
                   setPractice(null)
+                  setBoardBus(null)
                   setView(parent?.kind === 'playbook' && !practice ? 'playbooks' : 'teamSchedule')
                 }, parent?.kind === 'playbook' && !practice ? 'Leave playbook' : 'Return to Team Schedule')}
               >
@@ -2294,6 +2303,7 @@ export function WorkspaceApp({
           {practice && <li>{designer || slideshow || cardPlaybook
             ? <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setGameCard(null); setCardPlaybook(null) }, 'Return to Practice Sheet')}><BreadcrumbLabel icon={ClipboardList}>{practice.name || 'Practice Sheet'}</BreadcrumbLabel></button>
             : <span aria-current="page"><BreadcrumbLabel icon={ClipboardList}>{practice.name || 'Practice Sheet'}</BreadcrumbLabel></span>}{!designer && !slideshow && !cardPlaybook && <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />}</li>}
+          {boardBus && <li><span aria-current="page"><BreadcrumbLabel icon={Bus}>{boardBus.name || 'Board Bus'}</BreadcrumbLabel></span><div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} /></li>}
           {cardPlaybook && <li>
             {designer || slideshow
               ? <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false) }, 'Return to plays')}><BreadcrumbLabel icon={BookOpen}>{cardPlaybook.name}</BreadcrumbLabel></button>
@@ -2527,8 +2537,11 @@ export function WorkspaceApp({
         />
         </BreadcrumbView>
       )}
+      {!restoring && boardBus && <BreadcrumbView active={!parent && !designer && !slideshow}>
+        <BoardBusView key={boardBus.id} api={api} eventId={boardBus.id} workspaceKind={workspace.kind} canEdit={writable} breadcrumbSettingsTarget={breadcrumbSettingsTarget} onEventLoaded={handleBoardBusLoaded} onGuardChange={onGuardChange} requestLeave={requestLeave} locationSuggestions={workspace.suggestionLists?.location || []} />
+      </BreadcrumbView>}
       {!restoring && (
-        <BreadcrumbView active={!parent && !cardPlaybook && !designer && !slideshow}>
+        <BreadcrumbView active={!boardBus && !parent && !cardPlaybook && !designer && !slideshow}>
       {view === 'teamSchedule' && (
         <>
           {showFreePlanUpgrade && <FreePlanUpgradeBanner onUpgrade={() => setAccountDialog('billing')} area="teamSchedule" />}
@@ -2550,6 +2563,7 @@ export function WorkspaceApp({
             requestLeave={requestLeave}
             practiceBreadcrumbSettingsTarget={practice && !designer && !slideshow && !cardPlaybook ? breadcrumbSettingsTarget : null}
             onOpenPractice={(event) => setPractice({ id: event.id, name: event.name, source: 'schedule' })}
+            onOpenBoardBus={(event) => requestLeave(() => setBoardBus({ id: event.id, name: event.name }), 'Open Board Bus')}
             onClosePractice={() => setPractice(null)}
             onGuardChange={onGuardChange}
             onPracticeLoaded={handlePracticeLoaded}

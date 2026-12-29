@@ -2073,6 +2073,24 @@ class AuthenticationTests(unittest.TestCase):
             self.assertIn("Player 1", response_json(result)["error"]["message"])
         self.assertEqual(response_json(call_api("GET", path, "coach-b", workspace_id=team["id"]))["revision"], 1)
 
+    def test_bus_seats_are_validated_and_preserved(self):
+        team = self.team_fixture()
+        seats = [[None] * 56 for _ in range(3)]
+        seats[0][0] = {"kind": "player", "id": "player-1"}
+        seats[1][55] = {"kind": "staff", "id": "coach-b"}
+        created = call_api("POST", "schedule-events", "coach-b", {"name": "Travel", "eventType": "Board Bus", "eventDate": "2026-12-29", "busRosters": ["legacy notes", "", ""], "busSeats": seats}, team["id"])
+        self.assertEqual(created.status_code, 201)
+        event_id = response_json(created)["id"]
+        stored = response_json(call_api("GET", f"schedule-events/{event_id}", "coach-b", workspace_id=team["id"]))
+        self.assertEqual(stored["busSeats"], seats)
+        self.assertEqual(stored["busRosters"][0], "legacy notes")
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event_id}", "coach-b", {"busSeats": seats, "busSeatsRevision": 1}, team["id"]).status_code, 412)
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event_id}", "coach-b", {"busSeats": seats}, team["id"]).status_code, 428)
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event_id}", "coach-b", {"busSeats": seats, "busSeatsRevision": 0}, team["id"]).status_code, 200)
+        seats[2][0] = {"kind": "player", "id": "player-1"}
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event_id}", "coach-b", {"busSeats": seats}, team["id"]).status_code, 400)
+        self.assertEqual(call_api("PATCH", f"schedule-events/{event_id}", "outsider", {"busSeats": seats}, team["id"]).status_code, 403)
+
     def test_workspace_location_suggestions_are_validated_and_workspace_scoped(self):
         team = self.team_fixture()
         payload = {"suggestionLists": {

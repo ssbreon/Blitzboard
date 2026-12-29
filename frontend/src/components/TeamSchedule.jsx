@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Bus, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Copy, FolderOpen, GripVertical, Link, LoaderCircle, Menu, Plus, Printer, RefreshCw, Table2, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Copy, FolderOpen, GripVertical, Link, LoaderCircle, Menu, Plus, Printer, RefreshCw, Table2, Trash2 } from 'lucide-react'
 import { CategoryBadge } from './CategoryBadge'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { DuplicateItemDialog } from './DuplicateItemDialog'
@@ -98,8 +98,6 @@ export function ScheduleEventDialog({
   const [gameSite, setGameSite] = useState(initialEvent?.gameSite || '')
   const [notes, setNotes] = useState(initialEvent?.notes || '')
   const [dress, setDress] = useState(initialEvent?.dress || '')
-  const [addBusRosters, setAddBusRosters] = useState(initialEvent?.addBusRosters || 'No')
-  const [busRosters, setBusRosters] = useState(() => initialEvent?.busRosters || ['', '', ''])
   const [practiceScriptUnit, setPracticeScriptUnit] = useState('No')
   const [relatedGames, setRelatedGames] = useState([])
   const [relatedGameId, setRelatedGameId] = useState(initialEvent?.gamePlanIds?.[0] || '')
@@ -147,7 +145,7 @@ export function ScheduleEventDialog({
       const gamePlanIds = relatedGameId
         ? [relatedGameId, ...currentGamePlanIds.filter((id) => id !== currentRelatedGameId && id !== relatedGameId)]
         : currentGamePlanIds.filter((id) => id !== currentRelatedGameId)
-      await onSave({ eventType, name: name.trim(), eventDate, startTime, endTime, location: location.trim(), gameSite, ...(!isGame && { notes: notes.trim() }), ...(eventType === 'Practice' && { dress }), ...(showRelatedGame && { gamePlanIds }), ...(eventType === 'Practice' && !initialEvent && { practiceScriptUnit }), ...(eventType === 'Board Bus' && { addBusRosters, busRosters }) })
+      await onSave({ eventType, name: name.trim(), eventDate, startTime, endTime, location: location.trim(), gameSite, ...(!isGame && { notes: notes.trim() }), ...(eventType === 'Practice' && { dress }), ...(showRelatedGame && { gamePlanIds }), ...(eventType === 'Practice' && !initialEvent && { practiceScriptUnit }) })
     } catch (failure) {
       setError(failure)
     } finally {
@@ -157,7 +155,7 @@ export function ScheduleEventDialog({
 
   return (
     <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onCancel() }}>
-      <form className={`schedule-dialog${eventType === 'Board Bus' && addBusRosters === 'Yes' ? ' schedule-dialog-with-rosters' : ''}`} onSubmit={submit} aria-busy={saving}>
+      <form className="schedule-dialog" onSubmit={submit} aria-busy={saving}>
         <header className="schedule-dialog-header">
           <div><CalendarDays size={20} aria-hidden="true" /><h2>{initialEvent ? 'Edit Event' : 'Add Event'}</h2></div>
           <DialogCloseButton onClick={onCancel} disabled={saving} />
@@ -208,22 +206,8 @@ export function ScheduleEventDialog({
               </select>
             </label>}
           </div>}
-          {eventType === 'Board Bus' && <label className="schedule-field">
-            <span>Add Bus Rosters?</span>
-            <select value={addBusRosters} onChange={(event) => setAddBusRosters(event.target.value)} disabled={!canEdit || saving}>
-              <option value="No">No</option>
-              <option value="Yes">Yes</option>
-            </select>
-          </label>}
           <ErrorDialog error={error} message="We couldn't save this event. Your changes are still here so you can try again." />
         </div>
-        {eventType === 'Board Bus' && addBusRosters === 'Yes' && <aside className="schedule-rosters" aria-label="Roster">
-          <div className="schedule-rosters-eyebrow">Roster</div>
-          {busRosters.map((roster, index) => <section className="schedule-roster-card" key={index}>
-            <h3><Bus size={18} aria-hidden="true" />Bus {index + 1}</h3>
-            <label className="schedule-field"><span>Roster</span><textarea rows="3" value={roster} onChange={(event) => setBusRosters((current) => current.map((value, rosterIndex) => rosterIndex === index ? event.target.value : value))} disabled={!canEdit || saving} /></label>
-          </section>)}
-        </aside>}
         </div>
         <footer className="schedule-dialog-actions">
           {initialEvent && canDelete && <button type="button" className="schedule-delete-button" onClick={onDelete} disabled={saving}><Trash2 size={16} /> Delete</button>}
@@ -395,6 +379,7 @@ export function TeamSchedule({
   practiceId,
   practiceBreadcrumbSettingsTarget,
   onOpenPractice,
+  onOpenBoardBus,
   onClosePractice,
   onGuardChange,
   requestLeave,
@@ -515,6 +500,7 @@ export function TeamSchedule({
   function openEvent(event) {
     if (event.kind === 'game') onOpenGame(event)
     else if (event.eventType === 'Practice') onOpenPractice(event)
+    else if (event.eventType === 'Board Bus' && onOpenBoardBus) onOpenBoardBus(event)
     else setDialog({ event })
   }
 
@@ -553,7 +539,7 @@ export function TeamSchedule({
       if (dialog.event?.kind === 'game') await api.updateGamePlan(dialog.event.id, payload)
       else await onCreateGame(payload)
     } else {
-      const payload = { name: values.name, eventType: values.eventType, eventDate: values.eventDate, startTime: values.startTime, endTime: values.endTime, location: values.location, notes: values.notes, ...(values.eventType === 'Practice' && { dress: values.dress }), ...(values.gamePlanIds && { gamePlanIds: values.gamePlanIds }), ...(values.eventType === 'Board Bus' && { addBusRosters: values.addBusRosters, busRosters: values.busRosters }) }
+      const payload = { name: values.name, eventType: values.eventType, eventDate: values.eventDate, startTime: values.startTime, endTime: values.endTime, location: values.location, notes: values.notes, ...(values.eventType === 'Practice' && { dress: values.dress }), ...(values.gamePlanIds && { gamePlanIds: values.gamePlanIds }) }
       if (dialog.event?.kind === 'event') {
         await api.updateScheduleEvent(dialog.event.id, payload)
         if (dialog.event.id === practiceId) setPracticeRevision((value) => value + 1)

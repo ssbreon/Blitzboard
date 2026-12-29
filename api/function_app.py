@@ -685,12 +685,29 @@ def validate_schedule_event(payload, partial=False):
         return "name must be a non-empty string"
     if "eventType" in payload and payload["eventType"] not in allowed_types:
         return "eventType must be Practice, Film Review, Team Meeting, Team Meal, Board Bus, or Other"
-    if ("addBusRosters" in payload or "busRosters" in payload) and payload.get("eventType") != "Board Bus":
+    if ("addBusRosters" in payload or "busRosters" in payload or "busSeats" in payload) and payload.get("eventType") != "Board Bus":
         return "Bus rosters are only valid for Board Bus events"
     if "addBusRosters" in payload and payload["addBusRosters"] not in ("Yes", "No"):
         return "addBusRosters must be Yes or No"
     if "busRosters" in payload and (not isinstance(payload["busRosters"], list) or len(payload["busRosters"]) != 3 or any(not isinstance(roster, str) for roster in payload["busRosters"])):
         return "busRosters must be a list of three strings"
+    if "busSeats" in payload:
+        buses = payload["busSeats"]
+        if not isinstance(buses, list) or len(buses) != 3 or any(not isinstance(bus, list) or len(bus) != 56 for bus in buses):
+            return "busSeats must contain three buses with 56 seats each"
+        occupants = set()
+        for bus in buses:
+            for occupant in bus:
+                if occupant is None:
+                    continue
+                if (not isinstance(occupant, dict) or set(occupant) != {"kind", "id"}
+                        or occupant.get("kind") not in ("player", "staff") or not isinstance(occupant.get("id"), str)
+                        or not occupant["id"] or len(occupant["id"]) > 254):
+                    return "Each bus seat must contain a player or staff identifier"
+                key = (occupant["kind"], occupant["id"])
+                if key in occupants:
+                    return "Each person may occupy only one bus seat"
+                occupants.add(key)
     if "dress" in payload and payload["dress"] not in allowed_dresses | {""}:
         return "dress must be Full Pads, Half Pads, Uppers, Helmets, or Athletic"
     if payload.get("dress") and payload.get("eventType") != "Practice":
@@ -939,6 +956,15 @@ def dispatch(req, user, workspace, role):
             error = validate_schedule_event({**event, **payload}, partial=True)
             if error:
                 return response({"error": {"code": "VALIDATION_ERROR", "message": error}}, 400)
+            if "busSeatsRevision" in payload and "busSeats" not in payload:
+                raise accounts.AccountError("VALIDATION_ERROR", "A bus seat revision requires bus seats")
+            if "busSeats" in payload:
+                revision = payload.get("busSeatsRevision")
+                if type(revision) is not int or revision < 0:
+                    raise accounts.AccountError("REVISION_REQUIRED", "Reopen this event before saving bus seats", 428)
+                if revision != event.get("busSeatsRevision", 0):
+                    raise accounts.AccountError("RECORD_CHANGED", "Bus seats changed. Reopen the event before saving", 412)
+                payload["busSeatsRevision"] = revision + 1
             return update_record("scheduleEvents", event_id, payload)
         if method == "DELETE":
             if any(event_id in practice_event_ids(book) for book in storage.list("playbooks", owner_id=owner_id)):

@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { act, createElement } from 'react'
+import { createServer } from 'vite'
+import { JSDOM } from 'jsdom'
+
+test('bus seats support drag, click, removal, saving and reopening', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div><div id="breadcrumb"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  let record = { id: 'bus', name: 'Away trip', eventType: 'Board Bus', eventDate: '2026-12-29', busRosters: ['Old list', '', ''] }
+  let guard
+  const api = {
+    getScheduleEvent: async () => structuredClone(record),
+    members: async () => ({ items: [{ userId: 'coach', name: 'Alex Smith', coachingTitle: 'Coach' }] }),
+    roster: async () => ({ items: [{ id: 'player', first_name: 'Jane', last_name: 'Smith', jersey_number: '00', grade: '11' }, { id: 'other', first_name: 'Sam', last_name: 'Jones' }] }),
+    updateScheduleEvent: async (_id, payload) => { record = { ...record, ...structuredClone(payload), busSeatsRevision: payload.busSeatsRevision + 1 }; return structuredClone(record) },
+  }
+  try {
+    const { BoardBusView } = await server.ssrLoadModule('/src/components/BoardBusView.jsx')
+    const props = { api, eventId: 'bus', workspaceKind: 'team', canEdit: true, breadcrumbSettingsTarget: document.getElementById('breadcrumb'), onGuardChange: (value) => { guard = value }, requestLeave: (action) => action() }
+    await act(async () => root.render(createElement(BoardBusView, props)))
+    assert.equal(document.querySelectorAll('.board-bus-card').length, 3)
+    assert.equal(document.querySelectorAll('.board-bus-seat').length, 168)
+    assert.ok(document.querySelector('[aria-label="Edit Event"]'))
+    assert.ok(document.querySelector('.board-bus-header .practice-sheet-header-meta-overlay .practice-sheet-meta'))
+    assert.equal(document.querySelector('.board-bus-legacy'), null)
+    assert.doesNotMatch(document.querySelector('.board-bus-view').textContent, /Old list/)
+    const player = [...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Jane Smith'))
+    assert.match(player.textContent, /#00 \| Grade 11/)
+    assert.doesNotMatch([...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Sam Jones')).textContent, /Grade/)
+    assert.doesNotMatch([...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Alex Smith')).textContent, /Grade/)
+    const seat = document.querySelector('[aria-label="Bus 1 seat 1A: Empty"]')
+    const transfer = { value: '', setData(_type, value) { this.value = value }, getData() { return this.value } }
+    const drag = new dom.window.Event('dragstart', { bubbles: true })
+    Object.defineProperty(drag, 'dataTransfer', { value: transfer })
+    const drop = new dom.window.Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(drop, 'dataTransfer', { value: transfer })
+    const hover = new dom.window.Event('dragover', { bubbles: true, cancelable: true })
+    await act(async () => player.dispatchEvent(drag))
+    await act(async () => seat.dispatchEvent(hover))
+    assert.ok(seat.classList.contains('is-drop-target'))
+    await act(async () => seat.parentElement.dispatchEvent(new dom.window.MouseEvent('dragleave', { bubbles: true, relatedTarget: seat })))
+    assert.ok(seat.classList.contains('is-drop-target'))
+    await act(async () => seat.parentElement.dispatchEvent(new dom.window.MouseEvent('dragleave', { bubbles: true, relatedTarget: document.body })))
+    assert.ok(!seat.classList.contains('is-drop-target'))
+    await act(async () => seat.dispatchEvent(hover))
+    await act(async () => seat.parentElement.dispatchEvent(drop))
+    assert.ok(!document.querySelector('.is-drop-target'))
+    assert.ok(document.querySelector('[aria-label="Bus 1 seat 1A: J. Smith"]'))
+    const occupiedSeat = document.querySelector('[aria-label="Bus 1 seat 1A: J. Smith"]')
+    await act(async () => occupiedSeat.dispatchEvent(drag))
+    await act(async () => occupiedSeat.dispatchEvent(hover))
+    assert.ok(occupiedSeat.classList.contains('is-drop-target'))
+    await act(async () => occupiedSeat.dispatchEvent(new dom.window.Event('dragend', { bubbles: true })))
+    assert.ok(!document.querySelector('.is-drop-target'))
+    assert.equal(guard.dirty, true)
+    await act(async () => [...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Alex Smith')).click())
+    await act(async () => document.querySelector('[aria-label="Bus 2 seat 14D: Empty"]').click())
+    assert.ok(document.querySelector('[aria-label="Bus 2 seat 14D: A. Smith"]'))
+    await act(async () => assert.equal(await guard.save(), true))
+    assert.equal(record.busSeats[0][0].id, 'player')
+    assert.equal(record.busSeats[1][55].id, 'coach')
+    assert.equal(record.busSeatsRevision, 1)
+    await act(async () => root.render(createElement(BoardBusView, { ...props, key: 'reopened' })))
+    assert.ok(document.querySelector('[aria-label="Bus 1 seat 1A: J. Smith"]'))
+    await act(async () => document.querySelector('[aria-label="Remove J. Smith from bus 1 seat 1A"]').click())
+    assert.ok([...document.querySelectorAll('.board-bus-person')].some((button) => button.textContent.includes('Jane Smith')))
+    assert.equal(guard.dirty, true)
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.MutationObserver
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
+
+test('Board Bus restores its breadcrumb, edits event details and returns to schedule', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.sessionStorage = dom.window.sessionStorage
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  dom.window.scrollTo = () => {}
+  dom.window.HTMLElement.prototype.checkVisibility = () => true
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const { createRoot } = await import('react-dom/client')
+  const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
+  const root = createRoot(document.getElementById('root'))
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  let event = { id: 'bus', name: 'Away trip', eventType: 'Board Bus', eventDate: today }
+  const api = new Proxy({
+    getScheduleEvent: async () => event,
+    listScheduleEvents: async () => ({ items: [event] }),
+    listGamePlans: async () => ({ items: [] }),
+    members: async () => ({ items: [] }),
+    roster: async () => ({ items: [] }),
+    updateScheduleEvent: async (_id, payload) => { event = { ...event, ...payload }; return event },
+    breadcrumbCache: { subscribe: () => () => {}, getSnapshot: () => 0, setOwner: () => {}, clear: () => {} },
+  }, { get: (target, key) => key in target ? target[key] : async () => ({ items: [] }) })
+  api.breadcrumbs = api
+  sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({ view: 'teamSchedule', parent: null, boardBus: { id: 'bus', name: 'Away trip' } }))
+  try {
+    const { WorkspaceApp } = await server.ssrLoadModule('/src/App.jsx')
+    const props = { authUser: { userId: 'coach', name: 'Coach', preferences: {} }, workspace: { id: 'workspace-1', name: 'Team', kind: 'team', capabilities: { edit: true }, subscription: { kind: 'team' }, usage: {}, limits: {} }, api, requestLeave: (action) => action(), onGuardChange: () => {}, onWorkspaceUpdated: () => {} }
+    await act(async () => root.render(createElement(WorkspaceApp, props)))
+    const breadcrumbs = document.querySelector('nav[aria-label="Breadcrumb"]')
+    assert.match(breadcrumbs.textContent, /Team Schedule.*Away trip/)
+    assert.ok(document.querySelector('.breadcrumb-view:not([hidden]) .board-bus-view'))
+    await act(async () => breadcrumbs.querySelector('[aria-label="Edit Event"]').click())
+    const nameInput = [...document.querySelectorAll('.schedule-dialog label')].find((label) => label.textContent.includes('Event name')).querySelector('input')
+    await act(async () => { Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(nameInput, 'Updated trip'); nameInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })) })
+    await act(async () => document.querySelector('.schedule-dialog').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
+    assert.match(breadcrumbs.textContent, /Updated trip/)
+    await act(async () => [...breadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Team Schedule')).click())
+    assert.ok(!breadcrumbs.textContent.includes('Updated trip'))
+    assert.ok(document.querySelector('.breadcrumb-view:not([hidden]) .team-schedule'))
+    await act(async () => document.querySelector('[aria-label="Schedule view options"]').click())
+    await act(async () => [...document.querySelectorAll('[role="menuitemradio"]')].find((item) => item.textContent.includes('Grid View')).click())
+    await act(async () => document.querySelector('.schedule-grid-view tbody tr').dispatchEvent(new dom.window.MouseEvent('dblclick', { bubbles: true })))
+    assert.match(breadcrumbs.textContent, /Team Schedule.*Updated trip/)
+    assert.ok(document.querySelector('.breadcrumb-view:not([hidden]) .board-bus-view'))
+  } finally {
+    await act(async () => root.unmount())
+    await server.close()
+    dom.window.close()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.sessionStorage
+    delete globalThis.MutationObserver
+    delete globalThis.getComputedStyle
+    delete globalThis.ResizeObserver
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
