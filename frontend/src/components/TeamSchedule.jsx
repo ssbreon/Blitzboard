@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Copy, FolderOpen, GripVertical, Link, LoaderCircle, Menu, Plus, Printer, RefreshCw, Table2, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Copy, FolderOpen, GripVertical, Link, LoaderCircle, Menu, Plus, Printer, RefreshCw, Table2, Trash2, UsersRound } from 'lucide-react'
 import { CategoryBadge } from './CategoryBadge'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { DuplicateItemDialog } from './DuplicateItemDialog'
@@ -228,7 +228,7 @@ function CalendarEventPill({ event, canEdit, movingEventKey, onOpenEvent, onCont
   const FilmIcon = EVENT_TYPE_ICONS['Film Review']
   const PracticeIcon = EVENT_TYPE_ICONS.Practice
   const BusIcon = EVENT_TYPE_ICONS['Board Bus']
-  const eventIcon = event.eventType === 'Film Review' ? <FilmIcon size={14} aria-hidden="true" /> : event.eventType === 'Practice' ? <PracticeIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meal' ? <MealIcon size={14} aria-hidden="true" /> : event.eventType === 'Board Bus' ? <BusIcon size={14} aria-hidden="true" /> : <Clock3 size={14} aria-hidden="true" />
+  const eventIcon = event.eventType === 'Film Review' ? <FilmIcon size={14} aria-hidden="true" /> : event.eventType === 'Practice' ? <PracticeIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meal' ? <MealIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meeting' ? <UsersRound size={14} aria-hidden="true" /> : event.eventType === 'Board Bus' ? <BusIcon size={14} aria-hidden="true" /> : <Clock3 size={14} aria-hidden="true" />
   const isMoving = movingEventKey === eventKey
   const linkedIndicator = event.kind !== 'game' && event.gamePlanIds?.length > 0 ? <span className="schedule-event-link-indicator" title="Linked to a Game" aria-label="Linked to a Game"><Link size={12} aria-hidden="true" /></span> : null
   return <div className={eventClass} onContextMenu={(contextEvent) => onContextMenu(contextEvent, event)}>

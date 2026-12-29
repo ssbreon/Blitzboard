@@ -940,6 +940,7 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
       { id: 'practice', kind: 'event', eventType: 'Practice', name: 'Practice <test>', startTime: '16:30', notes: 'Bring indoor shoes' },
       { id: 'film-review', kind: 'event', eventType: 'Film Review', name: 'Film Review', notes: 'Review red-zone coverage' },
       { id: 'meal', kind: 'event', eventType: 'Team Meal', name: 'Team Dinner' },
+      { id: 'meeting', kind: 'event', eventType: 'Team Meeting', name: 'Team Meeting' },
       { id: 'other', kind: 'event', eventType: 'Other', name: 'Team Activity', notes: 'Bring equipment' },
       { id: 'game', kind: 'game', eventType: 'Game', opponent: 'Northern York', name: 'Game vs. Northern York', startTime: '19:00', location: 'North Gym', result: 'W 37-12' },
     ]]])
@@ -949,6 +950,7 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     assert.match(month, /schedule-event-practice[\s\S]*?lucide-sport-shoe[\s\S]*?Practice &lt;test&gt;/)
     assert.match(month, /schedule-event-film-review[\s\S]*?lucide-video[\s\S]*?Film Review/)
     assert.match(month, /schedule-event-team-meal[\s\S]*?lucide-utensils-crossed[\s\S]*?Team Dinner/)
+    assert.match(month, /schedule-event-team-meeting[\s\S]*?lucide-users-round[\s\S]*?Team Meeting/)
     assert.match(month, /class="schedule-event-label"><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<span class="schedule-event-name">Practice &lt;test&gt;<\/span>/)
     assert.ok(month.includes('class="schedule-event-notes" title="Bring indoor shoes">Bring indoor shoes</span>'))
     assert.ok(month.includes('class="schedule-event-notes" title="Review red-zone coverage">Review red-zone coverage</span>'))

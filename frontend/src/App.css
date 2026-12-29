@@ -7058,7 +7058,16 @@ html.is-drilling-through * {
   font-weight: 650;
 }
 
-.schedule-event-team-meal,
+.schedule-event-team-meal {
+  background: #f4edfa;
+  border-color: #6b358a;
+  color: #6b358a;
+}
+
+.schedule-event-team-meeting {
+  background: #e4e6e9;
+}
+
 .schedule-event-team-meeting,
 .gp-event-card.schedule-event-team-meal,
 .gp-event-card.schedule-event-team-meeting {
