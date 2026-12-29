@@ -33,6 +33,7 @@ export function AttendanceDialog({ api, attendance, onSave, onClose }) {
 
   const unmarked = (players || []).filter((player) => !entries[player.id]).length
   const sortedPlayers = [...(players || [])].sort(SORTS.find(([value]) => value === sort)[3])
+  const nextUnmarked = sortedPlayers.find((player) => !entries[player.id])
 
   function mark(playerId, status) {
     setEntries((current) => {
@@ -78,7 +79,7 @@ export function AttendanceDialog({ api, attendance, onSave, onClose }) {
           </div>
           <ul className="practice-attendance-list">{sortedPlayers.map((player) => <li key={player.id}>
             <span className="practice-attendance-number">{player.jersey_number}</span>
-            <span className="practice-attendance-name">{playerName(player)}</span>
+            {nextUnmarked?.id === player.id ? <strong className="practice-attendance-name">{playerName(player)}</strong> : <span className="practice-attendance-name">{playerName(player)}</span>}
             <div className="practice-attendance-toggle" role="group" aria-label={`Attendance for ${player.first_name} ${player.last_name}`}>{STATUSES.map(([value, label, Icon]) => <button key={value} type="button" data-status={value} aria-pressed={entries[player.id] === value} disabled={busy} onClick={() => mark(player.id, value)}><Icon size={14} aria-hidden="true" />{label}</button>)}</div>
           </li>)}</ul>
         </>}
