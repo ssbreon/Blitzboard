@@ -1,0 +1,19 @@
+.roster-view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.roster-grid { flex: 1; min-height: 0; min-width: 0; }
+.roster-grid .data-grid-table-wrap { overflow-x: auto; }
+.roster-grid .data-grid-table { min-width: 1600px; }
+.roster-grid .data-grid-table input { width: 100%; min-width: 90px; box-sizing: border-box; }
+.roster-import { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 55%); }
+.roster-import-content { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: min(950px, 100%); max-height: 90vh; overflow-y: auto; padding: 20px; border-radius: 6px; background: var(--form-bg); color: var(--text); }
+.roster-import-content h3, .roster-import-content p { margin: 0; }
+.roster-mapping { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.roster-mapping label, .roster-review-row > label { display: grid; gap: 4px; font-size: 13px; }
+.roster-mapping input, .roster-mapping select, .roster-review-row select { width: 100%; min-width: 0; box-sizing: border-box; }
+.roster-review-list { display: grid; gap: 12px; overflow-y: auto; }
+.roster-review-row { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--form-border); }
+.roster-import-error { color: #b42318; }
+.roster-import-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 640px) {
+	.account-team-tabs { overflow-x: auto; overflow-y: hidden; }
+	.account-team-tabs .account-tab { flex: 0 0 auto; }
+}

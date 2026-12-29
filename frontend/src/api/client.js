@@ -260,6 +260,8 @@ export function createApi(workspaceId, onMutationState, sharedCache) {
     workspaces: () => request('/workspaces'),
     workspace: () => request('/workspace'),
     updateWorkspace: (payload) => request('/workspace', { method: 'PATCH', body: JSON.stringify(payload) }),
+    roster: () => request('/workspace/roster'),
+    updateRoster: (payload) => request('/workspace/roster', { method: 'PATCH', body: JSON.stringify(payload) }),
     workspaceLogo: () => logoRequest('GET'),
     uploadWorkspaceLogo: (file) => logoRequest('POST', file),
     deleteWorkspaceLogo: () => logoRequest('DELETE'),

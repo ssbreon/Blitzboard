@@ -36,7 +36,7 @@ test('account views retain drafts, register guards, and save their own changes',
   let guard
   let saved = 0
   const workspace = {
-    name: 'Alpha', kind: 'team', role: 'owner', permissions: ['workspace.settings', 'member.invite', 'member.remove', 'workspace.transfer_ownership'],
+    name: 'Alpha', kind: 'team', role: 'owner', permissions: ['workspace.settings', 'member.invite', 'member.remove', 'workspace.transfer_ownership', 'play.write'],
     defaults: {}, suggestionLists: { location: ['Field'] }, scoutingTendencies: {},
     subscription: { kind: 'free', status: 'active' }, seatsUsed: 1, seatLimit: 5,
     limits: { plays: 10 }, usage: { plays: 3 },
@@ -49,6 +49,8 @@ test('account views retain drafts, register guards, and save their own changes',
     members: async () => ({ items: [] }),
     invitations: async () => ({ items: [], deliveryMode: 'manual' }),
     workspaceLogo: async () => null,
+    roster: async () => ({ items: [], revision: 0 }),
+    updateRoster: async (value) => { calls.push(['roster', value]); return { items: value.items, revision: value.revision + 1 } },
     billing: async () => ({ connected: false, plans: { team: { month: 100, year: 1000 }, individual: { month: 50, year: 500 } } }),
   }
 
@@ -233,11 +235,35 @@ test('account views retain drafts, register guards, and save their own changes',
     await act(async () => assert.equal(await guard.save(), true))
     assert.ok(calls.some(([type, value]) => type === 'workspace' && value.name === 'Alpha Updated'))
 
+    await click('#account-team-tab-roster')
+    assert.ok(document.querySelector('#account-team-tab-roster .lucide-users-round'))
+    await click('#account-team-panel-roster [aria-label="More actions"]')
+    await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === 'Import CSV').click())
+    const rosterFile = document.querySelector('#account-team-panel-roster input[type="file"]')
+    Object.defineProperty(rosterFile, 'files', { configurable: true, value: [{ text: async () => 'First,Last,Email Address,Jersey #,Pos,player_id\nJane,Doe,jane@example.com,00,QB,external-1' }] })
+    await act(async () => rosterFile.dispatchEvent(new dom.window.Event('change', { bubbles: true })))
+    assert.match(document.querySelector('.roster-import').textContent, /Generic CSV/)
+    await setValue('.roster-mapping label:nth-child(6) select', '4')
+    await click('.roster-import-actions .primary-button')
+    assert.match(document.querySelector('.roster-import').textContent, /1 new/)
+    await click('.roster-import-actions .primary-button')
+    assert.equal(guard.dirty, true)
+    assert.ok(document.querySelector('#account-team-panel-roster tbody .lucide-user-round'))
+    assert.ok(![...document.querySelectorAll('#account-team-panel-roster th')].some((header) => header.textContent.trim() === 'Player ID'))
+    assert.equal(document.querySelector('#account-team-panel-roster input[aria-label^="Player ID for"]'), null)
+    assert.equal(calls.filter(([type]) => type === 'roster').length, 0)
+    await act(async () => assert.equal(await guard.save(), true))
+    const savedPlayer = calls.find(([type]) => type === 'roster')[1].items[0]
+    assert.equal(savedPlayer.jersey_number, '00')
+    assert.equal(savedPlayer.offensive_position, 'QB')
+    assert.equal(savedPlayer.email, 'jane@example.com')
+    assert.equal(savedPlayer.player_id, 'external-1')
+
     await render('billing')
     await click('#account-billing-tab-usage')
     assert.match(document.querySelector('#account-billing-panel-usage').textContent, /3 \/ 10/)
     assert.equal(guard.dirty, false)
-    assert.equal(saved, 4)
+    assert.equal(saved, 5)
 
     user.preferences.timezone = 'UTC'
     let invitationItems = [

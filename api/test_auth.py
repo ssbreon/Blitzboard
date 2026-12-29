@@ -2053,6 +2053,26 @@ class AuthenticationTests(unittest.TestCase):
                 self.assertEqual(call_api(method, path, "coach-b", payload, team["id"]).status_code, 403)
         self.assertEqual(call_api("GET", "workspace/members", "coach-b", workspace_id=team["id"]).status_code, 200)
 
+    def test_roster_is_private_validated_and_revision_checked(self):
+        team = self.team_fixture()
+        path = "workspace/roster"
+        player = {"id": "3e941ca4-a4cb-42f3-8636-56ed1b211a20", "player_id": "external-1", "first_name": " Jane ", "last_name": "Doe", "email": "jane@example.com", "jersey_number": "00", "offensive_position": "QB", "defensive_position": "DB"}
+        saved = call_api("PATCH", path, "coach-b", {"items": [player], "revision": 0}, team["id"])
+        self.assertEqual(saved.status_code, 200)
+        roster = response_json(call_api("GET", path, "local-coach", workspace_id=team["id"]))
+        self.assertEqual(roster["items"][0]["first_name"], "Jane")
+        self.assertEqual(roster["items"][0]["jersey_number"], "00")
+        self.assertEqual(roster["items"][0]["defensive_position"], "DB")
+        self.assertEqual(roster["items"][0]["email"], "jane@example.com")
+        self.assertNotIn("roster", response_json(call_api("GET", "workspace", "coach-b", workspace_id=team["id"])))
+        self.assertEqual(call_api("GET", path, "outsider", workspace_id=team["id"]).status_code, 403)
+        self.assertEqual(call_api("PATCH", path, "coach-b", {"items": [], "revision": 0}, team["id"]).status_code, 409)
+        for changes in ({"first_name": ""}, {"email": "not-an-email"}, {"graduation_year": "27"}, {"weight": "nan"}):
+            result = call_api("PATCH", path, "coach-b", {"items": [{**player, **changes}], "revision": 1}, team["id"])
+            self.assertEqual(result.status_code, 400)
+            self.assertIn("Player 1", response_json(result)["error"]["message"])
+        self.assertEqual(response_json(call_api("GET", path, "coach-b", workspace_id=team["id"]))["revision"], 1)
+
     def test_workspace_location_suggestions_are_validated_and_workspace_scoped(self):
         team = self.team_fixture()
         payload = {"suggestionLists": {

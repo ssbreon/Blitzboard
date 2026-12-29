@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRightLeft, Building2, CircleAlert, CircleCheck, Clock, Copy, Info, Mail, Minus, Trash2, Upload, UserRound } from 'lucide-react'
+import { ArrowRightLeft, Building2, CircleAlert, CircleCheck, Clock, Copy, Info, Mail, Minus, Trash2, Upload, UserRound, UsersRound } from 'lucide-react'
 import { DataGrid } from '../DataGrid'
 import { DeleteConfirmationDialog } from '../DeleteConfirmationDialog'
 import { AccountDialog } from './AccountDialog'
 import { AccountTabs } from './AccountTabs'
+import { RosterView } from './RosterView'
+import { rosterErrors } from './rosterCsv'
 
 const TEAM_TABS = [
   { id: 'workspace', label: 'Workspace', icon: Building2 },
   { id: 'staff', label: 'Staff', icon: UserRound },
   { id: 'invitations', label: 'Invitations', icon: Mail },
+  { id: 'roster', label: 'Roster', icon: UsersRound },
 ]
 // Format member and invitation timestamps, with a caller-specific fallback.
 const localDateTime = (value, fallback = 'Not available') => Number.isFinite(Date.parse(value))
@@ -57,6 +60,10 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   const [memberToMakeOwner, setMemberToMakeOwner] = useState(null)
   const [deliveryMode, setDeliveryMode] = useState(null)
   const [teamTab, setTeamTab] = useState('workspace')
+  const [roster, setRoster] = useState([])
+  const [savedRoster, setSavedRoster] = useState([])
+  const [rosterRevision, setRosterRevision] = useState(null)
+  const [rosterLoadFailed, setRosterLoadFailed] = useState(false)
   const [logoFile, setLogoFile] = useState(null)
   const [logoPreview, setLogoPreview] = useState(null)
   const [hasStoredLogo, setHasStoredLogo] = useState(false)
@@ -67,12 +74,27 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
-  const dirty = JSON.stringify(form) !== JSON.stringify(savedForm) || Boolean(logoFile || logoRemoved)
+  const workspaceDirty = JSON.stringify(form) !== JSON.stringify(savedForm) || Boolean(logoFile || logoRemoved)
+  const rosterDirty = JSON.stringify(roster) !== JSON.stringify(savedRoster)
+  const dirty = workspaceDirty || rosterDirty
   const teamEditable = workspace.kind === 'team' && Boolean(workspace.permissions?.includes('workspace.settings'))
   const canInvite = workspace.kind === 'team' && Boolean(workspace.permissions?.includes('member.invite'))
   const canRemove = workspace.kind === 'team' && Boolean(workspace.permissions?.includes('member.remove'))
   const canTransfer = workspace.kind === 'team' && Boolean(workspace.permissions?.includes('workspace.transfer_ownership'))
   const ownerCount = members.filter((member) => member.role === 'owner').length
+  const rosterEditable = Boolean(workspace.permissions?.includes('play.write'))
+
+  useEffect(() => {
+    if (teamTab !== 'roster' || rosterRevision !== null) return undefined
+    let active = true
+    api.roster().then((result) => {
+      if (!active) return
+      setRoster(result.items)
+      setSavedRoster(result.items)
+      setRosterRevision(result.revision)
+    }).catch((failure) => { if (active) { setError(failure); setRosterLoadFailed(true) } })
+    return () => { active = false }
+  }, [api, teamTab, rosterRevision])
 
   // Revoke the previous object URL before displaying a replacement preview.
   function replaceLogoPreview(file) {
@@ -126,7 +148,15 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
     setError(null)
     setNotice('')
     try {
-      onWorkspaceUpdated(await api.updateWorkspace({ name: form.name }))
+      const invalid = roster.findIndex((player) => rosterErrors(player).length)
+      if (rosterDirty && invalid >= 0) throw new Error(`Player ${invalid + 1}: ${rosterErrors(roster[invalid]).join('; ')}`)
+      if (rosterDirty) {
+        const result = await api.updateRoster({ items: roster, revision: rosterRevision })
+        setRoster(result.items)
+        setSavedRoster(result.items)
+        setRosterRevision(result.revision)
+      }
+      if (workspaceDirty) onWorkspaceUpdated(await api.updateWorkspace({ name: form.name }))
       if (logoFile) {
         await api.uploadWorkspaceLogo(logoFile)
         setHasStoredLogo(true)
@@ -246,7 +276,7 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
   }
 
   return <><AccountDialog view="team" workspace={workspace} onDismiss={onDismiss} saving={saving} loading={loading} error={error} notice={notice} className="account-team-dialog">
-    <AccountTabs tabs={TEAM_TABS.filter((tab) => tab.id !== 'invitations' || canInvite)} activeTab={teamTab} onChange={setTeamTab} idPrefix="account-team" label="Team sections" className="account-team-tabs" />
+    <AccountTabs tabs={TEAM_TABS.filter((tab) => tab.id !== 'invitations' || canInvite)} activeTab={teamTab} onChange={(tab) => { if (tab === 'roster') setRosterLoadFailed(false); setTeamTab(tab) }} idPrefix="account-team" label="Team sections" className="account-team-tabs" />
     <div className="account-team-panels">
       <div id="account-team-panel-workspace" className={`account-team-panel${teamTab === 'workspace' ? ' active' : ''}`} role="tabpanel" aria-labelledby="account-team-tab-workspace" aria-hidden={teamTab !== 'workspace'} inert={teamTab !== 'workspace'} tabIndex={teamTab === 'workspace' ? 0 : -1}>
         <form className="account-form" onSubmit={save}>
@@ -329,6 +359,9 @@ export function TeamView({ user, workspace, api, onWorkspaceUpdated, onGuardChan
           /></div>}
         </section>
       </div>}
+      <div id="account-team-panel-roster" className={`account-team-panel${teamTab === 'roster' ? ' active' : ''}`} role="tabpanel" aria-labelledby="account-team-tab-roster" aria-hidden={teamTab !== 'roster'} inert={teamTab !== 'roster'} tabIndex={teamTab === 'roster' ? 0 : -1}>
+        {rosterRevision === null ? !rosterLoadFailed && <p>Loading roster...</p> : <RosterView rows={roster} onChange={setRoster} canEdit={rosterEditable} busy={saving} onError={setError} />}
+      </div>
     </div>
     <div className="account-form-actions">
       <button type="button" className="dialog-cancel secondary-button" disabled={saving} onClick={() => onDismiss?.()}>Cancel</button>

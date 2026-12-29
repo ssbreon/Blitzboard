@@ -14,7 +14,7 @@ from enum import Enum
 from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import parse_qs, quote, urlparse
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 logger = logging.getLogger(__name__)
 
@@ -1286,6 +1286,59 @@ def account_route(storage, identity, workspace, role, path, method, payload):
         return storage.save("profiles", profile)["preferences"], 200
     if path == ["workspaces"] and method == "GET":
         return {"items": accessible(storage, user_id)}, 200
+    if path == ["workspace", "roster"]:
+        if not workspace or workspace.get("kind") != "team":
+            raise AccountError("NOT_FOUND", "Team roster was not found", 404)
+        if method == "GET":
+            require_permission(workspace, role, Permission.PLAY_READ)
+            return {"items": workspace.get("roster", []), "revision": workspace.get("rosterRevision", 0)}, 200
+        if method == "PATCH":
+            require_permission(workspace, role, Permission.PLAY_WRITE)
+            if payload.get("revision") != workspace.get("rosterRevision", 0):
+                raise AccountError("CONFLICT", "Roster changed since it was loaded; reload before saving", 409)
+            items = payload.get("items")
+            fields = ("player_id", "first_name", "last_name", "email", "jersey_number", "offensive_position", "defensive_position", "grade", "graduation_year", "height", "weight", "status")
+            if not isinstance(items, list) or len(items) > 2000:
+                raise AccountError("VALIDATION_ERROR", "Roster must contain at most 2000 players")
+            normalized = []
+            identifiers = set()
+            for index, item in enumerate(items, 1):
+                if not isinstance(item, dict) or any(not isinstance(item.get(field, ""), str) or len(item.get(field, "")) > 254 for field in fields):
+                    raise AccountError("VALIDATION_ERROR", f"Player {index}: fields must be text of at most 254 characters")
+                player = {field: item.get(field, "").strip() for field in fields}
+                identifier = item.get("id")
+                try:
+                    identifier = str(UUID(identifier))
+                except (ValueError, TypeError, AttributeError):
+                    raise AccountError("VALIDATION_ERROR", f"Player {index}: invalid internal ID")
+                if identifier in identifiers:
+                    raise AccountError("VALIDATION_ERROR", f"Player {index}: duplicate internal ID")
+                identifiers.add(identifier)
+                if not player["first_name"] or not player["last_name"]:
+                    raise AccountError("VALIDATION_ERROR", f"Player {index}: first and last name are required")
+                email = player["email"]
+                if email:
+                    display, address = parseaddr(email)
+                    if display or address != email or email.count("@") != 1 or any(character.isspace() for character in email) or "." not in email.split("@")[-1]:
+                        raise AccountError("VALIDATION_ERROR", f"Player {index}: invalid email address")
+                if player["grade"] and not player["grade"].isdigit():
+                    raise AccountError("VALIDATION_ERROR", f"Player {index}: grade must be a number")
+                if player["graduation_year"] and (len(player["graduation_year"]) != 4 or not player["graduation_year"].isdigit()):
+                    raise AccountError("VALIDATION_ERROR", f"Player {index}: graduation year must be four digits")
+                if player["weight"]:
+                    try:
+                        weight = float(player["weight"])
+                        if not 0 < weight < 2000:
+                            raise ValueError()
+                    except ValueError:
+                        raise AccountError("VALIDATION_ERROR", f"Player {index}: weight must be a positive number")
+                normalized.append({"id": identifier, **player})
+            if len(json.dumps(normalized, ensure_ascii=False).encode("utf-8")) > 1000000:
+                raise AccountError("VALIDATION_ERROR", "Roster is too large to save")
+            workspace["roster"] = normalized
+            workspace["rosterRevision"] = workspace.get("rosterRevision", 0) + 1
+            storage.save("workspaces", workspace)
+            return {"items": normalized, "revision": workspace["rosterRevision"]}, 200
     if path == ["workspace"]:
         if method == "GET":
             enter_workspace(storage, workspace)
