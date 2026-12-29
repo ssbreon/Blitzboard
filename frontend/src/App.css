@@ -6404,6 +6404,10 @@ html.is-drilling-through * {
   text-align: left;
 }
 
+.team-schedule .schedule-event-board-bus .schedule-event-notes {
+  display: none;
+}
+
 #root:has(> .team-schedule),
 #root:has(> .breadcrumb-view:not([hidden]) > .team-schedule) {
   height: 100svh;

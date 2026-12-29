@@ -4,6 +4,7 @@ import { Bus, CalendarDays, Clock3, History, MapPin, Menu, Pencil, Plus, Printer
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { ScheduleEventDialog } from './TeamSchedule'
+import { practiceSheetDateLabel, practiceSheetTimeLabel } from '../utils/practiceSheet.jsx'
 import './PracticeSheet.css'
 import './BoardBusView.css'
 
@@ -185,7 +186,7 @@ export function BoardBusView({ api, eventId, workspaceKind, canEdit, breadcrumbS
     <section className="board-bus-section">
     <header className="practice-sheet-header board-bus-header"><div className="practice-sheet-header-details">
       <p className="practice-sheet-eyebrow">Board Bus</p><h1>{event.name}</h1>
-      <div className="practice-sheet-header-meta-overlay"><div className="practice-sheet-meta"><span><CalendarDays size={15} aria-hidden="true" /> {event.eventDate}</span>{event.startTime && <span><Clock3 size={15} aria-hidden="true" /> {event.startTime}</span>}{event.location && <span><MapPin size={15} aria-hidden="true" /> {event.location}</span>}</div></div>
+      <div className="practice-sheet-header-meta-overlay"><div className="practice-sheet-meta"><span><CalendarDays size={15} aria-hidden="true" /> {practiceSheetDateLabel(event.eventDate)}</span>{event.startTime && <span><Clock3 size={15} aria-hidden="true" /> {practiceSheetTimeLabel(event.startTime)}</span>}{event.location && <span><MapPin size={15} aria-hidden="true" /> {event.location}</span>}</div>{event.notes && <div className="practice-sheet-dress-row"><p className="practice-sheet-event-notes" title={event.notes}><strong>Notes</strong><span>{event.notes}</span></p></div>}</div>
     </div></header>
     <div className="board-bus-toolbar"><div><strong>Bus seating</strong><span>{assigned.size} assigned</span><span role="status">{importing ? 'Importing...' : importNotice}</span></div><div><div className="toolbar-menu" ref={menuRef}>
       <button type="button" className="hamburger-button" aria-label="Board Bus options" aria-haspopup="true" aria-expanded={menuOpen} title="Board Bus options" disabled={busy} onClick={() => setMenuOpen((open) => !open)}><Menu size={19} aria-hidden="true" /></button>

@@ -16,7 +16,7 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
   const { createRoot } = await import('react-dom/client')
   const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
   const root = createRoot(document.getElementById('root'))
-  let record = { id: 'bus', name: 'Away trip', eventType: 'Board Bus', eventDate: '2026-12-29', busRosters: ['Old list', '', ''] }
+  let record = { id: 'bus', name: 'Away trip', eventType: 'Board Bus', eventDate: '2026-12-29', startTime: '15:30', notes: 'Use the west entrance', busRosters: ['Old list', '', ''] }
   let guard
   const api = {
     getScheduleEvent: async () => structuredClone(record),
@@ -34,6 +34,9 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     assert.equal(document.querySelectorAll('.board-bus-seat').length, 168)
     assert.ok(document.querySelector('[aria-label="Edit Event"]'))
     assert.ok(document.querySelector('.board-bus-header .practice-sheet-header-meta-overlay .practice-sheet-meta'))
+    assert.ok(document.querySelector('.board-bus-header .practice-sheet-meta').textContent.includes(new Date('2026-12-29T00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })))
+    assert.ok(document.querySelector('.board-bus-header .practice-sheet-meta').textContent.includes(new Date(2000, 0, 1, 15, 30).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))
+    assert.equal(document.querySelector('.board-bus-header .practice-sheet-event-notes').textContent, 'NotesUse the west entrance')
     assert.equal(document.querySelector('.board-bus-legacy'), null)
     assert.doesNotMatch(document.querySelector('.board-bus-view').textContent, /Old list/)
     const player = [...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Jane Smith'))
