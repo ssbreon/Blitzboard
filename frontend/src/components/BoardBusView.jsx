@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Bus, CalendarDays, Clock3, History, MapPin, Menu, Pencil, Plus, Printer, RefreshCw, Save, UserRound, X } from 'lucide-react'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
@@ -18,7 +17,7 @@ function twoMonthsBefore(date) {
   return new Date(Date.UTC(year, month - 3, Math.min(day, lastDay))).toISOString().slice(0, 10)
 }
 
-export function BoardBusView({ api, eventId, workspaceKind, canEdit, breadcrumbSettingsTarget, onEventLoaded, onGuardChange, requestLeave, locationSuggestions = [] }) {
+export function BoardBusView({ api, eventId, workspaceKind, canEdit, onEventLoaded, onGuardChange, requestLeave, locationSuggestions = [] }) {
   const [event, setEvent] = useState(null)
   const [people, setPeople] = useState([])
   const [seats, setSeats] = useState(emptySeats)
@@ -182,12 +181,11 @@ export function BoardBusView({ api, eventId, workspaceKind, canEdit, breadcrumbS
   return <main className="board-bus-view" onDragEnd={() => { setDragging(false); setDropTarget(null) }}>
     <ErrorDialog error={error} message="We couldn't save the bus seating. Your changes are still here." />
     <ErrorDialog error={importError} message="We couldn't import previous rosters." />
-    {canEdit && breadcrumbSettingsTarget && createPortal(<button type="button" className="breadcrumb-settings breadcrumb-settings-icon-only" onClick={() => requestLeave(() => setEditing(true), 'Edit Event')} disabled={busy} title="Edit Event" aria-label="Edit Event"><Pencil size={18} aria-hidden="true" /></button>, breadcrumbSettingsTarget)}
     <section className="board-bus-section">
     <header className="practice-sheet-header board-bus-header"><div className="practice-sheet-header-details">
       <p className="practice-sheet-eyebrow">Board Bus</p><h1>{event.name}</h1>
       <div className="practice-sheet-header-meta-overlay"><div className="practice-sheet-meta"><span><CalendarDays size={15} aria-hidden="true" /> {practiceSheetDateLabel(event.eventDate)}</span>{event.startTime && <span><Clock3 size={15} aria-hidden="true" /> {practiceSheetTimeLabel(event.startTime)}</span>}{event.location && <span><MapPin size={15} aria-hidden="true" /> {event.location}</span>}</div>{event.notes && <div className="practice-sheet-dress-row"><p className="practice-sheet-event-notes" title={event.notes}><strong>Notes</strong><span>{event.notes}</span></p></div>}</div>
-    </div></header>
+    </div>{canEdit && <button type="button" className="primary-button practice-sheet-edit-event" onClick={() => requestLeave(() => setEditing(true), 'Edit Event')} disabled={busy}><Pencil size={16} aria-hidden="true" />Edit Event</button>}</header>
     <div className="board-bus-toolbar"><div><strong>Bus seating</strong><span>{assigned.size} assigned</span><span role="status">{importing ? 'Importing...' : importNotice}</span></div><div><div className="toolbar-menu" ref={menuRef}>
       <button type="button" className="hamburger-button" aria-label="Board Bus options" aria-haspopup="true" aria-expanded={menuOpen} title="Board Bus options" disabled={busy} onClick={() => setMenuOpen((open) => !open)}><Menu size={19} aria-hidden="true" /></button>
       {menuOpen && <div className="toolbar-dropdown data-grid-toolbar-dropdown board-bus-dropdown" role="menu" aria-label="Board Bus options"><div className="data-grid-menu-actions" role="group" aria-label="Board Bus actions"><div className="account-menu-section-label">Actions</div>{canEdit && <button type="button" role="menuitem" className="menu-item" onClick={() => { void importPreviousRosters() }}><History className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Import Previous Rosters</span></button>}<button type="button" role="menuitem" className="menu-item" onClick={refresh}><RefreshCw className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Refresh</span></button><button type="button" role="menuitem" className="menu-item" onClick={print}><Printer className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Print</span></button></div></div>}

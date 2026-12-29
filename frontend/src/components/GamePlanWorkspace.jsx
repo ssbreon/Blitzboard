@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, BookOpenCheck, CalendarDays, ClipboardList, Copy, GripVertical, Link, MoreVertical, Plus, Presentation, ScanSearch, Trash2, Unlink, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, BookOpenCheck, CalendarDays, ClipboardList, Copy, GripVertical, Link, MoreVertical, Pencil, Plus, Presentation, ScanSearch, Trash2, Unlink, X } from 'lucide-react'
 import { CategoryBadge } from './CategoryBadge'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
@@ -61,11 +61,11 @@ function cardSummaryDetails(item) {
 }
 
 /** Display the selected game's identity, schedule, and result. */
-export function GamePlanHeader({ game, onBack }) {
+export function GamePlanHeader({ game, onBack, onEditEvent, editDisabled }) {
   const days = game.gameDate ? Math.round((new Date(`${game.gameDate}T00:00`) - new Date(`${today()}T00:00`)) / 86400000) : null
   const opponent = (game.opponent || game.name || '').replace(/^Game vs\.\s*/i, '')
 
-  return <header className="gp-header"><div><p className="gp-eyebrow">Game Plan {game.gameSite && ` / ${game.gameSite}`}</p><h1>{game.gameSite === 'Away' ? '@' : 'vs.'} {opponent}</h1><div className="gp-header-info-overlay"><p className="gp-game-details"><CalendarDays size={16} aria-hidden="true" />{dateLabel(game.gameDate)}<span>{timeLabel(game.startTime)}</span>{game.location && <span>{game.location}</span>}{days !== null && <span className="gp-countdown">{days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} to game time!` : days === 0 ? 'Game day' : 'Past game'}</span>}{days < 0 && game.result && <span className={`gp-result gp-result-${game.result[0].toLowerCase()}`} aria-label={`Result: ${game.result}`}>{game.result}</span>}</p></div></div><div className="gp-header-right">{onBack && <button type="button" className="gp-back-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to Game Plan</button>}</div></header>
+  return <header className="gp-header"><div><p className="gp-eyebrow">Game Plan {game.gameSite && ` / ${game.gameSite}`}</p><h1>{game.gameSite === 'Away' ? '@' : 'vs.'} {opponent}</h1><div className="gp-header-info-overlay"><p className="gp-game-details"><CalendarDays size={16} aria-hidden="true" />{dateLabel(game.gameDate)}<span>{timeLabel(game.startTime)}</span>{game.location && <span>{game.location}</span>}{days !== null && <span className="gp-countdown">{days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} to game time!` : days === 0 ? 'Game day' : 'Past game'}</span>}{days < 0 && game.result && <span className={`gp-result gp-result-${game.result[0].toLowerCase()}`} aria-label={`Result: ${game.result}`}>{game.result}</span>}</p></div></div><div className="gp-header-right">{onBack && <button type="button" className="gp-back-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to Game Plan</button>}{onEditEvent && <button type="button" className="primary-button gp-edit-event" onClick={onEditEvent} disabled={editDisabled}><Pencil size={16} aria-hidden="true" />Edit Event</button>}</div></header>
 }
 
 /** Render category-colored unit filters for the Game Plan summary. */
@@ -425,6 +425,8 @@ export function GamePlanWorkspace({
   game,
   reloadToken,
   readOnly,
+  onEditEvent,
+  editEventDisabled,
   canCreate,
   canDuplicate,
   canDelete,
@@ -667,7 +669,7 @@ export function GamePlanWorkspace({
   </section>
 
   return <section className="gp-workspace gp-workspace-overview" aria-label="Game week workspace" aria-busy={busy}>
-    <GamePlanHeader game={game} />
+    <GamePlanHeader game={game} onEditEvent={onEditEvent} editDisabled={editEventDisabled} />
     <ErrorDialog error={error} message="We couldn't complete the workspace action. Your existing records are unchanged unless the action succeeded." />
     {!data ? <div className="gp-empty">{error ? <button type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button> : <LoadingIndicator compact label="Loading Game Plan..." />}</div> : <div className="gp-overview">
       <GamePlanCardBoard

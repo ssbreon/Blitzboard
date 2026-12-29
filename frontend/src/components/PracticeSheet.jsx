@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, BookOpenCheck, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Clock3, CornerDownRight, GripVertical, Menu, Paperclip, Pencil, Plus, Printer, RefreshCw, Save, Table2, Trash2, UserCheck, Users } from 'lucide-react'
 import { AttendanceDialog } from './AttendanceDialog'
 import { ErrorDialog } from './ErrorDialog'
@@ -45,7 +44,6 @@ export function PracticeSheet({
   canCreatePracticeScript = true,
   periodSuggestions = [],
   activityGroupSuggestions = [],
-  breadcrumbSettingsTarget,
   onEditEvent,
   onSaved,
   onGuardChange,
@@ -590,11 +588,11 @@ export function PracticeSheet({
         onSaved?.()
       }}
     />}
-    {canEdit && breadcrumbSettingsTarget && createPortal(<button type="button" className="breadcrumb-settings breadcrumb-settings-icon-only" onClick={() => requestLeave(() => onEditEvent(event), 'Edit Event')} disabled={busy} title="Edit Event" aria-label="Edit Event"><Pencil size={18} aria-hidden="true" /></button>, breadcrumbSettingsTarget)}
     <header className="practice-sheet-header">
       <div className="practice-sheet-header-details"><p className="practice-sheet-eyebrow">Practice Sheet</p><h1>{event.name}</h1><div className="practice-sheet-header-meta-overlay"><p className="practice-sheet-meta"><CalendarDays size={16} /><span>{practiceSheetDateLabel(event.eventDate)}</span>{(event.startTime || event.endTime) && <span>{event.startTime && practiceSheetTimeLabel(event.startTime)}{event.startTime && event.endTime && ' - '}{!event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}{event.startTime && event.endTime && practiceSheetTimeLabel(event.endTime)}</span>}{event.location && <span>at {event.location}</span>}</p>{(event.dress || event.notes) && <div className="practice-sheet-dress-row">{event.dress && <p className="practice-sheet-dress"><strong>Dress</strong><span>{event.dress}</span></p>}{event.notes && <p className="practice-sheet-event-notes" title={event.notes}><strong>Notes</strong><span>{event.notes}</span></p>}</div>}{attendanceLabel && (canTakeAttendance
         ? <button type="button" className="practice-attendance-badge" title="Edit attendance" onClick={() => setAttendanceDialogOpen(true)}><UserCheck size={15} aria-hidden="true" />{attendanceLabel}</button>
         : <span className="practice-attendance-badge"><UserCheck size={15} aria-hidden="true" />{attendanceLabel}</span>)}</div></div>
+      {canEdit && <button type="button" className="primary-button practice-sheet-edit-event" onClick={() => requestLeave(() => onEditEvent(event), 'Edit Event')} disabled={busy}><Pencil size={16} aria-hidden="true" />Edit Event</button>}
       {(teamLogoUrl || teamName) && (
         <div className="practice-sheet-print-brand">
           {teamLogoUrl && <img className="practice-sheet-print-logo" src={teamLogoUrl} alt={teamName ? `${teamName} logo` : 'Team logo'} />}

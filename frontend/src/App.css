@@ -7020,7 +7020,8 @@ html.is-drilling-through * {
 }
 
 .schedule-event-practice,
-.gp-event-card.schedule-event-practice {
+.gp-event-card.schedule-event-practice,
+.gp-overview-sidebar .gp-event-card.gp-schedule-event.schedule-event-practice {
   background: #eaf8ee;
   border-color: #176b39;
   color: #176b39;
@@ -7058,7 +7059,8 @@ html.is-drilling-through * {
   font-weight: 650;
 }
 
-.schedule-event-team-meal {
+.schedule-event-team-meal,
+.gp-overview-sidebar .gp-event-card.gp-schedule-event.schedule-event-team-meal {
   background: #f4edfa;
   border-color: #6b358a;
   color: #6b358a;
@@ -7069,7 +7071,6 @@ html.is-drilling-through * {
 }
 
 .schedule-event-team-meeting,
-.gp-event-card.schedule-event-team-meal,
 .gp-event-card.schedule-event-team-meeting {
   border-color: var(--navy);
 }

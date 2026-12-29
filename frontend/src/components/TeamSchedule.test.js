@@ -107,8 +107,11 @@ test('game overview links and unlinks installs independently of practices', asyn
   }
   try {
     const { GamePlanWorkspace } = await server.ssrLoadModule('/src/components/GamePlanWorkspace.jsx')
-    const props = { api, game, cards: [], onOpen: () => {}, onSlideshow: () => {}, onOpenReport: () => {} }
+    let editRequests = 0
+    const props = { api, game, cards: [], onOpen: () => {}, onSlideshow: () => {}, onOpenReport: () => {}, onEditEvent: () => { editRequests += 1 } }
     await act(async () => root.render(createElement(GamePlanWorkspace, props)))
+    await act(async () => document.querySelector('.gp-header .primary-button.gp-edit-event').click())
+    assert.equal(editRequests, 1)
     const sidebar = document.querySelector('.gp-installs-section')
     assert.ok(sidebar.textContent.includes('Existing Install'))
     const linkInstallButton = [...sidebar.querySelectorAll('button')].find((button) => button.textContent.includes('Link Install'))
@@ -470,6 +473,7 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
   let loads = 0
   let guard
   let leaveRequest
+  let editedEvent
   let savedPayloads = []
   let reloadSavedSheet = false
   const api = {
@@ -486,8 +490,13 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
       api, eventId: 'practice', canEdit: true, playbooks: [], activityGroupSuggestions: ['Team', 'QB', 'Custom'],
       onGuardChange: (value) => { guard = value },
       requestLeave: (action, title) => { leaveRequest = { action, title } },
+      onEditEvent: (event) => { editedEvent = event },
     })))
     assert.equal(guard.dirty, false)
+    await act(async () => document.querySelector('.practice-sheet-header .primary-button.practice-sheet-edit-event').click())
+    assert.equal(leaveRequest.title, 'Edit Event')
+    await act(async () => leaveRequest.action())
+    assert.equal(editedEvent.name, 'Practice')
     assert.ok(document.querySelector('.practice-sheet-header .practice-sheet-print-logo')?.getAttribute('src'))
     assert.equal(document.querySelector('.practice-sheet-header .practice-sheet-print-team-name')?.textContent, 'Varsity Eagles')
     assert.deepEqual([...document.querySelectorAll('.practice-period-columns-header > span')].map((el) => el.textContent).filter(Boolean), ['#', 'Start', 'Minutes', 'Period', 'Group Breakdown', 'Practice Script'])
@@ -827,11 +836,14 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     const gamePlanHeader = renderToStaticMarkup(createElement(GamePlanHeader, {
       game: { opponent: 'Falcons', gameDate: '2020-11-13', gameSite: 'Away', location: 'Stadium', result: 'W 37-12' },
       onBack: () => {},
+      onEditEvent: () => {},
     }))
     assert.ok(gamePlanHeader.includes('gp-header'))
     assert.ok(gamePlanHeader.includes('@ Falcons'))
     assert.ok(gamePlanHeader.includes('W 37-12'))
     assert.ok(gamePlanHeader.includes('Back to Game Plan'))
+    assert.ok(gamePlanHeader.includes('class="primary-button gp-edit-event"'))
+    assert.ok(gamePlanHeader.includes('Edit Event'))
     const createPracticeDialog = renderToStaticMarkup(createElement(ScheduleEventDialog, {
       api: {}, initialDate: '2026-11-10', canEdit: true, canCreateGame: false, canDelete: false,
       locationSuggestions: ['Marcal Paper Field', 'Kish Bank Field'],

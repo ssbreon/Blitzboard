@@ -950,7 +950,7 @@ function PlaysDrillthroughView({
           game={parentRecord} 
         />
       }
-      {active && breadcrumbSettingsTarget && createPortal(
+      {active && breadcrumbSettingsTarget && !(isGamePlan && !gameCard) && createPortal(
         <button
           type="button"
           className="breadcrumb-settings breadcrumb-settings-icon-only"
@@ -1058,7 +1058,7 @@ function PlaysDrillthroughView({
       {isGamePlan && !gameCard ? <>
         {showFreePlanUpgrade && <FreePlanUpgradeBanner onUpgrade={onFreePlanUpgrade} area={upgradeBannerArea} />}
         <GamePlanWorkspace
-        api={api} game={parentRecord} reloadToken={reloadToken} readOnly={readOnly} cards={GAME_CARD_VIEWS}
+        api={api} game={parentRecord} reloadToken={reloadToken} readOnly={readOnly} cards={GAME_CARD_VIEWS} onEditEvent={readOnly ? undefined : openSettings} editEventDisabled={saving || busy}
         canCreate={canAddGameCardItem} canDuplicate={canDuplicateGameCardItem} canDelete={canDeleteGameCardItem}
         onAdd={onAddGameCardItem} onOpen={onOpenGameCardItem} onSlideshow={onSlideshow}
         onDuplicate={onDuplicateGameCardItem} onDelete={onDeleteGameCardItem}
