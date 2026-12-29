@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Bus, CalendarDays, Clock3, MapPin, Pencil, Plus, Save, UserRound, X } from 'lucide-react'
+import { Bus, CalendarDays, Clock3, MapPin, Menu, Pencil, Plus, Printer, RefreshCw, Save, UserRound, X } from 'lucide-react'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { ScheduleEventDialog } from './TeamSchedule'
@@ -22,6 +22,9 @@ export function BoardBusView({ api, eventId, workspaceKind, canEdit, breadcrumbS
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
   const dirty = JSON.stringify(seats) !== JSON.stringify(savedSeats)
 
   useEffect(() => {
@@ -43,7 +46,42 @@ export function BoardBusView({ api, eventId, workspaceKind, canEdit, breadcrumbS
         onEventLoaded?.(record)
       }).catch((failure) => { if (active) setError(failure) })
     return () => { active = false }
-  }, [api, eventId, workspaceKind, onEventLoaded])
+  }, [api, eventId, workspaceKind, onEventLoaded, revision])
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    function handleOutsideClick(clickEvent) {
+      if (!menuRef.current?.contains(clickEvent.target)) setMenuOpen(false)
+    }
+    function handleEscape(keyEvent) {
+      if (keyEvent.key !== 'Escape') return
+      setMenuOpen(false)
+      menuRef.current?.querySelector('button')?.focus()
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [menuOpen])
+
+  function refresh() {
+    setMenuOpen(false)
+    requestLeave(() => {
+      setEvent(null)
+      setSeats(emptySeats())
+      setSavedSeats(emptySeats())
+      setSelected(null)
+      setError(null)
+      setRevision((value) => value + 1)
+    }, 'Refresh Board Bus')
+  }
+
+  function print() {
+    setMenuOpen(false)
+    window.print()
+  }
 
   async function saveSeats() {
     if (!dirty) return true
@@ -107,7 +145,10 @@ export function BoardBusView({ api, eventId, workspaceKind, canEdit, breadcrumbS
       <p className="practice-sheet-eyebrow">Board Bus</p><h1>{event.name}</h1>
       <div className="practice-sheet-header-meta-overlay"><div className="practice-sheet-meta"><span><CalendarDays size={15} aria-hidden="true" /> {event.eventDate}</span>{event.startTime && <span><Clock3 size={15} aria-hidden="true" /> {event.startTime}</span>}{event.location && <span><MapPin size={15} aria-hidden="true" /> {event.location}</span>}</div></div>
     </div></header>
-    <div className="board-bus-toolbar"><div><strong>Bus seating</strong><span>{assigned.size} assigned</span></div>{canEdit && <div><button type="button" className="secondary-button" disabled={!dirty || saving} onClick={() => { setSeats(savedSeats); setSelected(null) }}>Cancel</button><button type="button" className="primary-button" disabled={!dirty || saving} onClick={() => { void saveSeats() }}><Save size={16} aria-hidden="true" />{saving ? 'Saving...' : 'Save'}</button></div>}</div>
+    <div className="board-bus-toolbar"><div><strong>Bus seating</strong><span>{assigned.size} assigned</span></div><div><div className="toolbar-menu" ref={menuRef}>
+      <button type="button" className="hamburger-button" aria-label="Board Bus options" aria-haspopup="true" aria-expanded={menuOpen} title="Board Bus options" disabled={saving} onClick={() => setMenuOpen((open) => !open)}><Menu size={19} aria-hidden="true" /></button>
+      {menuOpen && <div className="toolbar-dropdown data-grid-toolbar-dropdown board-bus-dropdown" role="menu" aria-label="Board Bus options"><div className="data-grid-menu-actions" role="group" aria-label="Board Bus actions"><div className="account-menu-section-label">Actions</div><button type="button" role="menuitem" className="menu-item" onClick={refresh}><RefreshCw className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Refresh</span></button><button type="button" role="menuitem" className="menu-item" onClick={print}><Printer className="menu-item-icon" aria-hidden="true" /><span className="data-grid-menu-action-label">Print</span></button></div></div>}
+    </div>{canEdit && <><button type="button" className="secondary-button" disabled={!dirty || saving} onClick={() => { setSeats(savedSeats); setSelected(null) }}>Cancel</button><button type="button" className="primary-button" disabled={!dirty || saving} onClick={() => { void saveSeats() }}><Save size={16} aria-hidden="true" />{saving ? 'Saving...' : 'Save'}</button></>}</div></div>
     <div className="board-bus-content"><div className="board-bus-cards">{seats.map((bus, busIndex) => <section className="board-bus-card" key={busIndex} aria-label={`Bus ${busIndex + 1}`}>
       <h2><Bus size={19} aria-hidden="true" />Bus {busIndex + 1}<span>{bus.filter(Boolean).length}/56</span></h2>
       <div className="board-bus-shell"><div className="board-bus-driver"><UserRound size={16} aria-hidden="true" />Driver</div>

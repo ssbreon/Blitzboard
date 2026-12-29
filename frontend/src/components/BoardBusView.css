@@ -3,8 +3,9 @@
 .board-bus-header .practice-sheet-header-meta-overlay span { display: inline-flex; align-items: center; gap: 5px; }
 .board-bus-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--form-border); }
 .board-bus-toolbar > div { display: flex; align-items: center; gap: 10px; }
-.board-bus-toolbar span, .board-bus-card h2 span, .board-bus-people h2 span { color: var(--text); font-size: 12px; font-weight: 400; }
+.board-bus-toolbar > div > span, .board-bus-card h2 span, .board-bus-people h2 span { color: var(--text); font-size: 12px; font-weight: 400; }
 .board-bus-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.board-bus-dropdown { right: 0; z-index: 20; width: 180px; }
 .board-bus-content { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .board-bus-cards { display: grid; flex: 1; align-content: start; grid-template-columns: repeat(3, minmax(255px, 1fr)); gap: 16px; min-width: 0; overflow: auto; padding: 18px; }
 .board-bus-card { min-width: 0; }
@@ -34,5 +35,27 @@
 .board-bus-person strong { overflow-wrap: anywhere; font-size: 13px; }
 .board-bus-person small { color: var(--text); }
 .board-bus-clear-selection { border: 0; background: transparent; color: var(--navy-light); text-decoration: underline; cursor: pointer; }
+@page board-bus { size: landscape; margin: 0.35in; }
+@media print {
+  #root:has(> .breadcrumb-view:not([hidden]) > .board-bus-view) { height: auto !important; min-height: 0; overflow: visible !important; }
+  #root:has(> .breadcrumb-view:not([hidden]) > .board-bus-view) > * { display: none !important; }
+  #root > .breadcrumb-view:not([hidden]):has(> .board-bus-view) { display: block !important; height: auto; overflow: visible; }
+  #root .breadcrumb-view:not([hidden]) > .board-bus-view, #root .breadcrumb-view:not([hidden]) > .board-bus-view * { visibility: visible !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .board-bus-view { page: board-bus; display: block; overflow: visible; background: white; color: black; }
+  .board-bus-view .board-bus-header { display: block; min-height: 0; padding: 0 0 6px; margin-bottom: 8px; border-bottom: 2px solid #0A192F; background: none; color: #0A192F; }
+  .board-bus-header h1 { margin: 0 0 4px; font-size: 20px; color: #0A192F; }
+  .board-bus-header .practice-sheet-eyebrow, .board-bus-header .practice-sheet-meta { color: #1e293b; }
+  .board-bus-toolbar, .board-bus-people, .board-bus-remove, .board-bus-seat svg { display: none !important; }
+  .board-bus-content { display: block; overflow: visible; }
+  .board-bus-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; overflow: visible; padding: 0; }
+  .board-bus-card { break-inside: avoid; }
+  .board-bus-card h2 { margin-bottom: 6px; font-size: 14px; }
+  .board-bus-shell { padding: 8px 8px 12px; }
+  .board-bus-driver { margin: 0 0 6px 8px; padding: 3px 8px; }
+  .board-bus-seating { gap: 4px; }
+  .board-bus-view .board-bus-seat { height: 32px; outline: 0; box-shadow: none; opacity: 1; color: black; }
+  .board-bus-view .board-bus-seat small { font-size: 8px; }
+  .board-bus-view .board-bus-seat strong { font-size: 9px; white-space: normal; overflow-wrap: anywhere; }
+}
 @media (max-width: 900px) { .board-bus-cards { grid-template-columns: repeat(3, 280px); } .board-bus-people { flex-basis: 185px; } }
 @media (max-width: 600px) { .board-bus-content { flex-direction: column-reverse; overflow: auto; } .board-bus-cards { flex: none; overflow-x: auto; } .board-bus-people { flex: none; max-height: 220px; border-left: 0; border-bottom: 1px solid var(--form-border); } .board-bus-toolbar { flex-wrap: wrap; } }

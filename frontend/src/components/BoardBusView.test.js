@@ -75,6 +75,17 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     await act(async () => document.querySelector('[aria-label="Remove J. Smith from bus 1 seat 1A"]').click())
     assert.ok([...document.querySelectorAll('.board-bus-person')].some((button) => button.textContent.includes('Jane Smith')))
     assert.equal(guard.dirty, true)
+    let printed = 0
+    window.print = () => { printed += 1 }
+    const chooseMenuItem = async (label) => {
+      await act(async () => document.querySelector('[aria-label="Board Bus options"]').click())
+      await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === label).click())
+    }
+    await chooseMenuItem('Print')
+    assert.equal(printed, 1)
+    await chooseMenuItem('Refresh')
+    assert.ok(document.querySelector('[aria-label="Bus 1 seat 1A: J. Smith"]'))
+    assert.equal(guard.dirty, false)
   } finally {
     await act(async () => root.unmount())
     await server.close()
