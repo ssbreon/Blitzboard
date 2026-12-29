@@ -3192,6 +3192,52 @@ html.is-drilling-through * {
   padding-left: 2px;
 }
 
+.account-settings-suggestion-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.account-settings-suggestion-editor-header label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-h);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-settings-suggestion-tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.account-settings-suggestion-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--form-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--navy-light);
+  cursor: pointer;
+}
+
+.account-settings-suggestion-tools button:hover:not(:disabled) {
+  background: var(--left-pane-bg);
+}
+
+.account-settings-suggestion-tools button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
 .account-settings-suggestion-editor textarea {
   height: 204px;
   resize: none;

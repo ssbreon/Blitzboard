@@ -1,4 +1,3 @@
-export const ACTIVITY_GROUPS = ['Team', 'QB', 'RB', 'WR', 'OL', 'DB', 'LB', 'DLINE']
 export const DEFAULT_PRACTICE_PERIOD_COUNT = 10
 
 export const createEmptyPracticeActivity = () => ({ id: crypto.randomUUID(), name: '', group: 'Team', coach: '' })
@@ -139,7 +138,7 @@ export function reorderPracticePeriods(periods, fromIndex, toIndex) {
 }
 
 // Group activities by unit and order supported groups before custom groups.
-export function groupPracticeActivities(activities = []) {
+export function groupPracticeActivities(activities = [], groupSuggestions = []) {
   const grouped = new Map()
   activities.forEach((activity) => {
     const group = activity.group || 'Team'
@@ -148,8 +147,8 @@ export function groupPracticeActivities(activities = []) {
   })
   return [...grouped]
     .sort(([left], [right]) => {
-      const leftOrder = ACTIVITY_GROUPS.indexOf(left)
-      const rightOrder = ACTIVITY_GROUPS.indexOf(right)
+      const leftOrder = groupSuggestions.indexOf(left)
+      const rightOrder = groupSuggestions.indexOf(right)
       if (leftOrder < 0 && rightOrder < 0) return left.localeCompare(right)
       if (leftOrder < 0) return 1
       if (rightOrder < 0) return -1
@@ -159,20 +158,20 @@ export function groupPracticeActivities(activities = []) {
 }
 
 // Convert grouped activities into a compact, printable text summary.
-export function summarizePracticeActivities(activities = []) {
-  return groupPracticeActivities(activities)
+export function summarizePracticeActivities(activities = [], groupSuggestions = []) {
+  return groupPracticeActivities(activities, groupSuggestions)
     .map(({ group, activities: items }) => `${group}: ${items.map(({ name, coach }) => `${name}${coach ? ` (${coach})` : ''}`).join(', ')}`)
     .join('\n') || '—'
 }
 
 // Map practice periods and linked scripts into rows for the plan grid.
-export function practicePlanGridRows(periods = [], scripts = []) {
+export function practicePlanGridRows(periods = [], scripts = [], groupSuggestions = []) {
   return periods.map((period, periodIndex) => ({
     id: period.id || String(periodIndex),
     period: period.name || `Period ${periodIndex + 1}`,
     start: period.startTime || '',
     minutes: period.duration || '',
-    activities: groupPracticeActivities(period.activities || []),
+    activities: groupPracticeActivities(period.activities || [], groupSuggestions),
     practiceScript: scripts.find((script) => script.id === period.practiceScriptId)?.name || '',
   }))
 }

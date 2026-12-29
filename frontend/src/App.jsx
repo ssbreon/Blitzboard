@@ -2542,6 +2542,7 @@ export function WorkspaceApp({
             canCreateGame={writable && hasQuotaCapacity(workspace.usage.gamePlans, workspace.limits.gamePlans)}
             locationSuggestions={workspace.suggestionLists?.location || []}
             periodSuggestions={workspace.suggestionLists?.period || []}
+            activityGroupSuggestions={workspace.suggestionLists?.activityGroup || []}
             onCreateGame={handleCreateScheduleGame}
             onOpenGame={(game) => { setGameCard(null); setGamePlanTab('overview'); setParent({ ...game, kind: 'gamePlan' }) }}
             onWorkspaceUpdated={() => api.workspace().then(onWorkspaceUpdated)}

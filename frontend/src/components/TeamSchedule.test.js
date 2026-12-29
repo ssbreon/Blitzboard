@@ -492,18 +492,19 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
   let guard
   let leaveRequest
   let savedPayloads = []
+  let reloadSavedSheet = false
   const api = {
     members: async () => ({ items: [{ name: 'Coach Smith-Price' }, { name: 'Coach Heck' }, { name: 'Coach Heck' }] }),
     workspace: async () => ({ id: 'team', kind: 'team', name: 'Varsity Eagles' }),
     workspaceLogo: async () => new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], { type: 'image/svg+xml' }),
-    getScheduleEvent: async () => { loads += 1; return { name: 'Practice', startTime: '15:30' } },
+    getScheduleEvent: async () => { loads += 1; return { name: 'Practice', startTime: '15:30', ...(reloadSavedSheet ? { practiceSheet: savedPayloads.at(-1).practiceSheet } : {}) } },
     updateScheduleEvent: async (_, payload) => { savedPayloads.push(payload); return { name: 'Practice', startTime: '15:30', practiceSheet: payload.practiceSheet } },
   }
 
   try {
     const { PracticeSheet } = await server.ssrLoadModule('/src/components/PracticeSheet.jsx')
     await act(async () => root.render(createElement(PracticeSheet, {
-      api, eventId: 'practice', canEdit: true, playbooks: [],
+      api, eventId: 'practice', canEdit: true, playbooks: [], activityGroupSuggestions: ['Team', 'QB', 'Custom'],
       onGuardChange: (value) => { guard = value },
       requestLeave: (action, title) => { leaveRequest = { action, title } },
     })))
@@ -561,6 +562,16 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
     assert.equal(document.querySelector('#practice-period-content-0').hidden, false)
     assert.equal(document.activeElement, document.querySelector('input[aria-label="Activity for period 1 row 1"]'))
     assert.equal(document.querySelectorAll('#practice-period-content-0 .practice-activity-row').length, 1)
+    const groupInput = document.querySelector('input[aria-label="Group for period 1 activity 1"]')
+    assert.deepEqual([...groupInput.list.options].map((option) => option.value), ['Team', 'QB', 'Custom'])
+    assert.equal(groupInput.value, 'Team')
+    for (const value of ['', 'C', 'Cu', 'Cus', 'Custom', '']) {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(groupInput, value)
+      await act(async () => groupInput.dispatchEvent(new dom.window.Event('input', { bubbles: true })))
+      assert.equal(groupInput.value, value)
+    }
+    await act(async () => [...document.querySelectorAll('.practice-plan-controls button')].find((button) => button.textContent.includes('Save Sheet')).click())
+    assert.equal(savedPayloads.at(-1).practiceSheet.periods[0].activities[0].group, '')
     await act(async () => document.querySelector('#practice-period-content-0 .practice-add-activity').click())
     assert.equal(document.querySelectorAll('#practice-period-content-0 .practice-activity-row').length, 2)
     assert.equal(breakdownToggle.querySelector('.practice-group-toggle-text').textContent, '2 Groups')
@@ -586,6 +597,21 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
     await act(async () => document.querySelector('[role="alertdialog"] .dialog-delete').click())
     assert.equal(document.querySelector('[role="alertdialog"]'), null)
     assert.equal(document.querySelectorAll('.practice-period').length, 9)
+    reloadSavedSheet = true
+    await act(async () => root.render(createElement(PracticeSheet, {
+      key: 'reopened', api, eventId: 'practice', canEdit: true, playbooks: [],
+      onGuardChange: (value) => { guard = value },
+    })))
+    assert.equal(document.querySelector('button[aria-label="Group Breakdown for period 1"]').getAttribute('aria-expanded'), 'true')
+    assert.equal(document.querySelector('input[aria-label="Group for period 1 activity 1"]').value, '')
+    assert.equal(guard.dirty, false)
+    delete savedPayloads.at(-1).practiceSheet.periods[0].activities[0].group
+    await act(async () => root.render(createElement(PracticeSheet, {
+      key: 'legacy', api, eventId: 'practice', canEdit: true, playbooks: [],
+      onGuardChange: (value) => { guard = value },
+    })))
+    assert.equal(document.querySelector('input[aria-label="Group for period 1 activity 1"]').value, 'Team')
+    assert.equal(guard.dirty, true)
   } finally {
     await act(async () => root.unmount())
     await server.close()
@@ -654,7 +680,7 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     const { getCategoryBadgeStyle } = await server.ssrLoadModule('/src/utils/categoryBadge.js')
     const { GamePlanCardBoard, GamePlanHeader, GamePlanUnitFilter, GamePlanWorkspace } = await server.ssrLoadModule('/src/components/GamePlanWorkspace.jsx')
     const { PracticeSheet } = await server.ssrLoadModule('/src/components/PracticeSheet.jsx')
-    const { ACTIVITY_GROUPS, DEFAULT_PRACTICE_PERIOD_COUNT, PRACTICE_PLAN_GRID_COLUMNS, practicePeriodEndTime, practicePeriodGroupBreakdown, cascadePracticePeriodStarts, expandPracticePeriods, isPracticePeriodBlank, reorderPracticePeriods, reorderPracticeSheetAttachments, groupPracticeActivities, summarizePracticeActivities, practicePlanGridRows, practiceSheetTimeLabel, practiceSheetDateLabel, defaultPracticePeriodStart } = await server.ssrLoadModule('/src/utils/practiceSheet.jsx')
+    const { DEFAULT_PRACTICE_PERIOD_COUNT, PRACTICE_PLAN_GRID_COLUMNS, practicePeriodEndTime, practicePeriodGroupBreakdown, cascadePracticePeriodStarts, expandPracticePeriods, isPracticePeriodBlank, reorderPracticePeriods, reorderPracticeSheetAttachments, groupPracticeActivities, summarizePracticeActivities, practicePlanGridRows, practiceSheetTimeLabel, practiceSheetDateLabel, defaultPracticePeriodStart } = await server.ssrLoadModule('/src/utils/practiceSheet.jsx')
     const { PracticeScriptPlayGrid } = await server.ssrLoadModule('/src/components/PracticeScriptPlayGrid.jsx')
     const { DataGrid } = await server.ssrLoadModule('/src/components/DataGrid.jsx')
     assert.deepEqual(getCategoryBadgeStyle('Game - Away'), getCategoryBadgeStyle('Game'))
@@ -662,7 +688,6 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     assert.ok(renderToStaticMarkup(createElement(CategoryBadge, { value: 'Game - Away' })).includes('>Game - Away</span>'))
     assert.equal(scoutPlayName({ offFormation: 'ACE HAIL', offPlay: 'GAMECOCKS LEFT', defFront: '4-2-5', defStunt: 'TEX', defCoverage: 'C2' }), 'ACE HAIL GAMECOCKS LEFT vs 4-2-5 TEX C2')
     assert.equal(scoutPlayName({ offFormation: 'ACE HAIL' }), 'ACE HAIL')
-    assert.deepEqual(ACTIVITY_GROUPS, ['Team', 'QB', 'RB', 'WR', 'OL', 'DB', 'LB', 'DLINE'])
     assert.equal(practiceSheetDateLabel('2026-11-18'), new Date('2026-11-18T00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))
     assert.equal(practiceSheetTimeLabel('15:40'), new Date(2000, 0, 1, 15, 40).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))
     assert.equal(defaultPracticePeriodStart('15:40'), '15:40')
@@ -698,9 +723,10 @@ test('schedule periods, navigation and shared calendar rendering', async () => {
     assert.ok(printViewMarkup.includes('<h2>Scout Plays</h2>'))
     assert.ok(printViewMarkup.includes('<th scope="col">DEF Stunt</th>'))
     assert.ok(!printViewMarkup.includes('Play Thumbnail'))
-    assert.equal(summarizePracticeActivities([{ group: 'QB', name: 'Team Period', coach: 'Smith' }, { group: 'Team', name: 'Dynamic' }, { group: 'QB', name: 'Dropback' }]), 'Team: Dynamic\nQB: Team Period (Smith), Dropback')
+    const defaultActivityGroups = ['Team', 'QB', 'RB', 'WR', 'OL', 'DB', 'LB', 'DLINE']
+    assert.equal(summarizePracticeActivities([{ group: 'QB', name: 'Team Period', coach: 'Smith' }, { group: 'Team', name: 'Dynamic' }, { group: 'QB', name: 'Dropback' }], defaultActivityGroups), 'Team: Dynamic\nQB: Team Period (Smith), Dropback')
     assert.equal(summarizePracticeActivities([]), '—')
-    assert.deepEqual(groupPracticeActivities([{ group: 'QB', name: 'Dropback', coach: 'Smith' }, { group: 'Team', name: 'Dynamic' }]), [
+    assert.deepEqual(groupPracticeActivities([{ group: 'QB', name: 'Dropback', coach: 'Smith' }, { group: 'Team', name: 'Dynamic' }], defaultActivityGroups), [
       { group: 'Team', activities: [{ name: 'Dynamic', coach: '' }] },
       { group: 'QB', activities: [{ name: 'Dropback', coach: 'Smith' }] },
     ])

@@ -9,7 +9,6 @@ import { DataGrid } from './DataGrid'
 import { ToolbarPlusIcon } from './ToolbarPlusIcon'
 import { linkedPracticeEventIds, GAME_UNITS, practiceScriptCardIdForUnit } from '../utils/gamePlanWorkspace'
 import {
-  ACTIVITY_GROUPS,
   PRACTICE_PLAN_GRID_COLUMNS,
   cascadePracticePeriodStarts,
   createEmptyPracticeActivity,
@@ -43,6 +42,7 @@ export function PracticeSheet({
   canDelete = false,
   canCreatePracticeScript = true,
   periodSuggestions = [],
+  activityGroupSuggestions = [],
   breadcrumbSettingsTarget,
   onEditEvent,
   onSaved,
@@ -63,6 +63,7 @@ export function PracticeSheet({
   const [staffError, setStaffError] = useState(null)
   const [staffNames, setStaffNames] = useState([])
   const coachSuggestionsId = useId()
+  const activityGroupSuggestionsId = useId()
   const [revision, setRevision] = useState(0)
   const [practicePlanView, setPracticePlanView] = useState('planning')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -144,7 +145,7 @@ export function PracticeSheet({
       onEventLoaded?.(result)
       const isInitialPracticeSheet = !result.practiceSheet
       const practiceSheet = result.practiceSheet || { periods: [] }
-      const hasEmptyGroups = practiceSheet.periods?.some((period) => period.activities?.some((activity) => !activity.group))
+      const hasEmptyGroups = practiceSheet.periods?.some((period) => period.activities?.some((activity) => activity.group == null))
       const hasMissingGroupBreakdown = practiceSheet.periods?.some((period) => period.groupBreakdown !== 'Yes' && period.groupBreakdown !== 'No')
       const shouldNormalize = hasEmptyGroups || hasMissingGroupBreakdown
       // Normalize legacy period fields on load so group breakdowns and activities have consistent defaults.
@@ -153,7 +154,7 @@ export function PracticeSheet({
         periods: practiceSheet.periods.map((period) => ({
           ...period,
           groupBreakdown: period.groupBreakdown === 'Yes' ? 'Yes' : 'No',
-          activities: (period.activities || []).map((activity) => activity.group ? activity : { ...activity, group: 'Team' }),
+          activities: (period.activities || []).map((activity) => activity.group == null ? { ...activity, group: 'Team' } : activity),
         })),
       } : practiceSheet
       const basePeriods = normalizedSheet.periods || []
@@ -394,7 +395,7 @@ export function PracticeSheet({
   const linkedPracticeScripts = attachedPlaybooks.filter((playbook) => playbook.gameCardId?.endsWith('-scout') && playbook.recordStatus !== 'Archived')
   const canCreatePeriodScript = canEdit && canCreatePracticeScript && (typeof api?.createPlaybook === 'function' || Boolean(onCreatePracticeScript))
   const attachmentChanges = attachablePlaybooks.some((playbook) => selectedAttachmentIds.has(playbook.id) !== linkedPracticeEventIds(playbook).includes(eventId))
-  const gridRows = practicePlanGridRows(periods.filter((period) => !isPracticePeriodBlank(period)), linkedPracticeScripts)
+  const gridRows = practicePlanGridRows(periods.filter((period) => !isPracticePeriodBlank(period)), linkedPracticeScripts, activityGroupSuggestions)
   const gridColumns = PRACTICE_PLAN_GRID_COLUMNS
 
   // Attach an existing linked script to a period or launch new script creation.
@@ -615,6 +616,7 @@ export function PracticeSheet({
     <div className="practice-sheet-body">
     <div className="practice-sheet-content">
       <datalist id="practice-period-suggestions">{periodSuggestions.map((value) => <option key={value} value={value} />)}</datalist>
+      <datalist id={activityGroupSuggestionsId}>{activityGroupSuggestions.map((value) => <option key={value} value={value} />)}</datalist>
       <datalist id={coachSuggestionsId}>{staffNames.map((name) => <option key={name} value={name} />)}</datalist>
       <div className="practice-sheet-section-heading practice-plan-controls">{canEdit && <button type="button" className="primary-button practice-add-period" title="Add period" onClick={addPeriod} disabled={busy}><ToolbarPlusIcon icon={Clock3} />Add Period</button>}<div className="toolbar-menu practice-plan-menu" ref={menuRef}>
         <button type="button" className="hamburger-button" aria-label="Practice Plan options" aria-haspopup="true" aria-expanded={menuOpen} title="Practice Plan options" onClick={() => setMenuOpen((open) => !open)}><Menu size={19} aria-hidden="true" /></button>
@@ -711,7 +713,7 @@ export function PracticeSheet({
         <div id={periodContentId} className="practice-period-content" ref={(element) => focusOpenedPeriodActivity(element, periodId, periodCollapsed)} hidden={periodCollapsed}>
           {activities.map((activity, activityIndex) => {
             const activityId = activity.id || `${periodId}:activity:${activityIndex}`
-            const groupValue = activity.group || 'Team'
+            const groupValue = activity.group ?? 'Team'
             const isDropTarget = activityDropTarget?.periodIndex === periodIndex && activityDropTarget.id === activityId
             return <div
               key={activityId}
@@ -737,7 +739,7 @@ export function PracticeSheet({
                 <CornerDownRight size={13} aria-hidden="true" />
                 <span>{String(periodIndex + 1).padStart(2, '0')}.{activityIndex + 1}</span>
               </span>
-              <label className="practice-activity-group-field"><span>Group</span><select aria-label={`Group for period ${periodIndex + 1} activity ${activityIndex + 1}`} value={groupValue} disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, activityIndex, { group: input.target.value })}>{groupValue && !ACTIVITY_GROUPS.includes(groupValue) && <option value={groupValue}>{groupValue}</option>}{ACTIVITY_GROUPS.map((group) => <option key={group} value={group}>{group}</option>)}</select><span className="practice-print-value">{groupValue}</span></label>
+              <label className="practice-activity-group-field"><span>Group</span><input aria-label={`Group for period ${periodIndex + 1} activity ${activityIndex + 1}`} list={activityGroupSuggestionsId} value={groupValue} placeholder="Group" disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, activityIndex, { group: input.target.value })} /><span className="practice-print-value">{groupValue}</span></label>
               <label className="practice-activity-name-field"><span>Activity</span><input aria-label={`Activity for period ${periodIndex + 1} row ${activityIndex + 1}`} value={activity.name || ''} placeholder="Activity" disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, activityIndex, { name: input.target.value })} /><span className="practice-print-value">{activity.name || '-'}</span></label>
               <label className="practice-activity-coach-field"><span>Coach</span><input aria-label={`Coach for period ${periodIndex + 1} activity ${activityIndex + 1}`} list={coachSuggestionsId} value={activity.coach || ''} placeholder="Coach" disabled={!canEdit || busy} onChange={(input) => changeActivity(periodIndex, activityIndex, { coach: input.target.value })} /><span className="practice-print-value">{activity.coach || '-'}</span></label>
               {canEdit && <div className="practice-period-tools practice-activity-row-tools"><button type="button" title="Move activity up" aria-label={`Move period ${periodIndex + 1} activity ${activityIndex + 1} up`} disabled={busy || activityIndex === 0} onClick={() => reorderActivities(periodIndex, activityIndex, activityIndex - 1)}><ArrowUp size={16} /></button><button type="button" title="Move activity down" aria-label={`Move period ${periodIndex + 1} activity ${activityIndex + 1} down`} disabled={busy || activityIndex === activities.length - 1} onClick={() => reorderActivities(periodIndex, activityIndex, activityIndex + 1)}><ArrowDown size={16} /></button><button type="button" title="Delete activity" aria-label={`Delete period ${periodIndex + 1} activity ${activityIndex + 1}`} disabled={busy} onClick={() => setActivityToDelete({ periodIndex, activityIndex, name: activity.name })}><Trash2 size={16} /></button></div>}

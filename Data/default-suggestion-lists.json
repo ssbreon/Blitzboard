@@ -23,6 +23,16 @@
     "2-MINUTE OFFENSE",
     "SPECIAL TEAMS"
   ],
+  "activityGroup": [
+    "Team",
+    "QB",
+    "RB",
+    "WR",
+    "OL",
+    "DB",
+    "LB",
+    "DLINE"
+  ],
   "offFormation": [],
   "offPlay": [
     "Toss Right",

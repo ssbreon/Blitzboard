@@ -159,7 +159,7 @@ test('account management controls use effective permissions rather than role lab
     assert.ok(settings.includes('<optgroup label="SPECIAL TEAMS">'))
     assert.ok(settings.includes('<option value="offense.formation" selected="">Formation</option>'))
     assert.ok(settings.includes('Run strength: pin and pull'))
-    assert.ok(settings.includes('class="account-settings-suggestion-select" size="7"'))
+    assert.ok(settings.includes('class="account-settings-suggestion-select" size="8"'))
     assert.ok(settings.includes('<option value="location" selected="">Location</option>'))
     assert.ok(settings.includes('<option value="period">Period</option>'))
     assert.ok(settings.includes('<option value="offFormation">OFF Formation</option>'))

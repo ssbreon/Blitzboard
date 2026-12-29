@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { List, SlidersHorizontal, Target } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpAZ, List, SlidersHorizontal, Target } from 'lucide-react'
 import { SCOUTING_TEMPLATE_GROUPS } from '../../utils/scoutingTemplates'
 import { AccountDialog } from './AccountDialog'
 import { AccountTabs } from './AccountTabs'
@@ -13,6 +13,7 @@ const SETTINGS_TABS = [
 const SUGGESTION_FIELDS = [
   { id: 'location', label: 'Location' },
   { id: 'period', label: 'Period' },
+  { id: 'activityGroup', label: 'Activity Group' },
   { id: 'offFormation', label: 'OFF Formation' },
   { id: 'offPlay', label: 'OFF Play' },
   { id: 'defFront', label: 'DEF Front' },
@@ -25,6 +26,57 @@ const DEFAULT_SCOUTING_TEMPLATE = SCOUTING_TEMPLATE_GROUPS[0].templates[0].id
 const normalizeScoutingTendencies = (value) => typeof value === 'string'
   ? { [DEFAULT_SCOUTING_TEMPLATE]: value }
   : value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+
+function OrderedTextEditor({ label, itemLabel, value, onChange, disabled }) {
+  const editorId = useId()
+  const editorRef = useRef(null)
+  const pendingSelectionRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!pendingSelectionRef.current || !editorRef.current) return
+    const { start, end } = pendingSelectionRef.current
+    pendingSelectionRef.current = null
+    editorRef.current.focus()
+    editorRef.current.setSelectionRange(start, end)
+  })
+
+  function sortLines(direction) {
+    const lines = value.split('\n')
+    const sorted = lines.filter((line) => line.trim()).sort((left, right) => direction * left.trim().localeCompare(right.trim(), undefined, { sensitivity: 'base', numeric: true }))
+    let index = 0
+    onChange(lines.map((line) => line.trim() ? sorted[index++] : line).join('\n'))
+  }
+
+  function moveLines(direction) {
+    const editor = editorRef.current
+    if (!editor) return
+    const text = editor.value
+    const lines = text.split('\n')
+    const first = text.slice(0, editor.selectionStart).split('\n').length - 1
+    const selectionEnd = editor.selectionEnd > editor.selectionStart && text[editor.selectionEnd - 1] === '\n' ? editor.selectionEnd - 1 : editor.selectionEnd
+    const last = text.slice(0, selectionEnd).split('\n').length - 1
+    if ((direction < 0 && first === 0) || (direction > 0 && last === lines.length - 1)) return
+    const selected = lines.splice(first, last - first + 1)
+    const destination = first + direction
+    lines.splice(destination, 0, ...selected)
+    const start = lines.slice(0, destination).reduce((length, line) => length + line.length + 1, 0)
+    pendingSelectionRef.current = { start, end: start + selected.join('\n').length }
+    onChange(lines.join('\n'))
+  }
+
+  return <div className="dialog-field account-settings-suggestion-editor">
+    <div className="account-settings-suggestion-editor-header">
+      <label htmlFor={editorId}>{label}</label>
+      <div className="account-settings-suggestion-tools" role="group" aria-label={`${label} ordering`}>
+        <button type="button" title={`Sort ${itemLabel} A to Z`} aria-label={`Sort ${itemLabel} A to Z`} onClick={() => sortLines(1)}><ArrowDownAZ size={15} /></button>
+        <button type="button" title={`Sort ${itemLabel} Z to A`} aria-label={`Sort ${itemLabel} Z to A`} onClick={() => sortLines(-1)}><ArrowUpAZ size={15} /></button>
+        <button type="button" title="Move selected lines up" aria-label="Move selected lines up" onClick={() => moveLines(-1)}><ArrowUp size={15} /></button>
+        <button type="button" title="Move selected lines down" aria-label="Move selected lines down" onClick={() => moveLines(1)}><ArrowDown size={15} /></button>
+      </div>
+    </div>
+    <textarea id={editorId} ref={editorRef} rows="8" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} />
+  </div>
+}
 
 /** Edit workspace defaults, suggestion lists, and scouting tendencies. */
 export function SettingsView({ workspace, api, onWorkspaceUpdated, onGuardChange, onDismiss, onSaved }) {
@@ -109,12 +161,10 @@ export function SettingsView({ workspace, api, onWorkspaceUpdated, onGuardChange
               {SUGGESTION_FIELDS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <label className="dialog-field account-settings-suggestion-editor"><span>Suggestions for {selectedField}</span>
-            <textarea rows="8" value={suggestionTexts[suggestionField] || ''} onChange={(event) => {
-              setSuggestionTexts((current) => ({ ...current, [suggestionField]: event.target.value }))
-              setNotice('')
-            }} disabled={!canManage} />
-          </label>
+          <OrderedTextEditor label={`Suggestions for ${selectedField}`} itemLabel="suggestions" value={suggestionTexts[suggestionField] || ''} disabled={!canManage} onChange={(value) => {
+            setSuggestionTexts((current) => ({ ...current, [suggestionField]: value }))
+            setNotice('')
+          }} />
         </div>
         <div id="account-settings-panel-scouting" className="account-settings-suggestions" role="tabpanel" aria-labelledby="account-settings-tab-scouting" hidden={tab !== 'scouting'}>
           <label className="dialog-field account-settings-suggestion-fields"><span>Scouting Template</span>
@@ -124,12 +174,10 @@ export function SettingsView({ workspace, api, onWorkspaceUpdated, onGuardChange
               </optgroup>)}
             </select>
           </label>
-          <label className="dialog-field account-settings-suggestion-editor"><span>Scouting Tendencies</span>
-            <textarea rows="8" value={scoutingTendencies[scoutingTemplate] || ''} onChange={(event) => {
-              setScoutingTendencies((current) => ({ ...current, [scoutingTemplate]: event.target.value }))
-              setNotice('')
-            }} disabled={!canManage} />
-          </label>
+          <OrderedTextEditor label="Scouting Tendencies" itemLabel="tendencies" value={scoutingTendencies[scoutingTemplate] || ''} disabled={!canManage} onChange={(value) => {
+            setScoutingTendencies((current) => ({ ...current, [scoutingTemplate]: value }))
+            setNotice('')
+          }} />
         </div>
       </fieldset>
       <div className="account-form-actions">
