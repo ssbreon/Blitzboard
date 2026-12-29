@@ -28,7 +28,9 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     const { BoardBusView } = await server.ssrLoadModule('/src/components/BoardBusView.jsx')
     const props = { api, eventId: 'bus', workspaceKind: 'team', canEdit: true, breadcrumbSettingsTarget: document.getElementById('breadcrumb'), onGuardChange: (value) => { guard = value }, requestLeave: (action) => action() }
     await act(async () => root.render(createElement(BoardBusView, props)))
+    assert.deepEqual([...document.querySelector('.board-bus-view > section.board-bus-section').children].map((element) => element.classList[0]), ['practice-sheet-header', 'board-bus-toolbar', 'board-bus-content'])
     assert.equal(document.querySelectorAll('.board-bus-card').length, 3)
+    assert.equal(document.querySelectorAll('.board-bus-card:not(:has(.board-bus-seat.is-occupied))').length, 3)
     assert.equal(document.querySelectorAll('.board-bus-seat').length, 168)
     assert.ok(document.querySelector('[aria-label="Edit Event"]'))
     assert.ok(document.querySelector('.board-bus-header .practice-sheet-header-meta-overlay .practice-sheet-meta'))
@@ -66,6 +68,7 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     await act(async () => [...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Alex Smith')).click())
     await act(async () => document.querySelector('[aria-label="Bus 2 seat 14D: Empty"]').click())
     assert.ok(document.querySelector('[aria-label="Bus 2 seat 14D: A. Smith"]'))
+    assert.deepEqual([...document.querySelectorAll('.board-bus-card:not(:has(.board-bus-seat.is-occupied))')].map((bus) => bus.getAttribute('aria-label')), ['Bus 3'])
     await act(async () => assert.equal(await guard.save(), true))
     assert.equal(record.busSeats[0][0].id, 'player')
     assert.equal(record.busSeats[1][55].id, 'coach')
@@ -74,6 +77,7 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     assert.ok(document.querySelector('[aria-label="Bus 1 seat 1A: J. Smith"]'))
     await act(async () => document.querySelector('[aria-label="Remove J. Smith from bus 1 seat 1A"]').click())
     assert.ok([...document.querySelectorAll('.board-bus-person')].some((button) => button.textContent.includes('Jane Smith')))
+    assert.deepEqual([...document.querySelectorAll('.board-bus-card:not(:has(.board-bus-seat.is-occupied))')].map((bus) => bus.getAttribute('aria-label')), ['Bus 1', 'Bus 3'])
     assert.equal(guard.dirty, true)
     let printed = 0
     window.print = () => { printed += 1 }
@@ -86,6 +90,25 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     await chooseMenuItem('Refresh')
     assert.ok(document.querySelector('[aria-label="Bus 1 seat 1A: J. Smith"]'))
     assert.equal(guard.dirty, false)
+
+    let range
+    const seats = (...occupants) => [0, 1, 2].map((bus) => Array.from({ length: 56 }, (_, seat) => seat === 0 ? occupants[bus] || null : null))
+    const trip = (id, eventDate, busSeats) => ({ id, name: id, eventType: 'Board Bus', eventDate, busSeats })
+    api.listScheduleEvents = async (value) => {
+      range = value
+      return { items: [
+        trip('older', '2026-11-01', seats({ kind: 'player', id: 'player' })),
+        trip('recent', '2026-12-01', seats({ kind: 'player', id: 'departed' }, { kind: 'player', id: 'other' }, { kind: 'staff', id: 'coach' })),
+        trip('empty', '2026-12-20', seats()),
+      ] }
+    }
+    await chooseMenuItem('Import Previous Rosters')
+    assert.deepEqual(range, { start: '2026-10-29', end: '2026-12-29' })
+    assert.ok(document.querySelector('[aria-label="Bus 1 seat 1A: Empty"]'))
+    assert.ok(document.querySelector('[aria-label="Bus 2 seat 1A: Jones"]'))
+    assert.ok(document.querySelector('[aria-label="Bus 3 seat 1A: A. Smith"]'))
+    assert.match(document.querySelector('[role="status"]').textContent, /Imported 2 from recent.*Skipped 1/)
+    assert.equal(guard.dirty, true)
   } finally {
     await act(async () => root.unmount())
     await server.close()

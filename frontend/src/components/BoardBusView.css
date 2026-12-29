@@ -1,16 +1,20 @@
-.board-bus-view { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; overflow: hidden; background: var(--form-bg); color: var(--text-h); text-align: left; }
+.board-bus-view { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; overflow: hidden; background: var(--form-bg); color: var(--text-h); text-align: left; background: var(--gray-gutter) }
+.board-bus-section { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; background: var(--form-bg); }
 .board-bus-header { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/bus-team-travel.jpg'); }
 .board-bus-header .practice-sheet-header-meta-overlay span { display: inline-flex; align-items: center; gap: 5px; }
 .board-bus-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--form-border); }
 .board-bus-toolbar > div { display: flex; align-items: center; gap: 10px; }
-.board-bus-toolbar > div > span, .board-bus-card h2 span, .board-bus-people h2 span { color: var(--text); font-size: 12px; font-weight: 400; }
+.board-bus-toolbar > div > span, .board-bus-card h2 .board-bus-count, .board-bus-people h2 span { color: var(--text); font-size: 12px; font-weight: 400; }
 .board-bus-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
 .board-bus-dropdown { right: 0; z-index: 20; width: 180px; }
 .board-bus-content { display: flex; flex: 1; min-height: 0; overflow: hidden; }
-.board-bus-cards { display: grid; flex: 1; align-content: start; grid-template-columns: repeat(3, minmax(255px, 1fr)); gap: 16px; min-width: 0; overflow: auto; padding: 18px; }
+.board-bus-cards { display: grid; flex: 1; align-content: start; grid-template-columns: repeat(3, minmax(255px, 1fr)); gap: 16px; min-width: 0; overflow: auto; padding: 18px;}
 .board-bus-card { min-width: 0; }
 .board-bus-card h2, .board-bus-people h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 16px; }
-.board-bus-card h2 span { margin-left: auto; }
+.board-bus-card h2 { padding: 4px 8px; border: 1px solid #956b0b; border-radius: 4px; background: palegoldenrod }
+.board-bus-label { display: inline-flex; align-items: center; gap: 7px; }
+.board-bus-label svg { box-sizing: content-box; flex: none; padding: 5px; border-radius: 50%; background: #956b0b; color: #fff; }
+.board-bus-card h2 .board-bus-count { margin-left: auto; }
 .board-bus-shell { padding: 16px 10px 24px; border: 2px solid #718398; border-radius: 30px 30px 18px 18px; background: #e8edf2; box-shadow: inset 0 8px 0 #c5d2df; }
 .board-bus-driver { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 12px 16px; padding: 7px 10px; border: 1px solid #c5ced8; border-radius: 4px; background: #dce3eb; font-size: 12px; font-weight: 700; }
 .board-bus-seating { display: grid; grid-template-columns: 20px repeat(2, minmax(0, 1fr)) 16px repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -27,7 +31,7 @@
 .board-bus-seat small, .board-bus-seat strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.15; }
 .board-bus-seat small { font-size: 10px; }
 .board-bus-remove { position: absolute; top: -5px; right: -5px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: #435d75; color: white; cursor: pointer; }
-.board-bus-people { box-sizing: border-box; flex: 0 0 230px; overflow-y: auto; padding: 18px 14px; border-left: 1px solid var(--form-border); background: var(--left-pane-bg); }
+.board-bus-people { box-sizing: border-box; flex: 0 0 230px; overflow-y: auto; padding: 18px 14px; border-left: 4px solid var(--navy-light); background: var(--left-pane-bg); }
 .board-bus-people h2 { justify-content: space-between; }
 .board-bus-people h3 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; }
 .board-bus-person { display: flex; width: 100%; align-items: center; gap: 8px; margin-bottom: 5px; padding: 8px; border: 1px solid var(--form-border); border-radius: 4px; background: var(--form-bg); color: var(--text-h); text-align: left; cursor: grab; }
@@ -42,12 +46,14 @@
   #root > .breadcrumb-view:not([hidden]):has(> .board-bus-view) { display: block !important; height: auto; overflow: visible; }
   #root .breadcrumb-view:not([hidden]) > .board-bus-view, #root .breadcrumb-view:not([hidden]) > .board-bus-view * { visibility: visible !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .board-bus-view { page: board-bus; display: block; overflow: visible; background: white; color: black; }
+  .board-bus-section { display: block; background: white; }
   .board-bus-view .board-bus-header { display: block; min-height: 0; padding: 0 0 6px; margin-bottom: 8px; border-bottom: 2px solid #0A192F; background: none; color: #0A192F; }
   .board-bus-header h1 { margin: 0 0 4px; font-size: 20px; color: #0A192F; }
   .board-bus-header .practice-sheet-eyebrow, .board-bus-header .practice-sheet-meta { color: #1e293b; }
   .board-bus-toolbar, .board-bus-people, .board-bus-remove, .board-bus-seat svg { display: none !important; }
   .board-bus-content { display: block; overflow: visible; }
   .board-bus-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; overflow: visible; padding: 0; }
+  .board-bus-card:not(:has(.board-bus-seat.is-occupied)) { display: none; }
   .board-bus-card { break-inside: avoid; }
   .board-bus-card h2 { margin-bottom: 6px; font-size: 14px; }
   .board-bus-shell { padding: 8px 8px 12px; }
