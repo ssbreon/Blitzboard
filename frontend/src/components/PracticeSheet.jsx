@@ -5,6 +5,7 @@ import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog'
 import { DialogCloseButton } from './DialogCloseButton'
+import { CategoryBadge } from './CategoryBadge'
 import { DataGrid } from './DataGrid'
 import { ToolbarPlusIcon } from './ToolbarPlusIcon'
 import { linkedPracticeEventIds, GAME_UNITS, practiceScriptCardIdForUnit } from '../utils/gamePlanWorkspace'
@@ -752,7 +753,15 @@ export function PracticeSheet({
     </div>
     <aside className="gp-overview-sidebar practice-sheet-sidebar" aria-label="Attachments">
       <section className="gp-section practice-attachments-section"><header><p className="gp-eyebrow">ATTACHMENTS</p>{canEdit && <button type="button" className="secondary-button practice-sheet-attach-button" onClick={openAttachmentDialog} disabled={busy || loadingPlaybooks || playbooksLoading}><Paperclip size={16} />Attach Script or Install</button>}</header>
-        {attachedPlaybooks.length ? <div className="gp-activities practice-attachment-list">{attachedPlaybooks.map((playbook) => { const isInstall = playbook.gameCardId?.endsWith('-installs'); const AttachmentIcon = isInstall ? BookOpenCheck : ClipboardList; const itemType = isInstall ? 'Install' : 'Practice Script'; return <article key={playbook.id} className={`gp-event-card gp-linked-event-card practice-attachment-card${attachmentDropTarget === playbook.id ? ' is-drop-target' : ''}`} onDragOver={(input) => dragAttachmentOver(input, playbook.id)} onDrop={(input) => dropAttachment(input, playbook.id)} onDragLeave={() => { if (attachmentDropTarget === playbook.id) setAttachmentDropTarget(null) }}><button type="button" className="practice-attachment-grip" aria-label={`Reorder ${playbook.name}`} title="Drag or use arrow keys to reorder" draggable={canEdit && !busy} disabled={!canEdit || busy} onDragStart={(input) => { input.dataTransfer.effectAllowed = 'move'; input.dataTransfer.setData('text/plain', playbook.id); setDraggingAttachmentId(playbook.id) }} onDragEnd={finishAttachmentDrag} onKeyDown={(input) => { const direction = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[input.key]; if (direction) { input.preventDefault(); moveAttachmentWithKeyboard(playbook.id, direction) } }}><GripVertical size={16} aria-hidden="true" /></button><button type="button" className="gp-linked-event-open" onClick={() => onOpenScript?.(playbook)} disabled={!onOpenScript || busy} title={`Open ${itemType}: ${playbook.name}`}><AttachmentIcon size={18} aria-hidden="true" /><span className="gp-event-copy"><small>{itemType}</small><strong>{playbook.name}</strong></span></button></article> })}</div> : <p className="gp-empty">No attachments.</p>}
+        {attachedPlaybooks.length ? <div className="gp-activities practice-attachment-list">{attachedPlaybooks.map((playbook) => {
+          const isInstall = playbook.gameCardId?.endsWith('-installs')
+          const AttachmentIcon = isInstall ? BookOpenCheck : ClipboardList
+          const itemType = isInstall ? 'Install' : 'Practice Script'
+          return <article key={playbook.id} className={`gp-event-card gp-linked-event-card practice-attachment-card${attachmentDropTarget === playbook.id ? ' is-drop-target' : ''}`} onDragOver={(input) => dragAttachmentOver(input, playbook.id)} onDrop={(input) => dropAttachment(input, playbook.id)} onDragLeave={() => { if (attachmentDropTarget === playbook.id) setAttachmentDropTarget(null) }}>
+            <button type="button" className="practice-attachment-grip" aria-label={`Reorder ${playbook.name}`} title="Drag or use arrow keys to reorder" draggable={canEdit && !busy} disabled={!canEdit || busy} onDragStart={(input) => { input.dataTransfer.effectAllowed = 'move'; input.dataTransfer.setData('text/plain', playbook.id); setDraggingAttachmentId(playbook.id) }} onDragEnd={finishAttachmentDrag} onKeyDown={(input) => { const direction = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[input.key]; if (direction) { input.preventDefault(); moveAttachmentWithKeyboard(playbook.id, direction) } }}><GripVertical size={16} aria-hidden="true" /></button>
+            <button type="button" className="gp-linked-event-open" onClick={() => onOpenScript?.(playbook)} disabled={!onOpenScript || busy} title={`Open ${itemType}: ${playbook.name}`}><AttachmentIcon size={18} aria-hidden="true" /><span className="gp-event-copy"><span className="practice-attachment-meta"><small>{itemType}</small><CategoryBadge value={playbook.category || playbook.unit} /></span><strong>{playbook.name}</strong></span></button>
+          </article>
+        })}</div> : <p className="gp-empty">No attachments.</p>}
       </section>
     </aside>
     </div>
