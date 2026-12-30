@@ -279,10 +279,16 @@ export function BoardBusView({ api, eventId, workspaceKind, canEdit, onEventLoad
                   <div className="data-grid-menu-actions" role="group" aria-label="Board Bus actions">
                     <div className="account-menu-section-label">Actions</div>
                     {canEdit && (
-                      <button type="button" role="menuitem" className="menu-item" onClick={() => { void importPreviousRosters() }}>
-                        <History className="menu-item-icon" aria-hidden="true" />
-                        <span className="data-grid-menu-action-label">Import Previous Rosters</span>
-                      </button>
+                      <>
+                        <button type="button" role="menuitem" className="menu-item" onClick={() => { setMenuOpen(false); setSeats(emptySeats()); setSelected(null); setImportNotice('') }}>
+                          <X className="menu-item-icon" aria-hidden="true" />
+                          <span className="data-grid-menu-action-label">Empty Seats</span>
+                        </button>
+                        <button type="button" role="menuitem" className="menu-item" onClick={() => { void importPreviousRosters() }}>
+                          <History className="menu-item-icon" aria-hidden="true" />
+                          <span className="data-grid-menu-action-label">Import Previous Rosters</span>
+                        </button>
+                      </>
                     )}
                     <button type="button" role="menuitem" className="menu-item" onClick={refresh}>
                       <RefreshCw className="menu-item-icon" aria-hidden="true" />

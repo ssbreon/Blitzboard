@@ -6,7 +6,7 @@
 .board-bus-toolbar > div { display: flex; align-items: center; gap: 10px; }
 .board-bus-toolbar > div > span, .board-bus-card h2 .board-bus-count, .board-bus-people h2 span { color: var(--text); font-size: 12px; font-weight: 400; }
 .board-bus-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
-.board-bus-dropdown { right: 0; z-index: 20; width: 180px; }
+.data-grid-toolbar-dropdown.board-bus-dropdown { right: 0; z-index: 20; width: 230px; }
 .board-bus-content { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .board-bus-cards { display: grid; flex: 1; align-content: start; grid-template-columns: repeat(3, minmax(255px, 1fr)); gap: 16px; min-width: 0; overflow: auto; padding: 18px;}
 .board-bus-card { min-width: 0; }

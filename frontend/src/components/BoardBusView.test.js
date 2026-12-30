@@ -132,6 +132,10 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     assert.ok(document.querySelector('[aria-label="Bus 3 seat 1A: A. Smith"]'))
     assert.match(document.querySelector('[role="status"]').textContent, /Imported 2 from recent.*Skipped 1/)
     assert.equal(guard.dirty, true)
+    await chooseMenuItem('Empty Seats')
+    assert.equal(document.querySelectorAll('.board-bus-seat.is-occupied').length, 0)
+    assert.deepEqual([...document.querySelectorAll('.board-bus-person strong')].map((person) => person.textContent.trim()).sort(), ['Alex Smith', 'Jane Smith', 'Sam Jones'])
+    assert.equal(guard.dirty, true)
   } finally {
     await act(async () => root.unmount())
     await server.close()
