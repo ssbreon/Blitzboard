@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +15,12 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -45,7 +55,13 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     assert.doesNotMatch([...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Sam Jones')).textContent, /Grade/)
     assert.doesNotMatch([...document.querySelectorAll('.board-bus-person')].find((button) => button.textContent.includes('Alex Smith')).textContent, /Grade/)
     const seat = document.querySelector('[aria-label="Bus 1 seat 1A: Empty"]')
-    const transfer = { value: '', setData(_type, value) { this.value = value }, getData() { return this.value } }
+    const transfer = {
+      value: '',
+      /** Store the dragged seat occupant. */
+      setData(_type, value) { this.value = value },
+      /** Return the stored drag payload. */
+      getData() { return this.value },
+    }
     const drag = new dom.window.Event('dragstart', { bubbles: true })
     Object.defineProperty(drag, 'dataTransfer', { value: transfer })
     const drop = new dom.window.Event('drop', { bubbles: true, cancelable: true })
@@ -85,6 +101,7 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     assert.equal(guard.dirty, true)
     let printed = 0
     window.print = () => { printed += 1 }
+    /** Open the Board Bus menu and choose an action. */
     const chooseMenuItem = async (label) => {
       await act(async () => document.querySelector('[aria-label="Board Bus options"]').click())
       await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === label).click())
@@ -96,7 +113,9 @@ test('bus seats support drag, click, removal, saving and reopening', async () =>
     assert.equal(guard.dirty, false)
 
     let range
+    /** Build bus seating with optional occupants in the first seats. */
     const seats = (...occupants) => [0, 1, 2].map((bus) => Array.from({ length: 56 }, (_, seat) => seat === 0 ? occupants[bus] || null : null))
+    /** Create a previous Board Bus event for import tests. */
     const trip = (id, eventDate, busSeats) => ({ id, name: id, eventType: 'Board Bus', eventDate, busSeats })
     api.listScheduleEvents = async (value) => {
       range = value
@@ -132,7 +151,12 @@ test('Board Bus restores its breadcrumb, edits event details and returns to sche
   globalThis.sessionStorage = dom.window.sessionStorage
   globalThis.MutationObserver = dom.window.MutationObserver
   globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.scrollTo = () => {}
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true

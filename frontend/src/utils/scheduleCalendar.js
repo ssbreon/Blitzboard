@@ -4,7 +4,9 @@
  * All Rights Reserved
  */
 export const ScheduleView = Object.freeze({ WEEK: 'week', MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' })
+/** Pad a date component to two digits. */
 const pad = (value) => String(value).padStart(2, '0')
+/** Format a local date as a calendar key. */
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
 /** Copy only the supported fields when duplicating a schedule event. */

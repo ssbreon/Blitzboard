@@ -253,6 +253,7 @@ export const SIMULATOR_RULE_CATALOG = [
   { unit: 'shared', category: 'Shared', roles: [], rule: 'FALLBACK__FOLLOW_DRAWN_PATH', description: 'Follow PlayDesigner drawn route/path' },
 ]
 
+/** Map position labels to the simulator role used for the selected unit. */
 function normalizePositionRole(label, unit) {
   const upper = (label || '').trim().toUpperCase()
   if (!upper) return ''
@@ -290,8 +291,11 @@ const KICKOFF_CATEGORIES = new Set(['Kickoff', 'Onside Kick', 'Kickoff Return', 
 const PAT_FG_CATEGORIES = new Set(['PAT/FG', 'PAT/FG Block'])
 const PUNT_CATEGORIES = new Set(['Punt', 'Punt Return'])
 
+/** Select special teams rules for the play, side, and player role. */
 function filterSpecialTeamsCatalog({ category, markerTeam, role, filterByPosition }) {
+  /** Include shared rules when they apply to the selected category. */
   const isShared = (entry) => entry.unit === 'shared' && (!entry.patFgOnly || PAT_FG_CATEGORIES.has(category))
+  /** Check whether an entry is one of the permitted snap or kick rules. */
   const isSnapOrKick = (entry, allowedRules) => allowedRules.includes(entry.rule)
 
   if (KICKOFF_CATEGORIES.has(category)) {
@@ -533,6 +537,7 @@ export function simulatorRulesForContext({ parentCategory, category, perspective
   }
 }
 
+/** Append a simulator rule unless it already exists. */
 export function appendSimulatorRule(currentValue, rule) {
   const existing = typeof currentValue === 'string' ? currentValue.trimEnd() : ''
   if (!existing) return rule

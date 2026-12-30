@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useState } from 'react'
 import { applyPlayerLabelOption, buildMarkersFromTemplate, DEFAULT_GAME_TYPE, gameTypeLabel, getTemplatesForGameType, PLAY_TEMPLATES } from '../utils/formations'
 import { DEFAULT_THEME_ID, PLAY_THEMES } from '../utils/themes'
@@ -153,12 +158,23 @@ export function NewPlayDialog({
 
   return (
     <div className="dialog-overlay" onClick={handleCancel}>
-      <form className="dialog-panel new-play-dialog" onClick={(event) => event.stopPropagation()} onSubmit={handleSubmit}>
-        <h2>{TitleIcon && <TitleIcon size={26} strokeWidth={1.8} aria-hidden="true" />}{titleLabel}</h2>
+      <form
+        className="dialog-panel new-play-dialog"
+        onClick={(event) => event.stopPropagation()}
+        onSubmit={handleSubmit}
+      >
+        <h2>
+          {TitleIcon && <TitleIcon size={26} strokeWidth={1.8} aria-hidden="true" />}
+          {titleLabel}
+        </h2>
         <DialogCloseButton onClick={handleCancel} />
         <div className="new-play-steps" aria-label={`Step ${step} of 2`}>
-          <span className={step === 1 ? 'active' : 'complete'}><b>1</b> Play setup</span>
-          <span className={step === 2 ? 'active' : ''}><b>2</b> Appearance</span>
+          <span className={step === 1 ? 'active' : 'complete'}>
+            <b>1</b> Play setup
+          </span>
+          <span className={step === 2 ? 'active' : ''}>
+            <b>2</b> Appearance
+          </span>
         </div>
         <div className="new-play-wizard-body">
           <div className="new-play-fields">
@@ -166,8 +182,21 @@ export function NewPlayDialog({
               <>
                 <label className="dialog-field">
                   <span>Name</span>
-                  <input type="text" value={name} onChange={(event) => setName(event.target.value)} autoFocus required list={nameSuggestions.length ? 'new-play-name-suggestions' : undefined} />
-                  {nameSuggestions.length > 0 && <datalist id="new-play-name-suggestions">{nameSuggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}</datalist>}
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    autoFocus
+                    required
+                    list={nameSuggestions.length ? 'new-play-name-suggestions' : undefined}
+                  />
+                  {nameSuggestions.length > 0 && (
+                    <datalist id="new-play-name-suggestions">
+                      {nameSuggestions.map((suggestion) => (
+                        <option key={suggestion} value={suggestion} />
+                      ))}
+                    </datalist>
+                  )}
                 </label>
                 <label className="dialog-field">
                   <span>Category</span>
@@ -182,7 +211,11 @@ export function NewPlayDialog({
                     }}
                   >
                     <option value="">Select category</option>
-                    {categoryOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                    {categoryOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="dialog-field">
@@ -197,7 +230,11 @@ export function NewPlayDialog({
                     }}
                   >
                     <option value="">Select game type</option>
-                    {Object.keys(PLAY_TEMPLATES).map((option) => <option key={option} value={option}>{gameTypeLabel(option)}</option>)}
+                    {Object.keys(PLAY_TEMPLATES).map((option) => (
+                      <option key={option} value={option}>
+                        {gameTypeLabel(option)}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="dialog-field">
@@ -207,13 +244,23 @@ export function NewPlayDialog({
                     required
                     disabled={!category || !gameType || availableTemplates.length === 0}
                     onChange={(event) => {
-                      const formations = availableTemplates.filter((option) => templateFormation(option) === event.target.value)
-                      setTemplateId((formations.find((option) => option.defenseFront === template?.defenseFront) || formations[0])?.id || '')
+                      const formations = availableTemplates.filter(
+                        (option) => templateFormation(option) === event.target.value,
+                      )
+                      setTemplateId(
+                        (
+                          formations.find(
+                            (option) => option.defenseFront === template?.defenseFront,
+                          ) || formations[0]
+                        )?.id || '',
+                      )
                     }}
                   >
                     <option value="">Select formation</option>
                     {availableFormations.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -223,19 +270,37 @@ export function NewPlayDialog({
                     value={template?.defenseFront || ''}
                     required={Boolean(template?.defenseFront)}
                     disabled={!template?.defenseFront}
-                    onChange={(event) => setTemplateId(defenseTemplates.find((option) => option.defenseFront === event.target.value)?.id || '')}
+                    onChange={(event) =>
+                      setTemplateId(
+                        defenseTemplates.find((option) => option.defenseFront === event.target.value)
+                          ?.id || '',
+                      )
+                    }
                   >
-                    {!template?.defenseFront && <option value="">{template ? 'Default Front' : 'Select front'}</option>}
-                    {defenseTemplates.filter((option) => option.defenseFront).map((option) => (
-                      <option key={option.defenseFront} value={option.defenseFront}>{option.defenseFrontLabel}</option>
-                    ))}
+                    {!template?.defenseFront && (
+                      <option value="">{template ? 'Default Front' : 'Select front'}</option>
+                    )}
+                    {defenseTemplates
+                      .filter((option) => option.defenseFront)
+                      .map((option) => (
+                        <option key={option.defenseFront} value={option.defenseFront}>
+                          {option.defenseFrontLabel}
+                        </option>
+                      ))}
                   </select>
                 </label>
                 {showPlayerLabelOptions && (
                   <label className="dialog-field">
                     <span>Player Labels</span>
-                    <select value={playerLabelOption} onChange={(event) => setPlayerLabelOption(event.target.value)}>
-                      {PLAYER_LABEL_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                    <select
+                      value={playerLabelOption}
+                      onChange={(event) => setPlayerLabelOption(event.target.value)}
+                    >
+                      {PLAYER_LABEL_OPTIONS.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 )}
@@ -244,27 +309,59 @@ export function NewPlayDialog({
               <>
                 <label className="dialog-field">
                   <span>Field Decoration</span>
-                  <select value={fieldDecoration} onChange={(event) => setFieldDecoration(event.target.value)}>
-                    {FIELD_DECORATIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  <select
+                    value={fieldDecoration}
+                    onChange={(event) => setFieldDecoration(event.target.value)}
+                  >
+                    {FIELD_DECORATIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="dialog-field">
                   <span>Field Zone</span>
-                  <select value={KICKING_PLAY_CATEGORIES.includes(category) ? '' : fieldZone} disabled={KICKING_PLAY_CATEGORIES.includes(category)} onChange={(event) => setFieldZone(event.target.value)}>
-                    {KICKING_PLAY_CATEGORIES.includes(category) && <option value="">Kickoff/Punt</option>}
-                    {FIELD_ZONES.map((option) => <option key={option} value={option} disabled={fieldZoneOptionDisabled(category, option)}>{FIELD_ZONE_LABELS[option]}</option>)}
+                  <select
+                    value={KICKING_PLAY_CATEGORIES.includes(category) ? '' : fieldZone}
+                    disabled={KICKING_PLAY_CATEGORIES.includes(category)}
+                    onChange={(event) => setFieldZone(event.target.value)}
+                  >
+                    {KICKING_PLAY_CATEGORIES.includes(category) && (
+                      <option value="">Kickoff/Punt</option>
+                    )}
+                    {FIELD_ZONES.map((option) => (
+                      <option
+                        key={option}
+                        value={option}
+                        disabled={fieldZoneOptionDisabled(category, option)}
+                      >
+                        {FIELD_ZONE_LABELS[option]}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="dialog-field">
                   <span>Field Orientation</span>
-                  <select value={fieldOrientation} onChange={(event) => setFieldOrientation(event.target.value)}>
-                    {FIELD_ORIENTATIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  <select
+                    value={fieldOrientation}
+                    onChange={(event) => setFieldOrientation(event.target.value)}
+                  >
+                    {FIELD_ORIENTATIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="dialog-field">
                   <span>Theme</span>
                   <select value={themeId} onChange={(event) => setThemeId(event.target.value)}>
-                    {PLAY_THEMES.map((theme) => <option key={theme.id} value={theme.id}>{theme.label}</option>)}
+                    {PLAY_THEMES.map((theme) => (
+                      <option key={theme.id} value={theme.id}>
+                        {theme.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </>
@@ -279,11 +376,21 @@ export function NewPlayDialog({
           </div>
         </div>
         <div className="dialog-actions new-play-actions">
-          <button type="button" className="dialog-cancel secondary-button" onClick={handleCancel}>Cancel</button>
+          <button type="button" className="dialog-cancel secondary-button" onClick={handleCancel}>
+            Cancel
+          </button>
           {step === 2 && (
-            <button type="button" className="dialog-cancel secondary-button" onClick={() => setStep(1)}>Back</button>
+            <button
+              type="button"
+              className="dialog-cancel secondary-button"
+              onClick={() => setStep(1)}
+            >
+              Back
+            </button>
           )}
-          <button type="submit" className="dialog-create primary-button">{step === 1 ? 'Next' : 'Create'}</button>
+          <button type="submit" className="dialog-create primary-button">
+            {step === 1 ? 'Next' : 'Create'}
+          </button>
         </div>
       </form>
     </div>

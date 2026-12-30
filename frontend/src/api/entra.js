@@ -58,7 +58,11 @@ export function createEntraSession(settings, createClient = (config) => new Publ
       navigateToLoginRequestUrl: false,
     },
     cache: { cacheLocation: 'localStorage' },
-    system: { loggerOptions: { piiLoggingEnabled: false, loggerCallback: () => {} } },
+    system: { loggerOptions: {
+      piiLoggingEnabled: false,
+      /** Discard MSAL log messages. */
+      loggerCallback: () => {},
+    } },
   })
 
   let initialization

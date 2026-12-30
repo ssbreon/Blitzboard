@@ -1,5 +1,11 @@
 # Blitzboard Studio Guidelines
 
+## JavaScript and JSX Comments
+
+- Start every new `.js` or `.jsx` file with the copyright header used in `frontend/src/components/AboutDialog.jsx`.
+- Add a concise comment above each new function, including components and function expressions.
+- Add inline comments where they clarify non-obvious behavior, decisions, or constraints.
+
 ## UI Color Semantics
 
 - Reserve primary orange (`--primary-button`) for primary action buttons, such as New Event or Save. Never use it to indicate selected or active states.

@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useState } from 'react'
 import { SlidersHorizontal, UserRound } from 'lucide-react'
 import { DEFAULT_GAME_TYPE } from '../../utils/formations'
@@ -63,23 +68,85 @@ export function ProfileView({ user, workspace, api, onUserUpdated, onGuardChange
     setNotice('')
   }
 
-  return <AccountDialog view="profile" workspace={workspace} onDismiss={onDismiss} saving={saving} error={error} notice={notice}>
-    <AccountTabs tabs={PROFILE_TABS} activeTab={tab} onChange={setTab} idPrefix="account-profile" label="Profile sections" className="account-settings-tabs" />
+  return <AccountDialog
+    view="profile"
+    workspace={workspace}
+    onDismiss={onDismiss}
+    saving={saving}
+    error={error}
+    notice={notice}
+  >
+    <AccountTabs
+      tabs={PROFILE_TABS}
+      activeTab={tab}
+      onChange={setTab}
+      idPrefix="account-profile"
+      label="Profile sections"
+      className="account-settings-tabs"
+    />
     <form className="account-form" onSubmit={save}>
       <fieldset disabled={saving}>
-        <div id="account-profile-panel-profile" role="tabpanel" aria-labelledby="account-profile-tab-profile" hidden={tab !== 'profile'}>
-          <label className="dialog-field"><span>Display name</span><input required maxLength={120} value={form.name} onChange={(event) => change('name', event.target.value)} /></label>
-          <label className="dialog-field"><span>Coaching title</span><input maxLength={120} value={form.coachingTitle} onChange={(event) => change('coachingTitle', event.target.value)} /></label>
-          <label className="dialog-field"><span>Email</span><input value={user.email || ''} placeholder="Not configured" readOnly /></label>
-          <label className="dialog-field"><span>Email verification</span><input value={user.email ? (user.emailVerified ? 'Verified' : 'Not verified') : 'Unavailable'} readOnly /></label>
+        <div
+          id="account-profile-panel-profile"
+          role="tabpanel"
+          aria-labelledby="account-profile-tab-profile"
+          hidden={tab !== 'profile'}
+        >
+          <label className="dialog-field">
+            <span>Display name</span>
+            <input
+              required
+              maxLength={120}
+              value={form.name}
+              onChange={(event) => change('name', event.target.value)}
+            />
+          </label>
+          <label className="dialog-field">
+            <span>Coaching title</span>
+            <input
+              maxLength={120}
+              value={form.coachingTitle}
+              onChange={(event) => change('coachingTitle', event.target.value)}
+            />
+          </label>
+          <label className="dialog-field">
+            <span>Email</span>
+            <input value={user.email || ''} placeholder="Not configured" readOnly />
+          </label>
+          <label className="dialog-field">
+            <span>Email verification</span>
+            <input
+              value={
+                user.email ? (user.emailVerified ? 'Verified' : 'Not verified') : 'Unavailable'
+              }
+              readOnly
+            />
+          </label>
         </div>
-        <div id="account-profile-panel-defaults" role="tabpanel" aria-labelledby="account-profile-tab-defaults" hidden={tab !== 'defaults'}>
-          <DefaultsFields values={defaults} onChange={(key, value) => setDefaults((current) => ({ ...current, [key]: value }))} />
+        <div
+          id="account-profile-panel-defaults"
+          role="tabpanel"
+          aria-labelledby="account-profile-tab-defaults"
+          hidden={tab !== 'defaults'}
+        >
+          <DefaultsFields
+            values={defaults}
+            onChange={(key, value) => setDefaults((current) => ({ ...current, [key]: value }))}
+          />
         </div>
       </fieldset>
       <div className="account-form-actions">
-        <button type="button" className="dialog-cancel secondary-button" disabled={saving} onClick={() => onDismiss?.()}>Cancel</button>
-        <button type="submit" className="dialog-create primary-button" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+        <button
+          type="button"
+          className="dialog-cancel secondary-button"
+          disabled={saving}
+          onClick={() => onDismiss?.()}
+        >
+          Cancel
+        </button>
+        <button type="submit" className="dialog-create primary-button" disabled={saving}>
+          {saving ? 'Saving...' : 'Save'}
+        </button>
       </div>
     </form>
   </AccountDialog>

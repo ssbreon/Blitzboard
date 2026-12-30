@@ -2543,6 +2543,7 @@ const PLAY_TEMPLATE_DEFINITIONS = [
   },
 ]
 
+/** Expand row-based formation definitions into player coordinates. */
 function positionsFromRows(rows) {
   // Expand row-based formation definitions into individual player coordinates.
   return rows.flatMap(({ y, xPositions }) => xPositions.map((xPosition) => ({ x: xPosition, y })))
@@ -2745,6 +2746,7 @@ const SPECIAL_TEAMS_TEMPLATE_CATEGORIES = new Set([
   'Hands Team',
 ])
 
+/** Select formation templates for a game type and optional category. */
 export function getTemplatesForGameType(gameType, category) {
   const templates = Object.values(PLAY_TEMPLATES[gameType] || {}).flat()
   if (category === undefined) return templates
@@ -2765,6 +2767,7 @@ export function findPlayTemplate(id) {
 const BOX_HALF_WIDTH = 10
 const BOX_SPREAD = 1.9
 
+/** Widen scrimmage formation spacing while keeping players on the field. */
 function spreadTemplateX(x) {
   const offset = x - 50
   const distance = Math.abs(offset)
@@ -2774,6 +2777,7 @@ function spreadTemplateX(x) {
   return Math.round((50 + Math.sign(offset) * spread) * 100) / 100
 }
 
+/** Convert a formation template into offense and defense markers. */
 export function buildMarkersFromTemplate(template) {
   const markers = []
   const labels = template.position_labels

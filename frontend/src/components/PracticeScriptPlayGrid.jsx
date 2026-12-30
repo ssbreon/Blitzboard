@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Folder, List, PencilRuler, Plus, Save, ScanSearch, Trash2 } from 'lucide-react'
 import { DataGrid } from './DataGrid'
@@ -330,8 +335,17 @@ export function PracticeScriptPlayGrid({
       const disabled = busy || saving
       if (key === 'hash') {
         return (
-          <select aria-label={`${label} for ${row.id}`} value={fieldValue || 'M'} disabled={disabled} onChange={(event) => change(event.target.value)}>
-            {HASHES.map((hash) => <option key={hash} value={hash}>{hash}</option>)}
+          <select
+            aria-label={`${label} for ${row.id}`}
+            value={fieldValue || 'M'}
+            disabled={disabled}
+            onChange={(event) => change(event.target.value)}
+          >
+            {HASHES.map((hash) => (
+              <option key={hash} value={hash}>
+                {hash}
+              </option>
+            ))}
           </select>
         )
       }
@@ -372,18 +386,54 @@ export function PracticeScriptPlayGrid({
   const visibleRows = rows.filter((row) => !row._gridDeleted)
   const playRowsCount = visibleRows.filter((row) => row.rowType !== 'grouping').length
 
-  return <section className={`practice-script-play-grid${scriptView === 'script-only' ? ' practice-script-only-view' : ''}`} aria-label={`${title} plays`} aria-busy={saving}>
-    <ErrorDialog error={error} message="We couldn't save this practice script. Your changes are still here." />
-    {Object.values(SUGGESTION_LIST_FIELDS).map((field) => <datalist id={`scout-${field}-suggestions`} key={field}>
-      {(suggestionLists[field] || []).map((value) => <option key={value} value={value} />)}
-    </datalist>)}
+  return <section
+    className={`practice-script-play-grid${scriptView === 'script-only' ? ' practice-script-only-view' : ''}`}
+    aria-label={`${title} plays`}
+    aria-busy={saving}
+  >
+    <ErrorDialog
+      error={error}
+      message="We couldn't save this practice script. Your changes are still here."
+    />
+    {Object.values(SUGGESTION_LIST_FIELDS).map((field) => (
+      <datalist id={`scout-${field}-suggestions`} key={field}>
+        {(suggestionLists[field] || []).map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
+    ))}
     <div className="practice-script-print-view" aria-hidden="true">
       <h2>{printTitle}</h2>
       <table>
-        <thead><tr><th scope="col">#</th>{SCRIPT_FIELDS.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}</tr></thead>
-        <tbody>{visibleRows.map((row, index) => row.rowType === 'grouping'
-          ? <tr className="practice-script-print-grouping" key={row.id}><th colSpan={SCRIPT_FIELDS.length + 1}>{row.name}{row.description ? `: ${row.description}` : ''}</th></tr>
-          : <tr key={row.id}><td>{row.page || index + 1}</td>{SCRIPT_FIELDS.map(({ key }) => <td key={key}>{readField(row, key)}</td>)}</tr>)}</tbody>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            {SCRIPT_FIELDS.map(({ key, label }) => (
+              <th key={key} scope="col">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {visibleRows.map((row, index) =>
+            row.rowType === 'grouping' ? (
+              <tr className="practice-script-print-grouping" key={row.id}>
+                <th colSpan={SCRIPT_FIELDS.length + 1}>
+                  {row.name}
+                  {row.description ? `: ${row.description}` : ''}
+                </th>
+              </tr>
+            ) : (
+              <tr key={row.id}>
+                <td>{row.page || index + 1}</td>
+                {SCRIPT_FIELDS.map(({ key }) => (
+                  <td key={key}>{readField(row, key)}</td>
+                ))}
+              </tr>
+            ),
+          )}
+        </tbody>
       </table>
     </div>
     <div className="practice-script-body">
@@ -401,69 +451,128 @@ export function PracticeScriptPlayGrid({
           onReorder={canEdit ? reorder : undefined}
           onRefresh={refreshScript}
           onActiveRowChange={setActiveRowId}
-          onRowDoubleClick={(row) => { if (!row.isPracticeScriptDraft) void openSavedPlay(row) }}
+          onRowDoubleClick={(row) => {
+            if (!row.isPracticeScriptDraft) void openSavedPlay(row)
+          }}
           rowActions={getRowActions}
           menuItems={effectiveMenuItems}
-          toolbarContent={canEdit ? (
-            <div className="data-grid-toolbar-actions">
-              <button type="button" className="primary-button practice-script-add-play" disabled={busy || saving} onClick={() => addDraft()}>
-                <ToolbarPlusIcon icon={ScanSearch} />New Scout Play
-              </button>
-              {onNewGrouping && (
-                <button type="button" className="primary-button practice-script-add-grouping" disabled={busy || saving} onClick={onNewGrouping}>
-                  <ToolbarPlusIcon icon={Folder} />New Scout Grouping
+          toolbarContent={
+            canEdit ? (
+              <div className="data-grid-toolbar-actions">
+                <button
+                  type="button"
+                  className="primary-button practice-script-add-play"
+                  disabled={busy || saving}
+                  onClick={() => addDraft()}
+                >
+                  <ToolbarPlusIcon icon={ScanSearch} />
+                  New Scout Play
                 </button>
-              )}
-            </div>
-          ) : <div className="data-grid-toolbar-actions" />}
-          toolbarEndContent={canEdit ? <>
-            <button type="button" className="secondary-button" onClick={cancelEdits} disabled={!dirty || busy || saving}>Cancel</button>
-            <button
-              type="button"
-              className={`primary-button practice-script-save-button${saving ? ' is-saving' : ''}`}
-              onClick={() => { void saveAll() }}
-              disabled={!dirty || busy || saving}
-              aria-label={saving && saveProgress?.total > 1 ? `Saving ${saveProgress.completed} of ${saveProgress.total} changes` : undefined}
-            >
-              {saving && saveProgress && saveProgress.total > 0 && (
-                <span
-                  className="practice-script-save-progress"
-                  style={{ width: `${Math.min(100, Math.round((saveProgress.completed / saveProgress.total) * 100))}%` }}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="practice-script-save-label">
-                <Save size={16} aria-hidden="true" />
-                {saving
-                  ? (saveProgress?.total > 1
-                    ? `Saving ${Math.min(100, Math.round((saveProgress.completed / saveProgress.total) * 100))}%`
-                    : 'Saving...')
-                  : 'Save'}
-              </span>
-            </button>
-          </> : null}
+                {onNewGrouping && (
+                  <button
+                    type="button"
+                    className="primary-button practice-script-add-grouping"
+                    disabled={busy || saving}
+                    onClick={onNewGrouping}
+                  >
+                    <ToolbarPlusIcon icon={Folder} />
+                    New Scout Grouping
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="data-grid-toolbar-actions" />
+            )
+          }
+          toolbarEndContent={
+            canEdit ? (
+              <>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={cancelEdits}
+                  disabled={!dirty || busy || saving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={`primary-button practice-script-save-button${saving ? ' is-saving' : ''}`}
+                  onClick={() => {
+                    void saveAll()
+                  }}
+                  disabled={!dirty || busy || saving}
+                  aria-label={
+                    saving && saveProgress?.total > 1
+                      ? `Saving ${saveProgress.completed} of ${saveProgress.total} changes`
+                      : undefined
+                  }
+                >
+                  {saving && saveProgress && saveProgress.total > 0 && (
+                    <span
+                      className="practice-script-save-progress"
+                      style={{
+                        width: `${Math.min(100, Math.round((saveProgress.completed / saveProgress.total) * 100))}%`,
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="practice-script-save-label">
+                    <Save size={16} aria-hidden="true" />
+                    {saving
+                      ? saveProgress?.total > 1
+                        ? `Saving ${Math.min(100, Math.round((saveProgress.completed / saveProgress.total) * 100))}%`
+                        : 'Saving...'
+                      : 'Save'}
+                  </span>
+                </button>
+              </>
+            ) : null
+          }
           viewMenuItems={[
-            { label: 'Play Design View', icon: PencilRuler, checked: scriptView === 'design', onClick: () => setScriptView('design') },
-            { label: 'Script-Only View', icon: List, checked: scriptView === 'script-only', onClick: () => setScriptView('script-only') },
+            {
+              label: 'Play Design View',
+              icon: PencilRuler,
+              checked: scriptView === 'design',
+              onClick: () => setScriptView('design'),
+            },
+            {
+              label: 'Script-Only View',
+              icon: List,
+              checked: scriptView === 'script-only',
+              onClick: () => setScriptView('script-only'),
+            },
           ]}
         />
       </div>
       {scriptView === 'design' && (
-        <aside className="gp-overview-sidebar practice-script-thumbnails-sidebar" aria-label="Play thumbnails">
+        <aside
+          className="gp-overview-sidebar practice-script-thumbnails-sidebar"
+          aria-label="Play thumbnails"
+        >
           <section className="gp-section practice-script-thumbnails-section">
             <header>
               <p className="gp-eyebrow">PLAY THUMBNAILS</p>
-              <span className="practice-script-thumbnail-count">{playRowsCount} {playRowsCount === 1 ? 'play' : 'plays'}</span>
+              <span className="practice-script-thumbnail-count">
+                {playRowsCount} {playRowsCount === 1 ? 'play' : 'plays'}
+              </span>
             </header>
             {playRowsCount ? (
               <div className="practice-script-thumbnail-list">
                 {visibleRows.map((row, index) => {
                   if (row.rowType === 'grouping') {
-                    return <div key={row.id} className="practice-script-thumbnail-group">{row.name}</div>
+                    return (
+                      <div key={row.id} className="practice-script-thumbnail-group">
+                        {row.name}
+                      </div>
+                    )
                   }
                   const displayOrder = row.page || index + 1
                   const mergedRow = drafts[row.id] ? { ...row, ...drafts[row.id] } : row
-                  const playLabel = readField(mergedRow, 'offPlay') || row.name || (row.isPracticeScriptDraft ? 'Draft Scout Play' : 'Untitled Play')
+                  const playLabel =
+                    readField(mergedRow, 'offPlay') ||
+                    row.name ||
+                    (row.isPracticeScriptDraft ? 'Draft Scout Play' : 'Untitled Play')
                   const formationLabel = readField(mergedRow, 'offFormation')
                   const isActive = activeRowId === row.id
                   return (
@@ -476,15 +585,25 @@ export function PracticeScriptPlayGrid({
                       className={`practice-script-thumbnail-card${isActive ? ' is-active' : ''}`}
                     >
                       <div className="practice-script-thumbnail-header">
-                        <span className="practice-script-thumbnail-number">{String(displayOrder).padStart(2, '0')}</span>
+                        <span className="practice-script-thumbnail-number">
+                          {String(displayOrder).padStart(2, '0')}
+                        </span>
                         <div className="practice-script-thumbnail-meta">
                           <strong>{playLabel}</strong>
-                          {formationLabel && formationLabel !== playLabel && <small>{formationLabel}</small>}
+                          {formationLabel && formationLabel !== playLabel && (
+                            <small>{formationLabel}</small>
+                          )}
                         </div>
                       </div>
                       {row.isPracticeScriptDraft ? (
-                        <button type="button" className="practice-script-create-play" disabled={busy || saving} onClick={() => onCreatePlay?.(row, row.groupingId)}>
-                          <PencilRuler size={16} aria-hidden="true" />Design Play
+                        <button
+                          type="button"
+                          className="practice-script-create-play"
+                          disabled={busy || saving}
+                          onClick={() => onCreatePlay?.(row, row.groupingId)}
+                        >
+                          <PencilRuler size={16} aria-hidden="true" />
+                          Design Play
                         </button>
                       ) : (
                         <button
@@ -493,9 +612,18 @@ export function PracticeScriptPlayGrid({
                           title={`Open ${playLabel}`}
                           aria-label={`Open ${playLabel}`}
                           disabled={busy || saving}
-                          onClick={() => { void openSavedPlay(row) }}
+                          onClick={() => {
+                            void openSavedPlay(row)
+                          }}
                         >
-                          <PlayFieldView play={{ ...mergedRow, name: playLabel, template: mergedRow.offFormation || row.template }} thumbnail />
+                          <PlayFieldView
+                            play={{
+                              ...mergedRow,
+                              name: playLabel,
+                              template: mergedRow.offFormation || row.template,
+                            }}
+                            thumbnail
+                          />
                         </button>
                       )}
                     </article>

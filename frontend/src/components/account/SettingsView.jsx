@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpAZ, List, SlidersHorizontal, Target } from 'lucide-react'
 import { SCOUTING_TEMPLATE_GROUPS } from '../../utils/scoutingTemplates'
@@ -67,14 +72,53 @@ function OrderedTextEditor({ label, itemLabel, value, onChange, disabled }) {
   return <div className="dialog-field account-settings-suggestion-editor">
     <div className="account-settings-suggestion-editor-header">
       <label htmlFor={editorId}>{label}</label>
-      <div className="account-settings-suggestion-tools" role="group" aria-label={`${label} ordering`}>
-        <button type="button" title={`Sort ${itemLabel} A to Z`} aria-label={`Sort ${itemLabel} A to Z`} onClick={() => sortLines(1)}><ArrowDownAZ size={15} /></button>
-        <button type="button" title={`Sort ${itemLabel} Z to A`} aria-label={`Sort ${itemLabel} Z to A`} onClick={() => sortLines(-1)}><ArrowUpAZ size={15} /></button>
-        <button type="button" title="Move selected lines up" aria-label="Move selected lines up" onClick={() => moveLines(-1)}><ArrowUp size={15} /></button>
-        <button type="button" title="Move selected lines down" aria-label="Move selected lines down" onClick={() => moveLines(1)}><ArrowDown size={15} /></button>
+      <div
+        className="account-settings-suggestion-tools"
+        role="group"
+        aria-label={`${label} ordering`}
+      >
+        <button
+          type="button"
+          title={`Sort ${itemLabel} A to Z`}
+          aria-label={`Sort ${itemLabel} A to Z`}
+          onClick={() => sortLines(1)}
+        >
+          <ArrowDownAZ size={15} />
+        </button>
+        <button
+          type="button"
+          title={`Sort ${itemLabel} Z to A`}
+          aria-label={`Sort ${itemLabel} Z to A`}
+          onClick={() => sortLines(-1)}
+        >
+          <ArrowUpAZ size={15} />
+        </button>
+        <button
+          type="button"
+          title="Move selected lines up"
+          aria-label="Move selected lines up"
+          onClick={() => moveLines(-1)}
+        >
+          <ArrowUp size={15} />
+        </button>
+        <button
+          type="button"
+          title="Move selected lines down"
+          aria-label="Move selected lines down"
+          onClick={() => moveLines(1)}
+        >
+          <ArrowDown size={15} />
+        </button>
       </div>
     </div>
-    <textarea id={editorId} ref={editorRef} rows="8" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} />
+    <textarea
+      id={editorId}
+      ref={editorRef}
+      rows="8"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      disabled={disabled}
+    />
   </div>
 }
 
@@ -148,41 +192,130 @@ export function SettingsView({ workspace, api, onWorkspaceUpdated, onGuardChange
     setNotice('')
   }
 
-  return <AccountDialog view="settings" workspace={workspace} onDismiss={onDismiss} saving={saving} error={error} notice={notice} className={tab === 'defaults' ? 'account-preferences-dialog' : tab === 'suggestions' ? 'account-suggestions-dialog' : 'account-scouting-dialog'}>
-    <AccountTabs tabs={tabs} activeTab={tab} onChange={setTab} idPrefix="account-settings" label="Settings sections" className="account-settings-tabs" />
+  return <AccountDialog
+    view="settings"
+    workspace={workspace}
+    onDismiss={onDismiss}
+    saving={saving}
+    error={error}
+    notice={notice}
+    className={
+      tab === 'defaults'
+        ? 'account-preferences-dialog'
+        : tab === 'suggestions'
+          ? 'account-suggestions-dialog'
+          : 'account-scouting-dialog'
+    }
+  >
+    <AccountTabs
+      tabs={tabs}
+      activeTab={tab}
+      onChange={setTab}
+      idPrefix="account-settings"
+      label="Settings sections"
+      className="account-settings-tabs"
+    />
     <form className="account-form" onSubmit={save}>
       <fieldset disabled={saving || !canManage}>
-        {workspace.kind === 'team' && <div id="account-settings-panel-defaults" role="tabpanel" aria-labelledby="account-settings-tab-defaults" hidden={tab !== 'defaults'}>
-          <DefaultsFields values={form} onChange={change} />
-        </div>}
-        <div id="account-settings-panel-suggestions" className="account-settings-suggestions" role="tabpanel" aria-labelledby="account-settings-tab-suggestions" hidden={tab !== 'suggestions'}>
-          <label className="dialog-field account-settings-suggestion-fields"><span>Field</span>
-            <select className="account-settings-suggestion-select" size={SUGGESTION_FIELDS.length} value={suggestionField} onChange={(event) => setSuggestionField(event.target.value)} disabled={!canManage}>
-              {SUGGESTION_FIELDS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        {workspace.kind === 'team' && (
+          <div
+            id="account-settings-panel-defaults"
+            role="tabpanel"
+            aria-labelledby="account-settings-tab-defaults"
+            hidden={tab !== 'defaults'}
+          >
+            <DefaultsFields values={form} onChange={change} />
+          </div>
+        )}
+        <div
+          id="account-settings-panel-suggestions"
+          className="account-settings-suggestions"
+          role="tabpanel"
+          aria-labelledby="account-settings-tab-suggestions"
+          hidden={tab !== 'suggestions'}
+        >
+          <label className="dialog-field account-settings-suggestion-fields">
+            <span>Field</span>
+            <select
+              className="account-settings-suggestion-select"
+              size={SUGGESTION_FIELDS.length}
+              value={suggestionField}
+              onChange={(event) => setSuggestionField(event.target.value)}
+              disabled={!canManage}
+            >
+              {SUGGESTION_FIELDS.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
-          <OrderedTextEditor label={`Suggestions for ${selectedField}`} itemLabel="suggestions" value={suggestionTexts[suggestionField] || ''} disabled={!canManage} onChange={(value) => {
-            setSuggestionTexts((current) => ({ ...current, [suggestionField]: value }))
-            setNotice('')
-          }} />
+          <OrderedTextEditor
+            label={`Suggestions for ${selectedField}`}
+            itemLabel="suggestions"
+            value={suggestionTexts[suggestionField] || ''}
+            disabled={!canManage}
+            onChange={(value) => {
+              setSuggestionTexts((current) => ({ ...current, [suggestionField]: value }))
+              setNotice('')
+            }}
+          />
         </div>
-        <div id="account-settings-panel-scouting" className="account-settings-suggestions" role="tabpanel" aria-labelledby="account-settings-tab-scouting" hidden={tab !== 'scouting'}>
-          <label className="dialog-field account-settings-suggestion-fields"><span>Scouting Template</span>
-            <select className="account-settings-suggestion-select" size={SCOUTING_TEMPLATE_COUNT} value={scoutingTemplate} onChange={(event) => setScoutingTemplate(event.target.value)} disabled={!canManage}>
-              {SCOUTING_TEMPLATE_GROUPS.map(({ id, label, templates }) => <optgroup key={id} label={label}>
-                {templates.map((template) => <option key={template.id} value={template.id}>{template.label}</option>)}
-              </optgroup>)}
+        <div
+          id="account-settings-panel-scouting"
+          className="account-settings-suggestions"
+          role="tabpanel"
+          aria-labelledby="account-settings-tab-scouting"
+          hidden={tab !== 'scouting'}
+        >
+          <label className="dialog-field account-settings-suggestion-fields">
+            <span>Scouting Template</span>
+            <select
+              className="account-settings-suggestion-select"
+              size={SCOUTING_TEMPLATE_COUNT}
+              value={scoutingTemplate}
+              onChange={(event) => setScoutingTemplate(event.target.value)}
+              disabled={!canManage}
+            >
+              {SCOUTING_TEMPLATE_GROUPS.map(({ id, label, templates }) => (
+                <optgroup key={id} label={label}>
+                  {templates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </select>
           </label>
-          <OrderedTextEditor label="Scouting Tendencies" itemLabel="tendencies" value={scoutingTendencies[scoutingTemplate] || ''} disabled={!canManage} onChange={(value) => {
-            setScoutingTendencies((current) => ({ ...current, [scoutingTemplate]: value }))
-            setNotice('')
-          }} />
+          <OrderedTextEditor
+            label="Scouting Tendencies"
+            itemLabel="tendencies"
+            value={scoutingTendencies[scoutingTemplate] || ''}
+            disabled={!canManage}
+            onChange={(value) => {
+              setScoutingTendencies((current) => ({ ...current, [scoutingTemplate]: value }))
+              setNotice('')
+            }}
+          />
         </div>
       </fieldset>
       <div className="account-form-actions">
-        <button type="button" className="dialog-cancel secondary-button" disabled={saving} onClick={() => onDismiss?.()}>Cancel</button>
-        <button type="submit" className="dialog-create primary-button" disabled={saving || !canManage}>{saving ? 'Saving...' : 'Save'}</button>
+        <button
+          type="button"
+          className="dialog-cancel secondary-button"
+          disabled={saving}
+          onClick={() => onDismiss?.()}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="dialog-create primary-button"
+          disabled={saving || !canManage}
+        >
+          {saving ? 'Saving...' : 'Save'}
+        </button>
       </div>
     </form>
   </AccountDialog>

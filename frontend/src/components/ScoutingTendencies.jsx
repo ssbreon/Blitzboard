@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ExternalLink, GripVertical, PanelBottom, ScanSearch } from 'lucide-react'
 import { assignmentPanelPosition } from '../utils/playerAssignments'
@@ -133,58 +138,128 @@ export function ScoutingTendencies({
       aria-label="Scouting Tendencies"
       tabIndex={open ? -1 : undefined}
       hidden={!open}
-      style={undocked
-        ? { left: position.x, top: position.y }
-        : open
-          ? {
-              left: popoverPosition.left,
-              top: popoverPosition.top,
-              height: `min(${Math.max(240, fieldHeight - 6)}px, calc(100dvh - 24px))`,
-              maxHeight: 'none',
-              '--assignment-pointer-x': `${popoverPosition.pointerX}px`,
+      style={
+        undocked
+          ? { left: position.x, top: position.y }
+          : open
+            ? {
+                left: popoverPosition.left,
+                top: popoverPosition.top,
+                height: `min(${Math.max(240, fieldHeight - 6)}px, calc(100dvh - 24px))`,
+                maxHeight: 'none',
+                '--assignment-pointer-x': `${popoverPosition.pointerX}px`,
+              }
+            : undefined
+      }
+      onKeyDown={
+        open
+          ? (event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation()
+                onOpenChange(false)
+                anchorRef.current?.focus({ preventScroll: true })
+              }
             }
-          : undefined}
-      onKeyDown={open ? (event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          onOpenChange(false)
-          anchorRef.current?.focus({ preventScroll: true })
-        }
-      } : undefined}
+          : undefined
+      }
     >
       <header className="play-assignments-header">
-        {undocked ? <button
-          type="button"
-          className="play-assignments-drag-handle"
-          aria-label="Move Scouting Tendencies"
-          title="Move Scouting Tendencies"
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onLostPointerCapture={() => { dragRef.current = null }}
-          onKeyDown={moveWithKeyboard}
-        ><GripVertical size={16} aria-hidden="true" /><span>Scouting Tendencies</span></button>
-          : <h2><ScanSearch size={16} aria-hidden="true" />Scouting Tendencies</h2>}
-        <div className="play-assignments-dock-tools" role="toolbar" aria-label="Scouting Tendencies docking">
-          <button type="button" aria-label="Dock Scouting Tendencies" title="Keep Scouting Tendencies docked in the play" aria-pressed={!undocked} onClick={() => onUndockedChange(false)}>
-            <PanelBottom size={16} aria-hidden="true" /><span>Dock</span>
+        {undocked ? (
+          <button
+            type="button"
+            className="play-assignments-drag-handle"
+            aria-label="Move Scouting Tendencies"
+            title="Move Scouting Tendencies"
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={() => {
+              dragRef.current = null
+            }}
+            onKeyDown={moveWithKeyboard}
+          >
+            <GripVertical size={16} aria-hidden="true" />
+            <span>Scouting Tendencies</span>
           </button>
-          <button type="button" aria-label="Pop out Scouting Tendencies" title="Open Scouting Tendencies as a movable panel" aria-pressed={undocked} onClick={undock}>
-            <ExternalLink size={16} aria-hidden="true" /><span>Pop out</span>
+        ) : (
+          <h2>
+            <ScanSearch size={16} aria-hidden="true" />
+            Scouting Tendencies
+          </h2>
+        )}
+        <div
+          className="play-assignments-dock-tools"
+          role="toolbar"
+          aria-label="Scouting Tendencies docking"
+        >
+          <button
+            type="button"
+            aria-label="Dock Scouting Tendencies"
+            title="Keep Scouting Tendencies docked in the play"
+            aria-pressed={!undocked}
+            onClick={() => onUndockedChange(false)}
+          >
+            <PanelBottom size={16} aria-hidden="true" />
+            <span>Dock</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Pop out Scouting Tendencies"
+            title="Open Scouting Tendencies as a movable panel"
+            aria-pressed={undocked}
+            onClick={undock}
+          >
+            <ExternalLink size={16} aria-hidden="true" />
+            <span>Pop out</span>
           </button>
         </div>
       </header>
       <div className="play-assignments-body play-scouting-tendencies-body">
-        <table className="play-assignments-table play-scouting-tendencies-table" aria-label="Scouting Tendencies">
-          <colgroup><col /><col /></colgroup>
-          <thead><tr><th scope="col">Tendency</th><th scope="col">Notes</th></tr></thead>
+        <table
+          className="play-assignments-table play-scouting-tendencies-table"
+          aria-label="Scouting Tendencies"
+        >
+          <colgroup>
+            <col />
+            <col />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Tendency</th>
+              <th scope="col">Notes</th>
+            </tr>
+          </thead>
           <tbody>
-            {rows.map((row, index) => <tr key={row.id || index}>
-              <td><textarea aria-label={`Tendency ${index + 1}`} value={row.tendency || ''} maxLength={500} readOnly={readOnly} disabled={saving} onChange={(event) => onChange(index, 'tendency', event.target.value)} /></td>
-              <td><textarea aria-label={`Notes for tendency ${index + 1}`} value={row.notes || ''} maxLength={2000} readOnly={readOnly} disabled={saving} onChange={(event) => onChange(index, 'notes', event.target.value)} /></td>
-            </tr>)}
-            {rows.length === 0 && <tr><td colSpan={2}>No tendencies were configured for this template.</td></tr>}
+            {rows.map((row, index) => (
+              <tr key={row.id || index}>
+                <td>
+                  <textarea
+                    aria-label={`Tendency ${index + 1}`}
+                    value={row.tendency || ''}
+                    maxLength={500}
+                    readOnly={readOnly}
+                    disabled={saving}
+                    onChange={(event) => onChange(index, 'tendency', event.target.value)}
+                  />
+                </td>
+                <td>
+                  <textarea
+                    aria-label={`Notes for tendency ${index + 1}`}
+                    value={row.notes || ''}
+                    maxLength={2000}
+                    readOnly={readOnly}
+                    disabled={saving}
+                    onChange={(event) => onChange(index, 'notes', event.target.value)}
+                  />
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={2}>No tendencies were configured for this template.</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

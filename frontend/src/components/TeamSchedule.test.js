@@ -18,7 +18,12 @@ test('Board Bus basic event dialog and duplication use seat assignments', async 
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -80,7 +85,12 @@ test('game overview links and unlinks installs independently of practices', asyn
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -186,7 +196,12 @@ test('game overview keeps installs in the sidebar with their actions and practic
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -331,7 +346,12 @@ test('practice script breadcrumb restores through its practice and returns to th
   globalThis.sessionStorage = dom.window.sessionStorage
   globalThis.MutationObserver = dom.window.MutationObserver
   globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.scrollTo = () => {}
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -464,7 +484,12 @@ test('practice sheet cancel delegates unsaved changes to the shared guard', asyn
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -1045,7 +1070,12 @@ test('practice script play grid renders thumbnails in aside panel and uses dedic
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -1086,10 +1116,12 @@ test('practice script play grid renders thumbnails in aside panel and uses dedic
 
   try {
     const { PracticeScriptPlayGrid } = await server.ssrLoadModule('/src/components/PracticeScriptPlayGrid.jsx')
+    /** Return the initial script rows and count fetches. */
     const fetchRows = async () => {
       fetchCount += 1
       return [initialGrouping, initialPlay]
     }
+    /** Create the practice script grid with its test handlers. */
     const renderGrid = (reloadToken = currentReloadToken) => createElement(PracticeScriptPlayGrid, {
       api,
       playbookId: 'script-1',
@@ -1135,7 +1167,9 @@ test('practice script play grid renders thumbnails in aside panel and uses dedic
       assert.equal(input.hasAttribute('placeholder'), false)
     }
 
+    /** Find the practice script save control. */
     const saveButton = () => document.querySelector('.practice-script-save-button')
+    /** Find the practice script cancel control. */
     const cancelButton = () => [...document.querySelectorAll('.data-grid-toolbar button')].find((button) => button.textContent === 'Cancel')
     assert.equal(saveButton().disabled, true)
     assert.equal(cancelButton().disabled, true)
@@ -1219,7 +1253,12 @@ test('practice sheet allows attaching off-season installs without a game plan', 
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -1274,7 +1313,12 @@ test('practice sheet period Practice Script column links existing scripts and cr
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -1437,7 +1481,12 @@ test('practice sheet defaults 10 period rows only on initial add and not when re
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')

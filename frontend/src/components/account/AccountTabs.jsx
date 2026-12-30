@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 /** Render keyboard-accessible tabs for the account views. */
 export function AccountTabs({ tabs, activeTab, onChange, idPrefix, label, className = '' }) {
   // Keep arrow and Home/End navigation aligned with the active tab.

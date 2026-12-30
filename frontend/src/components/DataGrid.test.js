@@ -95,6 +95,7 @@ test('duplicate dialog validates names, preserves failures, and closes after suc
   try {
     const { DuplicateItemDialog } = await server.ssrLoadModule('/src/components/DuplicateItemDialog.jsx')
     const { ErrorDialogProvider } = await server.ssrLoadModule('/src/components/ErrorDialog.jsx')
+    /** Create the duplicate dialog with its error provider. */
     const renderDialog = () => createElement(ErrorDialogProvider, null, createElement(DuplicateItemDialog, {
       onCancel: () => { cancelled += 1 },
       onDuplicate: async (name) => { calls.push(name); if (fail) throw new Error('Try again') },
@@ -103,6 +104,7 @@ test('duplicate dialog validates names, preserves failures, and closes after suc
     const input = document.querySelector('input')
     const submit = document.querySelector('button[type="submit"]')
     assert.equal(submit.disabled, true)
+    /** Update the duplicate name and dispatch its input event. */
     const setName = async (value) => {
       Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(input, value)
       await act(async () => input.dispatchEvent(new dom.window.Event('input', { bubbles: true })))

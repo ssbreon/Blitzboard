@@ -104,7 +104,9 @@ const GAME_SCOUT_PLAY_COLUMNS = [
   { key: 'name', header: 'Play Name' },
   { key: 'template', header: 'Formation', render: (value) => findPlayTemplate(value)?.label || value || '—' },
   { key: 'category', header: 'Category' },
-  { key: 'preview', header: 'Plays', render: (_, play) => <div className="schedule-grid-play-preview" role="img" aria-label={`${play.name} play diagram`}><PlayFieldView play={play} thumbnail /></div> },
+  { key: 'preview', header: 'Plays', render: (_, play) => <div className="schedule-grid-play-preview" role="img" aria-label={`${play.name} play diagram`}>
+    <PlayFieldView play={play} thumbnail />
+  </div> },
 ]
 
 /** Load adjustment titles for rows that do not already include them. */
@@ -168,7 +170,10 @@ function readStoredBreadcrumb(key) {
 
 // Pair an icon with breadcrumb text while keeping the label accessible.
 function BreadcrumbLabel({ icon: Icon, children }) {
-  return <><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span className="breadcrumb-label-text">{children}</span></>
+  return <>
+    <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+    <span className="breadcrumb-label-text">{children}</span>
+  </>
 }
 
 // Summarize the selected game's key details above its workspace.
@@ -191,10 +196,12 @@ function GamePlanBanner({ game }) {
 
   return <section className="game-plan-banner" aria-label="Game plan details">
     <dl className="game-plan-banner-details">
-      {details.map(([label, value]) => <div key={label}>
-        <dt>{label}</dt>
-        <dd>{value}</dd>
-      </div>)}
+      {details.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
     </dl>
   </section>
 }
@@ -238,21 +245,80 @@ function GameCardItemDialog({ game, card, initialName, practices = [], initialPr
     }
   }
 
-  return <div className="dialog-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onCancel() }}>
+  return <div
+    className="dialog-overlay"
+    onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !saving) onCancel()
+    }}
+  >
     <form className="dialog-panel" onSubmit={submit} aria-busy={saving}>
-      <h2><Plus size={22} aria-hidden="true" />Add {card.tab === 'installs' ? 'Install' : 'Practice Script'}</h2>
+      <h2>
+        <Plus size={22} aria-hidden="true" />
+        Add {card.tab === 'installs' ? 'Install' : 'Practice Script'}
+      </h2>
       <DialogCloseButton onClick={onCancel} disabled={saving} />
-      <label className="dialog-field"><span>Unit</span><select value={unit} onChange={(event) => {
-        const nextUnit = event.target.value
-        setUnit(nextUnit)
-        if (card.tab === 'installs' && !nameEdited) setName(gameCardItemDefaultName(game, card, nextUnit))
-      }}>{GAME_PLAN_UNITS.map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label className="dialog-field"><span>Name</span><input autoFocus required value={name} onChange={(event) => { setNameEdited(true); setName(event.target.value) }} /></label>
-      {card.tab === 'scout' && <label className="dialog-field"><span>Practice</span><select required value={practiceEventId} onChange={(event) => setPracticeEventId(event.target.value)}><option value="">Select a linked practice</option>{practices.map((practice) => <option key={practice.id} value={practice.id}>{practice.eventDate} - {practice.name}</option>)}</select></label>}
+      <label className="dialog-field">
+        <span>Unit</span>
+        <select
+          value={unit}
+          onChange={(event) => {
+            const nextUnit = event.target.value
+            setUnit(nextUnit)
+            if (card.tab === 'installs' && !nameEdited)
+              setName(gameCardItemDefaultName(game, card, nextUnit))
+          }}
+        >
+          {GAME_PLAN_UNITS.map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </label>
+      <label className="dialog-field">
+        <span>Name</span>
+        <input
+          autoFocus
+          required
+          value={name}
+          onChange={(event) => {
+            setNameEdited(true)
+            setName(event.target.value)
+          }}
+        />
+      </label>
+      {card.tab === 'scout' && (
+        <label className="dialog-field">
+          <span>Practice</span>
+          <select
+            required
+            value={practiceEventId}
+            onChange={(event) => setPracticeEventId(event.target.value)}
+          >
+            <option value="">Select a linked practice</option>
+            {practices.map((practice) => (
+              <option key={practice.id} value={practice.id}>
+                {practice.eventDate} - {practice.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <ErrorDialog error={error} message="We couldn't create this item. Please try again." />
       <div className="dialog-actions">
-        <button type="button" className="dialog-cancel secondary-button" disabled={saving} onClick={onCancel}>Cancel</button>
-        <button type="submit" className="dialog-create primary-button" disabled={saving || !name.trim()}>{saving ? 'Creating...' : 'Create'}</button>
+        <button
+          type="button"
+          className="dialog-cancel secondary-button"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="dialog-create primary-button"
+          disabled={saving || !name.trim()}
+        >
+          {saving ? 'Creating...' : 'Create'}
+        </button>
       </div>
     </form>
   </div>
@@ -280,16 +346,47 @@ function GroupingDialog({ grouping, scoutGrouping = false, onCancel, onSave }) {
     }
   }
 
-  return <div className="dialog-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onCancel() }}>
+  return <div
+    className="dialog-overlay"
+    onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !saving) onCancel()
+    }}
+  >
     <form className="dialog-panel" onSubmit={submit} aria-busy={saving}>
-      <h2>{grouping ? <Folder className="data-grid-grouping-icon" size={22} aria-hidden="true" /> : <FolderPlus size={22} aria-hidden="true" />}{grouping ? 'Edit Grouping' : scoutGrouping ? 'New Scout Grouping' : 'New Grouping'}</h2>
+      <h2>
+        {grouping ? (
+          <Folder className="data-grid-grouping-icon" size={22} aria-hidden="true" />
+        ) : (
+          <FolderPlus size={22} aria-hidden="true" />
+        )}
+        {grouping ? 'Edit Grouping' : scoutGrouping ? 'New Scout Grouping' : 'New Grouping'}
+      </h2>
       <DialogCloseButton onClick={onCancel} disabled={saving} />
-      <label className="dialog-field"><span>Name</span><input autoFocus required value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label className="dialog-field"><span>Description</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      <label className="dialog-field">
+        <span>Name</span>
+        <input autoFocus required value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <label className="dialog-field">
+        <span>Description</span>
+        <textarea value={description} onChange={(event) => setDescription(event.target.value)} />
+      </label>
       <ErrorDialog error={error} message="We couldn't save this grouping. Please try again." />
       <div className="dialog-actions">
-        <button type="button" className="dialog-cancel secondary-button" disabled={saving} onClick={onCancel}>Cancel</button>
-        <button type="submit" className="dialog-create primary-button" disabled={saving || !name.trim()}>{saving ? 'Saving...' : grouping ? 'Save' : 'Add'}</button>
+        <button
+          type="button"
+          className="dialog-cancel secondary-button"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="dialog-create primary-button"
+          disabled={saving || !name.trim()}
+        >
+          {saving ? 'Saving...' : grouping ? 'Save' : 'Add'}
+        </button>
       </div>
     </form>
   </div>
@@ -368,7 +465,9 @@ function AppBar({
     <header className="app-bar">
       <div className="app-bar-brand">
         <img className="app-bar-logo" src="/blitzboard-mark.svg" alt="" aria-hidden="true" />
-        <span className="app-bar-wordmark">BLITZBOARD <span className="app-bar-wordmark-accent">Studio</span></span>
+        <span className="app-bar-wordmark">
+          BLITZBOARD <span className="app-bar-wordmark-accent">Studio</span>
+        </span>
       </div>
       <div className="app-bar-tools">
         <nav className="app-bar-nav" aria-label="Primary navigation">
@@ -393,55 +492,181 @@ function AppBar({
             </>
           )}
         </nav>
-        {user && searchApi && <GlobalSearch api={searchApi} onOpen={onSearchOpen} disabled={busy || switchingSubscription || searchBusy} />}
+        {user && searchApi && (
+          <GlobalSearch
+            api={searchApi}
+            onOpen={onSearchOpen}
+            disabled={busy || switchingSubscription || searchBusy}
+          />
+        )}
       </div>
-      {user && <div className="app-bar-account" ref={menuRef} onKeyDown={menuKeys}>
-        <div className="app-bar-identity">
-          <span className="app-bar-user-name" title={user.name}>{user.name}</span>
-          {workspace && <span className="active-workspace-label"><span className="app-bar-workspace-name" title={workspace.kind === 'individual' ? 'Personal' : workspace.name}>{workspace.kind === 'individual' ? 'Personal' : workspace.name}</span></span>}
-        </div>
-        <span className="app-bar-subscription-status" role="status" title={switchingSubscription ? 'Switching subscription...' : undefined}>
-          {switchingSubscription && <><LoaderCircle size={14} aria-hidden="true" /><span className="sr-only">Switching subscription...</span></>}
-        </span>
-        <button
-          type="button"
-          className="account-button"
-          aria-haspopup="true"
-          aria-expanded={menuOpen}
-          aria-label={`Account menu for ${user.name}`}
-          disabled={busy}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <UserRound className="account-icon" aria-hidden="true" />
-        </button>
-        {menuOpen && (
-          <div className="account-menu" role="menu">
-            <div className="account-menu-panes">
-              <div className="account-menu-subscriptions" role="group" aria-label="Workspaces">
-                <div className="account-menu-section-label">WORKSPACES</div>
-                {user.workspaces?.map((item) => <button key={item.id} type="button" role="menuitemradio" className="menu-item-radio" aria-checked={workspace?.id === item.id} disabled={busy} onClick={() => { setMenuOpen(false); onWorkspaceChange(item.id) }}>
-                  {item.kind === 'team' ? <Users className="menu-item-icon" aria-hidden="true" /> : <UserRound className="menu-item-icon" aria-hidden="true" />}
-                  <span className="workspace-menu-name">{item.kind === 'individual' ? 'Personal' : item.name}</span>{workspace?.id === item.id && <Check size={16} aria-hidden="true" />}
-                </button>)}
-              </div>
-              <div className="account-menu-actions" role="group" aria-label="Account">
-                <div className="account-menu-section-label">{user.name} (<span className="account-role">{workspace?.role || user.roles.join(', ')}</span>)</div>
-                <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'profile')}><UserRound className="menu-item-icon" aria-hidden="true" />Profile</button>
-                {workspace?.kind === 'team' && <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'team')}><Users className="menu-item-icon" aria-hidden="true" />Team</button>}
-                <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'billing')}><CreditCard className="menu-item-icon" aria-hidden="true" />Membership &amp; Billing</button>
-                {user.isProductOwner && onAdministration && <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={() => { setMenuOpen(false); onAdministration() }}><ShieldCheck className="menu-item-icon" aria-hidden="true" />Administrative Tools</button>}
-                <div className="account-menu-divider" role="separator" />
-                <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={(event) => navigate(event, 'settings')}><Settings className="menu-item-icon" aria-hidden="true" />Settings</button>
-                <div className="account-menu-divider" role="separator" />
-                <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={() => { setMenuOpen(false); onAbout() }}><Info className="menu-item-icon" aria-hidden="true" />About Blitzboard...</button>
-                <div className="account-menu-divider" role="separator" />
-                <button type="button" role="menuitem" className="menu-item" disabled={busy} onClick={() => { setMenuOpen(false); onSignOut() }}><LogOut className="menu-item-icon" aria-hidden="true" />Sign Out</button>
+      {user && (
+        <div className="app-bar-account" ref={menuRef} onKeyDown={menuKeys}>
+          <div className="app-bar-identity">
+            <span className="app-bar-user-name" title={user.name}>
+              {user.name}
+            </span>
+            {workspace && (
+              <span className="active-workspace-label">
+                <span
+                  className="app-bar-workspace-name"
+                  title={workspace.kind === 'individual' ? 'Personal' : workspace.name}
+                >
+                  {workspace.kind === 'individual' ? 'Personal' : workspace.name}
+                </span>
+              </span>
+            )}
+          </div>
+          <span
+            className="app-bar-subscription-status"
+            role="status"
+            title={switchingSubscription ? 'Switching subscription...' : undefined}
+          >
+            {switchingSubscription && (
+              <>
+                <LoaderCircle size={14} aria-hidden="true" />
+                <span className="sr-only">Switching subscription...</span>
+              </>
+            )}
+          </span>
+          <button
+            type="button"
+            className="account-button"
+            aria-haspopup="true"
+            aria-expanded={menuOpen}
+            aria-label={`Account menu for ${user.name}`}
+            disabled={busy}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <UserRound className="account-icon" aria-hidden="true" />
+          </button>
+          {menuOpen && (
+            <div className="account-menu" role="menu">
+              <div className="account-menu-panes">
+                <div className="account-menu-subscriptions" role="group" aria-label="Workspaces">
+                  <div className="account-menu-section-label">WORKSPACES</div>
+                  {user.workspaces?.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitemradio"
+                      className="menu-item-radio"
+                      aria-checked={workspace?.id === item.id}
+                      disabled={busy}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onWorkspaceChange(item.id)
+                      }}
+                    >
+                      {item.kind === 'team' ? (
+                        <Users className="menu-item-icon" aria-hidden="true" />
+                      ) : (
+                        <UserRound className="menu-item-icon" aria-hidden="true" />
+                      )}
+                      <span className="workspace-menu-name">
+                        {item.kind === 'individual' ? 'Personal' : item.name}
+                      </span>
+                      {workspace?.id === item.id && <Check size={16} aria-hidden="true" />}
+                    </button>
+                  ))}
+                </div>
+                <div className="account-menu-actions" role="group" aria-label="Account">
+                  <div className="account-menu-section-label">
+                    {user.name} (
+                    <span className="account-role">{workspace?.role || user.roles.join(', ')}</span>)
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    disabled={busy}
+                    onClick={(event) => navigate(event, 'profile')}
+                  >
+                    <UserRound className="menu-item-icon" aria-hidden="true" />
+                    Profile
+                  </button>
+                  {workspace?.kind === 'team' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      disabled={busy}
+                      onClick={(event) => navigate(event, 'team')}
+                    >
+                      <Users className="menu-item-icon" aria-hidden="true" />
+                      Team
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    disabled={busy}
+                    onClick={(event) => navigate(event, 'billing')}
+                  >
+                    <CreditCard className="menu-item-icon" aria-hidden="true" />
+                    Membership &amp; Billing
+                  </button>
+                  {user.isProductOwner && onAdministration && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      disabled={busy}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onAdministration()
+                      }}
+                    >
+                      <ShieldCheck className="menu-item-icon" aria-hidden="true" />
+                      Administrative Tools
+                    </button>
+                  )}
+                  <div className="account-menu-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    disabled={busy}
+                    onClick={(event) => navigate(event, 'settings')}
+                  >
+                    <Settings className="menu-item-icon" aria-hidden="true" />
+                    Settings
+                  </button>
+                  <div className="account-menu-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    disabled={busy}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onAbout()
+                    }}
+                  >
+                    <Info className="menu-item-icon" aria-hidden="true" />
+                    About Blitzboard...
+                  </button>
+                  <div className="account-menu-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    disabled={busy}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onSignOut()
+                    }}
+                  >
+                    <LogOut className="menu-item-icon" aria-hidden="true" />
+                    Sign Out
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-
-      </div>}
+          )}
+        </div>
+      )}
     </header>
   )
 }
@@ -508,32 +733,101 @@ function AddPlaysDialog({ api, category, installedPlays, onCancel, onAdd }) {
     }
   }
 
-  return <div className="dialog-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !submitting) onCancel() }}>
-    <form className="dialog-panel install-play-picker-dialog" onSubmit={submit} aria-busy={submitting}>
-      <h2><Plus size={22} aria-hidden="true" />Add Plays</h2>
+  return <div
+    className="dialog-overlay"
+    onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !submitting) onCancel()
+    }}
+  >
+    <form
+      className="dialog-panel install-play-picker-dialog"
+      onSubmit={submit}
+      aria-busy={submitting}
+    >
+      <h2>
+        <Plus size={22} aria-hidden="true" />
+        Add Plays
+      </h2>
       <DialogCloseButton onClick={onCancel} disabled={submitting} />
-      <label className="dialog-field"><span>Playbook</span><select value={playbookId} onChange={(event) => { setPlaybookId(event.target.value); setSelectedIds([]); setError(null) }} disabled={loadingPlaybooks || !playbooks.length}>
-        {loadingPlaybooks && <option value="">Loading playbooks...</option>}
-        {!loadingPlaybooks && !playbooks.length && <option value="">No {category.toLowerCase()} playbooks available</option>}
-        {playbooks.map((book) => <option key={book.id} value={book.id}>{book.name}</option>)}
-      </select></label>
-      <label className="dialog-field"><span>Search plays</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name" /></label>
+      <label className="dialog-field">
+        <span>Playbook</span>
+        <select
+          value={playbookId}
+          onChange={(event) => {
+            setPlaybookId(event.target.value)
+            setSelectedIds([])
+            setError(null)
+          }}
+          disabled={loadingPlaybooks || !playbooks.length}
+        >
+          {loadingPlaybooks && <option value="">Loading playbooks...</option>}
+          {!loadingPlaybooks && !playbooks.length && (
+            <option value="">No {category.toLowerCase()} playbooks available</option>
+          )}
+          {playbooks.map((book) => (
+            <option key={book.id} value={book.id}>
+              {book.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="dialog-field">
+        <span>Search plays</span>
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by name"
+        />
+      </label>
       <div className="install-play-picker-list" aria-label="Available plays">
-        {loadingPlays ? <LoadingIndicator compact className="schedule-muted" label="Loading plays..." /> : visiblePlays.map((play) => {
-          const key = `${playbookId}:${play.id}`
-          const alreadyAdded = installedIds.has(key)
-          return <label key={play.id} className="install-play-picker-item">
-            <input type="checkbox" checked={alreadyAdded || selectedIds.includes(play.id)} disabled={alreadyAdded || submitting} onChange={() => setSelectedIds((current) => current.includes(play.id) ? current.filter((id) => id !== play.id) : [...current, play.id])} />
-            <span>{play.name}</span>
-            {alreadyAdded && <small>Added</small>}
-          </label>
-        })}
-        {!loadingPlays && playbookId && !visiblePlays.length && <p className="schedule-muted">No matching plays.</p>}
+        {loadingPlays ? (
+          <LoadingIndicator compact className="schedule-muted" label="Loading plays..." />
+        ) : (
+          visiblePlays.map((play) => {
+            const key = `${playbookId}:${play.id}`
+            const alreadyAdded = installedIds.has(key)
+            return (
+              <label key={play.id} className="install-play-picker-item">
+                <input
+                  type="checkbox"
+                  checked={alreadyAdded || selectedIds.includes(play.id)}
+                  disabled={alreadyAdded || submitting}
+                  onChange={() =>
+                    setSelectedIds((current) =>
+                      current.includes(play.id)
+                        ? current.filter((id) => id !== play.id)
+                        : [...current, play.id],
+                    )
+                  }
+                />
+                <span>{play.name}</span>
+                {alreadyAdded && <small>Added</small>}
+              </label>
+            )
+          })
+        )}
+        {!loadingPlays && playbookId && !visiblePlays.length && (
+          <p className="schedule-muted">No matching plays.</p>
+        )}
       </div>
       <ErrorDialog error={error} message="We couldn't load or add the plays. Please try again." />
       <div className="dialog-actions">
-        <button type="button" className="dialog-cancel secondary-button" disabled={submitting} onClick={onCancel}>Cancel</button>
-        <button type="submit" className="dialog-create primary-button" disabled={submitting || !selectedIds.length}>{submitting ? 'Adding...' : 'Add Selected Plays'}</button>
+        <button
+          type="button"
+          className="dialog-cancel secondary-button"
+          disabled={submitting}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="dialog-create primary-button"
+          disabled={submitting || !selectedIds.length}
+        >
+          {submitting ? 'Adding...' : 'Add Selected Plays'}
+        </button>
       </div>
     </form>
   </div>
@@ -945,41 +1239,77 @@ function PlaysDrillthroughView({
 
   return (
     <main className="plays-drillthrough-view">
-      {isGamePlan && gameCard &&
-        <GamePlanBanner 
-          game={parentRecord} 
-        />
-      }
-      {active && breadcrumbSettingsTarget && !(isGamePlan && !gameCard) && createPortal(
-        <button
-          type="button"
-          className="breadcrumb-settings breadcrumb-settings-icon-only"
-          onClick={openSettings}
-          disabled={readOnly || saving || busy}
-          title={parentRecord.kind === 'playbook' && !parentRecord.gameCardId ? 'Edit playbook settings' : `Edit ${parentLabel} Settings`}
-          aria-label={parentRecord.kind === 'playbook' && !parentRecord.gameCardId ? 'Edit playbook settings' : `Edit ${parentLabel} Settings`}
-        >
-          <Pencil size={18} aria-hidden="true" />
-        </button>,
-        breadcrumbSettingsTarget,
-      )}
+      {isGamePlan && gameCard && <GamePlanBanner game={parentRecord} />}
+      {active &&
+        breadcrumbSettingsTarget &&
+        !(isGamePlan && !gameCard) &&
+        createPortal(
+          <button
+            type="button"
+            className="breadcrumb-settings breadcrumb-settings-icon-only"
+            onClick={openSettings}
+            disabled={readOnly || saving || busy}
+            title={
+              parentRecord.kind === 'playbook' && !parentRecord.gameCardId
+                ? 'Edit playbook settings'
+                : `Edit ${parentLabel} Settings`
+            }
+            aria-label={
+              parentRecord.kind === 'playbook' && !parentRecord.gameCardId
+                ? 'Edit playbook settings'
+                : `Edit ${parentLabel} Settings`
+            }
+          >
+            <Pencil size={18} aria-hidden="true" />
+          </button>,
+          breadcrumbSettingsTarget,
+        )}
       {settingsOpen && (
-        <div className="dialog-overlay" onClick={() => { if (!saving) closeSettings() }}>
-          <form className="dialog-panel" aria-busy={saving} onClick={(event) => event.stopPropagation()} onSubmit={handleSettingsSave}>
-            <h2>{parentRecord.kind === 'playbook' ? <BookOpen size={26} strokeWidth={1.8} aria-hidden="true" /> : <Settings size={26} strokeWidth={1.8} aria-hidden="true" />}{parentLabel} Settings</h2>
+        <div
+          className="dialog-overlay"
+          onClick={() => {
+            if (!saving) closeSettings()
+          }}
+        >
+          <form
+            className="dialog-panel"
+            aria-busy={saving}
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={handleSettingsSave}
+          >
+            <h2>
+              {parentRecord.kind === 'playbook' ? (
+                <BookOpen size={26} strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Settings size={26} strokeWidth={1.8} aria-hidden="true" />
+              )}
+              {parentLabel} Settings
+            </h2>
             <DialogCloseButton onClick={closeSettings} disabled={saving} />
             <label className="dialog-field">
               <span>{parentLabel} name</span>
-              <input type="text" value={draftName} onChange={(event) => setDraftName(event.target.value)} required />
+              <input
+                type="text"
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                required
+              />
             </label>
-            {!isGamePlan && <label className="dialog-field">
-              <span>Category</span>
-              <select value={draftCategory} onChange={(event) => setDraftCategory(event.target.value)}>
-                {COLLECTION_CATEGORIES.map((option) => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </select>
-            </label>}
+            {!isGamePlan && (
+              <label className="dialog-field">
+                <span>Category</span>
+                <select
+                  value={draftCategory}
+                  onChange={(event) => setDraftCategory(event.target.value)}
+                >
+                  {COLLECTION_CATEGORIES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="dialog-field">
               <span>Year</span>
               <input
@@ -997,11 +1327,18 @@ function PlaysDrillthroughView({
                 <div className="dialog-field-row">
                   <label className="dialog-field">
                     <span>Opponent</span>
-                    <input type="text" value={draftOpponent} onChange={(event) => setDraftOpponent(event.target.value)} />
+                    <input
+                      type="text"
+                      value={draftOpponent}
+                      onChange={(event) => setDraftOpponent(event.target.value)}
+                    />
                   </label>
                   <label className="dialog-field">
                     <span>Game Site</span>
-                    <select value={draftGameSite} onChange={(event) => setDraftGameSite(event.target.value)}>
+                    <select
+                      value={draftGameSite}
+                      onChange={(event) => setDraftGameSite(event.target.value)}
+                    >
                       <option value="">Select game site</option>
                       <option value="Home">Home</option>
                       <option value="Away">Away</option>
@@ -1009,19 +1346,37 @@ function PlaysDrillthroughView({
                     </select>
                   </label>
                 </div>
-                <datalist id="game-settings-location-suggestions">{locationSuggestions.map((value) => <option key={value} value={value} />)}</datalist>
+                <datalist id="game-settings-location-suggestions">
+                  {locationSuggestions.map((value) => (
+                    <option key={value} value={value} />
+                  ))}
+                </datalist>
                 <label className="dialog-field">
                   <span>Location</span>
-                  <input type="text" list="game-settings-location-suggestions" value={draftLocation} onChange={(event) => setDraftLocation(event.target.value)} />
+                  <input
+                    type="text"
+                    list="game-settings-location-suggestions"
+                    value={draftLocation}
+                    onChange={(event) => setDraftLocation(event.target.value)}
+                  />
                 </label>
                 <div className="dialog-field-row">
                   <label className="dialog-field">
                     <span>Game Date</span>
-                    <input className="date-picker" type="date" value={draftGameDate} onChange={(event) => setDraftGameDate(event.target.value)} />
+                    <input
+                      className="date-picker"
+                      type="date"
+                      value={draftGameDate}
+                      onChange={(event) => setDraftGameDate(event.target.value)}
+                    />
                   </label>
                   <label className="dialog-field">
                     <span>Start Time</span>
-                    <input type="time" value={draftStartTime} onChange={(event) => setDraftStartTime(event.target.value)} />
+                    <input
+                      type="time"
+                      value={draftStartTime}
+                      onChange={(event) => setDraftStartTime(event.target.value)}
+                    />
                   </label>
                 </div>
                 <label className="dialog-field">
@@ -1037,303 +1392,641 @@ function PlaysDrillthroughView({
                     aria-describedby="game-result-help"
                     aria-invalid={Boolean(canEditResult && resultValidationError)}
                   />
-                  <span id="game-result-help" className={`game-result-help${canEditResult && resultValidationError ? ' is-error' : ''}`}>
-                    {!canEditResult ? 'Editable the day after the game.' : resultValidationError || 'Higher score first; tie scores must match.'}
+                  <span
+                    id="game-result-help"
+                    className={`game-result-help${canEditResult && resultValidationError ? ' is-error' : ''}`}
+                  >
+                    {!canEditResult
+                      ? 'Editable the day after the game.'
+                      : resultValidationError || 'Higher score first; tie scores must match.'}
                   </span>
                 </label>
               </>
             )}
-            <ErrorDialog error={error} message="We couldn't save your settings. Your changes are still here so you can try again." />
+            <ErrorDialog
+              error={error}
+              message="We couldn't save your settings. Your changes are still here so you can try again."
+            />
             <div className="dialog-actions">
-              <button type="button" className="dialog-cancel secondary-button" disabled={saving} onClick={closeSettings}>
+              <button
+                type="button"
+                className="dialog-cancel secondary-button"
+                disabled={saving}
+                onClick={closeSettings}
+              >
                 Cancel
               </button>
-              <button type="submit" className="dialog-create primary-button" disabled={readOnly || saving || busy || !draftName.trim() || (canEditResult && resultValidationError)}><Save size={16} aria-hidden="true" />
+              <button
+                type="submit"
+                className="dialog-create primary-button"
+                disabled={
+                  readOnly ||
+                  saving ||
+                  busy ||
+                  !draftName.trim() ||
+                  (canEditResult && resultValidationError)
+                }
+              >
+                <Save size={16} aria-hidden="true" />
                 {saving ? 'Saving...' : 'Save'}
               </button>
             </div>
           </form>
         </div>
       )}
-      {isGamePlan && !gameCard ? <>
-        {showFreePlanUpgrade && <FreePlanUpgradeBanner onUpgrade={onFreePlanUpgrade} area={upgradeBannerArea} />}
-        <GamePlanWorkspace
-        api={api} game={parentRecord} reloadToken={reloadToken} readOnly={readOnly} cards={GAME_CARD_VIEWS} onEditEvent={readOnly ? undefined : openSettings} editEventDisabled={saving || busy}
-        canCreate={canAddGameCardItem} canDuplicate={canDuplicateGameCardItem} canDelete={canDeleteGameCardItem}
-        onAdd={onAddGameCardItem} onOpen={onOpenGameCardItem} onSlideshow={onSlideshow}
-        onDuplicate={onDuplicateGameCardItem} onDelete={onDeleteGameCardItem}
-        onNewReport={onNew} onOpenReport={onOpenPlay} reportActions={rowActions}
-        scoutingTendencies={scoutingTendencies}
-        practiceId={practiceId} practiceBreadcrumbSettingsTarget={practiceBreadcrumbSettingsTarget} onOpenPractice={onOpenPractice} onGuardChange={onGuardChange} requestLeave={requestLeave} onPracticeLoaded={onPracticeLoaded} onCreateScoutPlay={onCreateScoutPlay} onOpenScoutPlay={onOpenScoutPlay} onPrintPracticeAttachments={onPrintPracticeAttachments} practiceSheetRevisionToken={practiceSheetRevisionToken}
-        />
-      </> : <>
-      {isGamePlan && gameCard && <header className="schedule-game-card-page-header"><h2>{gameCard.title}</h2><p>{gameCard.description}</p></header>}
-      {isGamePlan && gameTab === 'installs' ? <section className="schedule-install-page">
-        <header><h2>{gameCard?.title || `${selectedUnit} - Installs`}</h2><p>Select plays from your <strong>Playbooks</strong> to install for this game.</p></header>
-        <ErrorDialog error={playbooksError} message="We couldn't load your playbooks. Please try again." />
-        <ErrorDialog error={playbookPlaysError} message="We couldn't load the plays. Please try again." />
-        <form className="schedule-install-filters" onSubmit={(event) => { event.preventDefault(); setPlaySearchTerm(playSearchDraft.trim()) }}>
-          <label><span className="sr-only">Playbook</span><select aria-label="Playbook" value={activePlaybookId} onChange={(event) => setSelectedPlaybookId(event.target.value)} disabled={playbooksLoading || !playbooksForInstall.length}>
-            {playbooksLoading && <option value="">Loading playbooks...</option>}
-            {!playbooksLoading && !playbooksForInstall.length && <option value="">No {selectedUnit.toLowerCase()} playbooks</option>}
-            {playbooksForInstall.map((playbook) => <option key={playbook.id} value={playbook.id}>{playbook.name}</option>)}
-          </select></label>
-          <label><span className="sr-only">Formation</span><select aria-label="Formation" value={formationFilter} onChange={(event) => setFormationFilter(event.target.value)} disabled={!availablePlays.length}>
-            <option value="">Formation: All</option>
-            {currentFormations.map((formation) => <option key={formation} value={formation}>Formation: {findPlayTemplate(formation)?.label || formation}</option>)}
-          </select></label>
-          <label><span className="sr-only">Category</span><select aria-label="Category" value={installCategoryFilter} onChange={(event) => setInstallCategoryFilter(event.target.value)} disabled={!availablePlays.length}>
-            <option value="">Category: All</option>
-            {currentCategories.map((option) => <option key={option} value={option}>Category: {option}</option>)}
-          </select></label>
-          <label><span className="sr-only">Tag</span><select aria-label="Tag" value={tagFilter} onChange={(event) => setTagFilter(event.target.value)}>
-            <option value="">Tag: All</option>
-            {currentTags.map((tag) => <option key={tag} value={tag}>Tag: {tag}</option>)}
-          </select></label>
-          <label className="schedule-install-search"><span className="sr-only">Search plays</span><input type="search" aria-label="Search plays" placeholder="Search plays" value={playSearchDraft} onChange={(event) => setPlaySearchDraft(event.target.value)} /></label>
-          <button type="submit" className="schedule-install-search-button" disabled={!activePlaybookId}>Search Plays</button>
-        </form>
-        {playbooksLoading ? <LoadingIndicator compact className="schedule-muted" label="Loading playbooks..." />
-          : !playbooksForInstall.length ? <p className="schedule-muted">No {selectedUnit.toLowerCase()} playbooks available.</p>
-            : playsLoading ? <LoadingIndicator compact className="schedule-muted" label="Loading plays..." />
-              : <DataGrid
-                key={`install-grid-${activePlaybookId}`}
-                title={`${selectedUnit} install plays`}
-                columns={[
-                  { key: 'name', header: 'Play Name' },
-                  ADJUSTMENTS_COLUMN,
-                  { key: 'formation', header: 'Formation', render: (_, play) => formationLabel(play) },
-                  { key: 'category', header: 'Category' },
-                  { key: 'tags', header: 'Tags', render: (_, play) => playTags(play).join(', ') || '—' },
-                  { key: 'install', header: 'Add to Install', render: (_, play) => {
-                    const selected = selectedInstallPlays.some((item) => item.playbookId === activePlaybookId && item.playId === play.id)
-                    return <button type="button" className={`schedule-install-add${selected ? ' is-selected' : ''}`} aria-label={`${selected ? 'Remove' : 'Add'} ${play.name} ${selected ? 'from' : 'to'} install`} aria-pressed={selected} onDoubleClick={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); toggleInstallPlay(play) }}><span className="schedule-install-add-preview"><PlayFieldView play={play} thumbnail /></span><span className="schedule-install-add-state">{selected ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}</span></button>
-                  } },
-                ]}
-                items={filteredInstallPlays.map((play) => withoutGridOnlyFields(play, true))}
-                compact
-                suppressOpenHint
-                statusFilter
-                onRowDoubleClick={onOpenPlay}
-              />}
-        <section className="schedule-selected-installs" aria-label="Selected plays">
-          <h3>Selected Plays</h3>
-          <div className="schedule-selected-install-list">
-            {selectedInstallCards.map(({ selection, play }) => <button key={`${selection.playbookId}-${selection.playId}`} type="button" className="schedule-selected-install" aria-label={`Remove ${play.name} from selected plays`} onClick={() => setSelectedInstallPlays((current) => current.filter((item) => item.playbookId !== selection.playbookId || item.playId !== selection.playId))}>
-              <span className="schedule-selected-install-preview"><PlayFieldView play={play} /></span><span>{play.name}<X size={14} aria-hidden="true" /></span>
-            </button>)}
-            {!selectedInstallCards.length && <p className="schedule-muted">No plays selected.</p>}
-          </div>
-          <button type="button" className="primary-button" disabled={readOnly || installSaving || !installDirty} onClick={saveInstall}>{installSaving ? 'Saving...' : 'Save Install'}</button>
-        </section>
-        <ErrorDialog error={installError} message="We couldn't save the install. Please try again." />
-      </section> : installMode ? <section className="schedule-install-library">
-        <div className="install-practices-bar" aria-label="Attached practices">
-          <span className="install-practices-label">Attached Practices</span>
-          <div className="gp-item-card-links">
-            {attachedPracticeIds.map((eventId) => {
-              const practiceEvent = practiceEventsById.get(eventId)
-              const label = practiceEvent
-                ? `${practiceEvent.eventDate ? `${new Date(`${practiceEvent.eventDate}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ` : ''}${practiceEvent.name}`
-                : 'Linked Practice'
-              const canOpenPractice = Boolean(practiceEvent && onOpenPractice)
-              return (
-                <span key={eventId} className="gp-item-linked-pill">
-                  {canOpenPractice ? (
-                    <button
-                      type="button"
-                      className="gp-item-linked-open"
-                      disabled={busy || practiceSaving}
-                      title={`Open ${practiceEvent.name}`}
-                      onClick={() => requestLeave(() => onOpenPractice(practiceEvent), `Open ${practiceEvent.name}`)}
-                    >
-                      <CalendarDays size={13} aria-hidden="true" />
-                      <span>{label}</span>
-                    </button>
-                  ) : (
-                    <>
-                      <CalendarDays size={13} aria-hidden="true" />
-                      <span>{label}</span>
-                    </>
-                  )}
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      className="gp-item-unlink-button"
-                      aria-label={`Detach from ${practiceEvent?.name || 'practice'}`}
-                      title={`Detach from ${practiceEvent?.name || 'practice'}`}
-                      disabled={busy || practiceSaving}
-                      onClick={() => updateInstallPractices(attachedPracticeIds.filter((id) => id !== eventId))}
-                    >
-                      <X size={12} aria-hidden="true" />
-                    </button>
-                  )}
-                </span>
-              )
-            })}
-            {!attachedPracticeIds.length && <span className="playbooks-practices-unlinked">Off-season (not attached to a practice)</span>}
-            {!readOnly && typeof api.listScheduleEvents === 'function' && (
-              <button
-                type="button"
-                className="secondary-button gp-item-link-button"
-                disabled={busy || practiceSaving}
-                onClick={() => {
-                  setDraftPracticeEventIds(new Set(attachedPracticeIds))
-                  setPracticePickerOpen(true)
+      {isGamePlan && !gameCard ? (
+        <>
+          {showFreePlanUpgrade && (
+            <FreePlanUpgradeBanner onUpgrade={onFreePlanUpgrade} area={upgradeBannerArea} />
+          )}
+          <GamePlanWorkspace
+            api={api}
+            game={parentRecord}
+            reloadToken={reloadToken}
+            readOnly={readOnly}
+            cards={GAME_CARD_VIEWS}
+            onEditEvent={readOnly ? undefined : openSettings}
+            editEventDisabled={saving || busy}
+            canCreate={canAddGameCardItem}
+            canDuplicate={canDuplicateGameCardItem}
+            canDelete={canDeleteGameCardItem}
+            onAdd={onAddGameCardItem}
+            onOpen={onOpenGameCardItem}
+            onSlideshow={onSlideshow}
+            onDuplicate={onDuplicateGameCardItem}
+            onDelete={onDeleteGameCardItem}
+            onNewReport={onNew}
+            onOpenReport={onOpenPlay}
+            reportActions={rowActions}
+            scoutingTendencies={scoutingTendencies}
+            practiceId={practiceId}
+            practiceBreadcrumbSettingsTarget={practiceBreadcrumbSettingsTarget}
+            onOpenPractice={onOpenPractice}
+            onGuardChange={onGuardChange}
+            requestLeave={requestLeave}
+            onPracticeLoaded={onPracticeLoaded}
+            onCreateScoutPlay={onCreateScoutPlay}
+            onOpenScoutPlay={onOpenScoutPlay}
+            onPrintPracticeAttachments={onPrintPracticeAttachments}
+            practiceSheetRevisionToken={practiceSheetRevisionToken}
+          />
+        </>
+      ) : (
+        <>
+          {isGamePlan && gameCard && (
+            <header className="schedule-game-card-page-header">
+              <h2>{gameCard.title}</h2>
+              <p>{gameCard.description}</p>
+            </header>
+          )}
+          {isGamePlan && gameTab === 'installs' ? (
+            <section className="schedule-install-page">
+              <header>
+                <h2>{gameCard?.title || `${selectedUnit} - Installs`}</h2>
+                <p>
+                  Select plays from your <strong>Playbooks</strong> to install for this game.
+                </p>
+              </header>
+              <ErrorDialog
+                error={playbooksError}
+                message="We couldn't load your playbooks. Please try again."
+              />
+              <ErrorDialog
+                error={playbookPlaysError}
+                message="We couldn't load the plays. Please try again."
+              />
+              <form
+                className="schedule-install-filters"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  setPlaySearchTerm(playSearchDraft.trim())
                 }}
               >
-                <Link size={13} aria-hidden="true" />
-                <span>Attach Practice</span>
-              </button>
-            )}
-          </div>
-        </div>
-        <ErrorDialog error={playbooksError} message="We couldn't load your playbooks. Please try again." />
-        <ErrorDialog error={playbookPlaysError} message="We couldn't load the selected plays. Please try again." />
-        <ErrorDialog error={installGroupingsError} message="We couldn't load the install groupings. Please try again." />
-        <ErrorDialog error={installError} message="We couldn't update the install. Please try again." />
-        {playbooksLoading || playsLoading ? <LoadingIndicator compact className="schedule-muted" label="Loading installed plays..." /> : <DataGrid
-          key={`install-library-${parentRecord.id}`}
-          title={`${parentRecord.name} plays`}
-          columns={[
-            { key: 'name', header: 'Play Name' },
-            ADJUSTMENTS_COLUMN,
-            { key: 'sourcePlaybookName', header: 'Playbook' },
-            { key: 'formation', header: 'Formation', render: (_, play) => formationLabel(play) },
-            { key: 'category', header: 'Category' },
-          ]}
-          items={installGridItems}
-          showPage
-          onReorder={readOnly ? undefined : reorderInstallPlays}
-          canReorderRows={(source, target) => source?.rowType !== 'grouping' && target?.rowType !== 'grouping' && source?.installGroupingId === target?.installGroupingId}
-          onNew={() => { setInstallPickerGroupingId(null); setInstallPickerOpen(true) }}
-          newLabel="Add Plays"
-          newIcon={PlayDiagramIcon}
-          newIconPlus
-          onSecondaryNew={onNewGrouping}
-          secondaryNewLabel="New Grouping"
-          secondaryNewIcon={Folder}
-          secondaryNewIconPlus
-          busy={busy || installSaving}
-          menuItems={[
-            ...(onSlideshow ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }] : []),
-            { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
-          ]}
-          rowActions={installRowActions}
-          onRowDoubleClick={onOpenPlay}
-        />}
-        {installPickerOpen && <AddPlaysDialog
-          api={api}
-          category={parentRecord.category}
-          installedPlays={selectedInstallPlays}
-          onCancel={() => setInstallPickerOpen(false)}
-          onAdd={async (additions) => {
-            const known = new Set(selectedInstallPlays.map((selection) => `${selection.playbookId}:${selection.playId}`))
-            await saveInstallSelection([...selectedInstallPlays, ...additions
-              .filter((selection) => !known.has(`${selection.playbookId}:${selection.playId}`))
-              .map((selection) => installPickerGroupingId ? { ...selection, groupingId: installPickerGroupingId } : selection)])
-            setInstallPickerOpen(false)
-            setInstallPickerGroupingId(null)
-          }}
-        />}
-        {practicePickerOpen && (
-          <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !practiceSaving) setPracticePickerOpen(false) }}>
-            <form
-              className="schedule-dialog practice-sheet-attachment-dialog"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="install-practices-title"
-              aria-busy={practiceSaving}
-              onSubmit={(event) => {
-                event.preventDefault()
-                updateInstallPractices([...draftPracticeEventIds])
-              }}
-            >
-              <header className="schedule-dialog-header">
-                <div><CalendarDays size={20} aria-hidden="true" /><h2 id="install-practices-title">Attach to Practices</h2></div>
-                <DialogCloseButton onClick={() => setPracticePickerOpen(false)} disabled={practiceSaving} />
-              </header>
-              <div className="schedule-dialog-body practice-sheet-attachment-options">
-                {workspacePractices.length ? workspacePractices.map((practiceEvent) => (
-                  <label className="practice-sheet-attachment-option" key={practiceEvent.id}>
-                    <input
-                      type="checkbox"
-                      checked={draftPracticeEventIds.has(practiceEvent.id)}
-                      disabled={practiceSaving}
-                      onChange={(input) => setDraftPracticeEventIds((current) => {
-                        const next = new Set(current)
-                        if (input.target.checked) next.add(practiceEvent.id)
-                        else next.delete(practiceEvent.id)
-                        return next
-                      })}
-                    />
-                    <span>
-                      <strong>{practiceEvent.name}</strong>
-                      <small>{practiceEvent.eventDate || 'Date not set'}{practiceEvent.gamePlanIds?.length ? ' · Linked to Game Plan' : ' · Off-season / Standalone'}</small>
+                <label>
+                  <span className="sr-only">Playbook</span>
+                  <select
+                    aria-label="Playbook"
+                    value={activePlaybookId}
+                    onChange={(event) => setSelectedPlaybookId(event.target.value)}
+                    disabled={playbooksLoading || !playbooksForInstall.length}
+                  >
+                    {playbooksLoading && <option value="">Loading playbooks...</option>}
+                    {!playbooksLoading && !playbooksForInstall.length && (
+                      <option value="">No {selectedUnit.toLowerCase()} playbooks</option>
+                    )}
+                    {playbooksForInstall.map((playbook) => (
+                      <option key={playbook.id} value={playbook.id}>
+                        {playbook.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span className="sr-only">Formation</span>
+                  <select
+                    aria-label="Formation"
+                    value={formationFilter}
+                    onChange={(event) => setFormationFilter(event.target.value)}
+                    disabled={!availablePlays.length}
+                  >
+                    <option value="">Formation: All</option>
+                    {currentFormations.map((formation) => (
+                      <option key={formation} value={formation}>
+                        Formation: {findPlayTemplate(formation)?.label || formation}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span className="sr-only">Category</span>
+                  <select
+                    aria-label="Category"
+                    value={installCategoryFilter}
+                    onChange={(event) => setInstallCategoryFilter(event.target.value)}
+                    disabled={!availablePlays.length}
+                  >
+                    <option value="">Category: All</option>
+                    {currentCategories.map((option) => (
+                      <option key={option} value={option}>
+                        Category: {option}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span className="sr-only">Tag</span>
+                  <select
+                    aria-label="Tag"
+                    value={tagFilter}
+                    onChange={(event) => setTagFilter(event.target.value)}
+                  >
+                    <option value="">Tag: All</option>
+                    {currentTags.map((tag) => (
+                      <option key={tag} value={tag}>
+                        Tag: {tag}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="schedule-install-search">
+                  <span className="sr-only">Search plays</span>
+                  <input
+                    type="search"
+                    aria-label="Search plays"
+                    placeholder="Search plays"
+                    value={playSearchDraft}
+                    onChange={(event) => setPlaySearchDraft(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="schedule-install-search-button"
+                  disabled={!activePlaybookId}
+                >
+                  Search Plays
+                </button>
+              </form>
+              {playbooksLoading ? (
+                <LoadingIndicator compact className="schedule-muted" label="Loading playbooks..." />
+              ) : !playbooksForInstall.length ? (
+                <p className="schedule-muted">No {selectedUnit.toLowerCase()} playbooks available.</p>
+              ) : playsLoading ? (
+                <LoadingIndicator compact className="schedule-muted" label="Loading plays..." />
+              ) : (
+                <DataGrid
+                  key={`install-grid-${activePlaybookId}`}
+                  title={`${selectedUnit} install plays`}
+                  columns={[
+                    { key: 'name', header: 'Play Name' },
+                    ADJUSTMENTS_COLUMN,
+                    {
+                      key: 'formation',
+                      header: 'Formation',
+                      render: (_, play) => formationLabel(play),
+                    },
+                    { key: 'category', header: 'Category' },
+                    {
+                      key: 'tags',
+                      header: 'Tags',
+                      render: (_, play) => playTags(play).join(', ') || '—',
+                    },
+                    {
+                      key: 'install',
+                      header: 'Add to Install',
+                      render: (_, play) => {
+                        const selected = selectedInstallPlays.some(
+                          (item) => item.playbookId === activePlaybookId && item.playId === play.id,
+                        )
+                        return (
+                          <button
+                            type="button"
+                            className={`schedule-install-add${selected ? ' is-selected' : ''}`}
+                            aria-label={`${selected ? 'Remove' : 'Add'} ${play.name} ${selected ? 'from' : 'to'} install`}
+                            aria-pressed={selected}
+                            onDoubleClick={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              toggleInstallPlay(play)
+                            }}
+                          >
+                            <span className="schedule-install-add-preview">
+                              <PlayFieldView play={play} thumbnail />
+                            </span>
+                            <span className="schedule-install-add-state">
+                              {selected ? (
+                                <Check size={15} aria-hidden="true" />
+                              ) : (
+                                <Plus size={15} aria-hidden="true" />
+                              )}
+                            </span>
+                          </button>
+                        )
+                      },
+                    },
+                  ]}
+                  items={filteredInstallPlays.map((play) => withoutGridOnlyFields(play, true))}
+                  compact
+                  suppressOpenHint
+                  statusFilter
+                  onRowDoubleClick={onOpenPlay}
+                />
+              )}
+              <section className="schedule-selected-installs" aria-label="Selected plays">
+                <h3>Selected Plays</h3>
+                <div className="schedule-selected-install-list">
+                  {selectedInstallCards.map(({ selection, play }) => (
+                    <button
+                      key={`${selection.playbookId}-${selection.playId}`}
+                      type="button"
+                      className="schedule-selected-install"
+                      aria-label={`Remove ${play.name} from selected plays`}
+                      onClick={() =>
+                        setSelectedInstallPlays((current) =>
+                          current.filter(
+                            (item) =>
+                              item.playbookId !== selection.playbookId ||
+                              item.playId !== selection.playId,
+                          ),
+                        )
+                      }
+                    >
+                      <span className="schedule-selected-install-preview">
+                        <PlayFieldView play={play} />
+                      </span>
+                      <span>
+                        {play.name}
+                        <X size={14} aria-hidden="true" />
+                      </span>
+                    </button>
+                  ))}
+                  {!selectedInstallCards.length && (
+                    <p className="schedule-muted">No plays selected.</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={readOnly || installSaving || !installDirty}
+                  onClick={saveInstall}
+                >
+                  {installSaving ? 'Saving...' : 'Save Install'}
+                </button>
+              </section>
+              <ErrorDialog
+                error={installError}
+                message="We couldn't save the install. Please try again."
+              />
+            </section>
+          ) : installMode ? (
+            <section className="schedule-install-library">
+              <div className="install-practices-bar" aria-label="Attached practices">
+                <span className="install-practices-label">Attached Practices</span>
+                <div className="gp-item-card-links">
+                  {attachedPracticeIds.map((eventId) => {
+                    const practiceEvent = practiceEventsById.get(eventId)
+                    const label = practiceEvent
+                      ? `${practiceEvent.eventDate ? `${new Date(`${practiceEvent.eventDate}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ` : ''}${practiceEvent.name}`
+                      : 'Linked Practice'
+                    const canOpenPractice = Boolean(practiceEvent && onOpenPractice)
+                    return (
+                      <span key={eventId} className="gp-item-linked-pill">
+                        {canOpenPractice ? (
+                          <button
+                            type="button"
+                            className="gp-item-linked-open"
+                            disabled={busy || practiceSaving}
+                            title={`Open ${practiceEvent.name}`}
+                            onClick={() =>
+                              requestLeave(
+                                () => onOpenPractice(practiceEvent),
+                                `Open ${practiceEvent.name}`,
+                              )
+                            }
+                          >
+                            <CalendarDays size={13} aria-hidden="true" />
+                            <span>{label}</span>
+                          </button>
+                        ) : (
+                          <>
+                            <CalendarDays size={13} aria-hidden="true" />
+                            <span>{label}</span>
+                          </>
+                        )}
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className="gp-item-unlink-button"
+                            aria-label={`Detach from ${practiceEvent?.name || 'practice'}`}
+                            title={`Detach from ${practiceEvent?.name || 'practice'}`}
+                            disabled={busy || practiceSaving}
+                            onClick={() =>
+                              updateInstallPractices(
+                                attachedPracticeIds.filter((id) => id !== eventId),
+                              )
+                            }
+                          >
+                            <X size={12} aria-hidden="true" />
+                          </button>
+                        )}
+                      </span>
+                    )
+                  })}
+                  {!attachedPracticeIds.length && (
+                    <span className="playbooks-practices-unlinked">
+                      Off-season (not attached to a practice)
                     </span>
-                  </label>
-                )) : <p className="practice-sheet-empty">No Practice events exist in your schedule yet.</p>}
+                  )}
+                  {!readOnly && typeof api.listScheduleEvents === 'function' && (
+                    <button
+                      type="button"
+                      className="secondary-button gp-item-link-button"
+                      disabled={busy || practiceSaving}
+                      onClick={() => {
+                        setDraftPracticeEventIds(new Set(attachedPracticeIds))
+                        setPracticePickerOpen(true)
+                      }}
+                    >
+                      <Link size={13} aria-hidden="true" />
+                      <span>Attach Practice</span>
+                    </button>
+                  )}
+                </div>
               </div>
-              <footer className="schedule-dialog-actions">
-                <button type="button" className="secondary-button" onClick={() => setPracticePickerOpen(false)} disabled={practiceSaving}>Cancel</button>
-                <button type="submit" className="primary-button" disabled={practiceSaving}>{practiceSaving ? 'Saving...' : 'Save Practices'}</button>
-              </footer>
-            </form>
-          </div>
-        )}
-      </section> : !isGamePlan && gameCard?.tab === 'scout' ? <PracticeScriptPlayGrid
-        api={api}
-        playbookId={parentRecord.id}
-        title={title}
-        printTitle={`${parentRecord.name} - Scout Plays`}
-        suggestionLists={suggestionLists}
-        fetchRows={fetchRows}
-        reloadToken={reloadToken}
-        busy={busy}
-        canEdit={!readOnly}
-        onReorder={onReorder}
-        onOpenPlay={onOpenPlay}
-        onCreatePlay={onNew}
-        onNewGrouping={onNewGrouping}
-        onGuardChange={settingsOpen ? undefined : onGuardChange}
-        requestLeave={requestLeave}
-        rowActions={rowActions}
-        menuItems={[
-          ...(onSlideshow ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }] : []),
-          { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll, onScriptOnlyClick: () => window.print() },
-        ]}
-      /> : <DataGrid
-        key={isGamePlan ? `game-${parentRecord.id}-${selectedUnit}` : `collection-${parentRecord.id}`}
-        title={isGamePlan ? gameCard?.title || `${selectedUnit} Scout Plays` : title}
-        columns={isGamePlan ? GAME_SCOUT_PLAY_COLUMNS : timezoneColumns(PLAY_GRID_COLUMNS, timezone)}
-        rowIcon={isGamePlan ? undefined : rowIcon}
-        rowType={rowType}
-        categoryOptions={isGamePlan ? undefined : playCategoriesForCollection(parentRecord.category)}
-        filterRows={isGamePlan ? (row) => (row.unit || parentRecord.category || selectedUnit) === selectedUnit : undefined}
-        statusFilter
-        reloadToken={reloadToken}
-        busy={busy}
-        fetchRows={fetchRows}
-        showPage={!isGamePlan}
-        onReorder={readOnly ? undefined : onReorder}
-        onNew={isGamePlan && onNew ? () => onNew(selectedUnit) : onNew}
-        newLabel={isGamePlan ? 'Add Play' : newLabel}
-        newIcon={isGamePlan ? ScanSearch : PlayDiagramIcon}
-        newIconPlus
-        onSecondaryNew={!isGamePlan ? onNewGrouping : undefined}
-        secondaryNewLabel="New Grouping"
-        secondaryNewIcon={Folder}
-        secondaryNewIconPlus
-        menuItems={[
-          ...(onSlideshow ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }] : []),
-          { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
-        ]}
-        className={isGamePlan ? 'game-scout-plays-grid' : ''}
-        hidePager={isGamePlan}
-        onRowDoubleClick={onOpenPlay}
-        rowActions={rowActions}
-      />}
-      </>}
+              <ErrorDialog
+                error={playbooksError}
+                message="We couldn't load your playbooks. Please try again."
+              />
+              <ErrorDialog
+                error={playbookPlaysError}
+                message="We couldn't load the selected plays. Please try again."
+              />
+              <ErrorDialog
+                error={installGroupingsError}
+                message="We couldn't load the install groupings. Please try again."
+              />
+              <ErrorDialog
+                error={installError}
+                message="We couldn't update the install. Please try again."
+              />
+              {playbooksLoading || playsLoading ? (
+                <LoadingIndicator
+                  compact
+                  className="schedule-muted"
+                  label="Loading installed plays..."
+                />
+              ) : (
+                <DataGrid
+                  key={`install-library-${parentRecord.id}`}
+                  title={`${parentRecord.name} plays`}
+                  columns={[
+                    { key: 'name', header: 'Play Name' },
+                    ADJUSTMENTS_COLUMN,
+                    { key: 'sourcePlaybookName', header: 'Playbook' },
+                    {
+                      key: 'formation',
+                      header: 'Formation',
+                      render: (_, play) => formationLabel(play),
+                    },
+                    { key: 'category', header: 'Category' },
+                  ]}
+                  items={installGridItems}
+                  showPage
+                  onReorder={readOnly ? undefined : reorderInstallPlays}
+                  canReorderRows={(source, target) =>
+                    source?.rowType !== 'grouping' &&
+                    target?.rowType !== 'grouping' &&
+                    source?.installGroupingId === target?.installGroupingId
+                  }
+                  onNew={() => {
+                    setInstallPickerGroupingId(null)
+                    setInstallPickerOpen(true)
+                  }}
+                  newLabel="Add Plays"
+                  newIcon={PlayDiagramIcon}
+                  newIconPlus
+                  onSecondaryNew={onNewGrouping}
+                  secondaryNewLabel="New Grouping"
+                  secondaryNewIcon={Folder}
+                  secondaryNewIconPlus
+                  busy={busy || installSaving}
+                  menuItems={[
+                    ...(onSlideshow
+                      ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }]
+                      : []),
+                    { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
+                  ]}
+                  rowActions={installRowActions}
+                  onRowDoubleClick={onOpenPlay}
+                />
+              )}
+              {installPickerOpen && (
+                <AddPlaysDialog
+                  api={api}
+                  category={parentRecord.category}
+                  installedPlays={selectedInstallPlays}
+                  onCancel={() => setInstallPickerOpen(false)}
+                  onAdd={async (additions) => {
+                    const known = new Set(
+                      selectedInstallPlays.map(
+                        (selection) => `${selection.playbookId}:${selection.playId}`,
+                      ),
+                    )
+                    await saveInstallSelection([
+                      ...selectedInstallPlays,
+                      ...additions
+                        .filter(
+                          (selection) => !known.has(`${selection.playbookId}:${selection.playId}`),
+                        )
+                        .map((selection) =>
+                          installPickerGroupingId
+                            ? { ...selection, groupingId: installPickerGroupingId }
+                            : selection,
+                        ),
+                    ])
+                    setInstallPickerOpen(false)
+                    setInstallPickerGroupingId(null)
+                  }}
+                />
+              )}
+              {practicePickerOpen && (
+                <div
+                  className="schedule-overlay"
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget && !practiceSaving)
+                      setPracticePickerOpen(false)
+                  }}
+                >
+                  <form
+                    className="schedule-dialog practice-sheet-attachment-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="install-practices-title"
+                    aria-busy={practiceSaving}
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      updateInstallPractices([...draftPracticeEventIds])
+                    }}
+                  >
+                    <header className="schedule-dialog-header">
+                      <div>
+                        <CalendarDays size={20} aria-hidden="true" />
+                        <h2 id="install-practices-title">Attach to Practices</h2>
+                      </div>
+                      <DialogCloseButton
+                        onClick={() => setPracticePickerOpen(false)}
+                        disabled={practiceSaving}
+                      />
+                    </header>
+                    <div className="schedule-dialog-body practice-sheet-attachment-options">
+                      {workspacePractices.length ? (
+                        workspacePractices.map((practiceEvent) => (
+                          <label className="practice-sheet-attachment-option" key={practiceEvent.id}>
+                            <input
+                              type="checkbox"
+                              checked={draftPracticeEventIds.has(practiceEvent.id)}
+                              disabled={practiceSaving}
+                              onChange={(input) =>
+                                setDraftPracticeEventIds((current) => {
+                                  const next = new Set(current)
+                                  if (input.target.checked) next.add(practiceEvent.id)
+                                  else next.delete(practiceEvent.id)
+                                  return next
+                                })
+                              }
+                            />
+                            <span>
+                              <strong>{practiceEvent.name}</strong>
+                              <small>
+                                {practiceEvent.eventDate || 'Date not set'}
+                                {practiceEvent.gamePlanIds?.length
+                                  ? ' · Linked to Game Plan'
+                                  : ' · Off-season / Standalone'}
+                              </small>
+                            </span>
+                          </label>
+                        ))
+                      ) : (
+                        <p className="practice-sheet-empty">
+                          No Practice events exist in your schedule yet.
+                        </p>
+                      )}
+                    </div>
+                    <footer className="schedule-dialog-actions">
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => setPracticePickerOpen(false)}
+                        disabled={practiceSaving}
+                      >
+                        Cancel
+                      </button>
+                      <button type="submit" className="primary-button" disabled={practiceSaving}>
+                        {practiceSaving ? 'Saving...' : 'Save Practices'}
+                      </button>
+                    </footer>
+                  </form>
+                </div>
+              )}
+            </section>
+          ) : !isGamePlan && gameCard?.tab === 'scout' ? (
+            <PracticeScriptPlayGrid
+              api={api}
+              playbookId={parentRecord.id}
+              title={title}
+              printTitle={`${parentRecord.name} - Scout Plays`}
+              suggestionLists={suggestionLists}
+              fetchRows={fetchRows}
+              reloadToken={reloadToken}
+              busy={busy}
+              canEdit={!readOnly}
+              onReorder={onReorder}
+              onOpenPlay={onOpenPlay}
+              onCreatePlay={onNew}
+              onNewGrouping={onNewGrouping}
+              onGuardChange={settingsOpen ? undefined : onGuardChange}
+              requestLeave={requestLeave}
+              rowActions={rowActions}
+              menuItems={[
+                ...(onSlideshow
+                  ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }]
+                  : []),
+                {
+                  label: `Print ${parentLabel}...`,
+                  icon: Printer,
+                  onClick: onPrintAll,
+                  onScriptOnlyClick: () => window.print(),
+                },
+              ]}
+            />
+          ) : (
+            <DataGrid
+              key={
+                isGamePlan
+                  ? `game-${parentRecord.id}-${selectedUnit}`
+                  : `collection-${parentRecord.id}`
+              }
+              title={isGamePlan ? gameCard?.title || `${selectedUnit} Scout Plays` : title}
+              columns={
+                isGamePlan ? GAME_SCOUT_PLAY_COLUMNS : timezoneColumns(PLAY_GRID_COLUMNS, timezone)
+              }
+              rowIcon={isGamePlan ? undefined : rowIcon}
+              rowType={rowType}
+              categoryOptions={
+                isGamePlan ? undefined : playCategoriesForCollection(parentRecord.category)
+              }
+              filterRows={
+                isGamePlan
+                  ? (row) => (row.unit || parentRecord.category || selectedUnit) === selectedUnit
+                  : undefined
+              }
+              statusFilter
+              reloadToken={reloadToken}
+              busy={busy}
+              fetchRows={fetchRows}
+              showPage={!isGamePlan}
+              onReorder={readOnly ? undefined : onReorder}
+              onNew={isGamePlan && onNew ? () => onNew(selectedUnit) : onNew}
+              newLabel={isGamePlan ? 'Add Play' : newLabel}
+              newIcon={isGamePlan ? ScanSearch : PlayDiagramIcon}
+              newIconPlus
+              onSecondaryNew={!isGamePlan ? onNewGrouping : undefined}
+              secondaryNewLabel="New Grouping"
+              secondaryNewIcon={Folder}
+              secondaryNewIconPlus
+              menuItems={[
+                ...(onSlideshow
+                  ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }]
+                  : []),
+                { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
+              ]}
+              className={isGamePlan ? 'game-scout-plays-grid' : ''}
+              hidePager={isGamePlan}
+              onRowDoubleClick={onOpenPlay}
+              rowActions={rowActions}
+            />
+          )}
+        </>
+      )}
     </main>
   )
 }
@@ -1346,7 +2039,9 @@ function BreadcrumbView({ active, children }) {
     window.scrollTo(scroll.current.x, scroll.current.y)
     return () => { scroll.current = { x: window.scrollX, y: window.scrollY } }
   }, [active])
-  return <div className="breadcrumb-view" hidden={!active}><ErrorDialogScope active={active}>{children}</ErrorDialogScope></div>
+  return <div className="breadcrumb-view" hidden={!active}>
+    <ErrorDialogScope active={active}>{children}</ErrorDialogScope>
+  </div>
 }
 
 /** Coordinate workspace navigation, record workflows, and shared dialogs. */
@@ -2226,67 +2921,123 @@ export function WorkspaceApp({
         onWorkspaceChange={onWorkspaceChange}
         onSignOut={onSignOut}
         onAbout={() => setAboutOpen(true)}
-        onAdministration={() => requestLeave(() => setAdministrationOpen(true), 'Open Administrative Tools')}
-        onNavigate={(nextView) => requestLeave(() => {
-          setPractice(null)
-          setBoardBus(null)
-          setSlideshow(false)
-          if (['settings', 'profile', 'billing', 'team'].includes(nextView)) {
-            setDesigner(null)
-            setParent(null)
-            setGameCard(null)
-            setCardPlaybook(null)
-            if (['profile', 'team', 'billing'].includes(view)) setView('playbooks')
-            setAccountDialog(nextView)
-          } else {
-            setAccountDialog(null)
-            setDesigner(null)
-            setParent(null)
-            setGameCard(null)
-            setCardPlaybook(null)
-            setView(nextView)
-          }
-        }, ['settings', 'profile', 'billing'].includes(nextView) ? `Open ${nextView}` : 'Leave this view')}
+        onAdministration={() =>
+          requestLeave(() => setAdministrationOpen(true), 'Open Administrative Tools')
+        }
+        onNavigate={(nextView) =>
+          requestLeave(
+            () => {
+              setPractice(null)
+              setBoardBus(null)
+              setSlideshow(false)
+              if (['settings', 'profile', 'billing', 'team'].includes(nextView)) {
+                setDesigner(null)
+                setParent(null)
+                setGameCard(null)
+                setCardPlaybook(null)
+                if (['profile', 'team', 'billing'].includes(view)) setView('playbooks')
+                setAccountDialog(nextView)
+              } else {
+                setAccountDialog(null)
+                setDesigner(null)
+                setParent(null)
+                setGameCard(null)
+                setCardPlaybook(null)
+                setView(nextView)
+              }
+            },
+            ['settings', 'profile', 'billing'].includes(nextView)
+              ? `Open ${nextView}`
+              : 'Leave this view',
+          )
+        }
       />
 
       <ResponsiveBreadcrumbs>
+        <li>
+          {parent || practice || boardBus ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                requestLeave(
+                  () => {
+                    setSlideshow(false)
+                    setDesigner(null)
+                    setParent(null)
+                    setGameCard(null)
+                    setCardPlaybook(null)
+                    setPractice(null)
+                    setBoardBus(null)
+                    setView(parent?.kind === 'playbook' && !practice ? 'playbooks' : 'teamSchedule')
+                  },
+                  parent?.kind === 'playbook' && !practice
+                    ? 'Leave playbook'
+                    : 'Return to Team Schedule',
+                )
+              }
+            >
+              <BreadcrumbLabel
+                icon={parent?.kind === 'playbook' && !practice ? LibraryBig : CalendarDays}
+              >
+                {parent?.kind === 'playbook' && !practice ? 'Playbooks' : 'Team Schedule'}
+              </BreadcrumbLabel>
+            </button>
+          ) : (
+            <span aria-current="page">
+              <BreadcrumbLabel icon={view === 'teamSchedule' ? CalendarDays : LibraryBig}>
+                {view === 'teamSchedule' ? 'Team Schedule' : 'Playbooks'}
+              </BreadcrumbLabel>
+            </span>
+          )}
+        </li>
+        {parent && (
           <li>
-            {parent || practice || boardBus ? (
+            {parent.kind === 'gamePlan' && practice?.source === 'game' ? (
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => requestLeave(() => {
-                  setSlideshow(false)
-                  setDesigner(null)
-                  setParent(null)
-                  setGameCard(null)
-                  setCardPlaybook(null)
-                  setPractice(null)
-                  setBoardBus(null)
-                  setView(parent?.kind === 'playbook' && !practice ? 'playbooks' : 'teamSchedule')
-                }, parent?.kind === 'playbook' && !practice ? 'Leave playbook' : 'Return to Team Schedule')}
+                onClick={() =>
+                  requestLeave(() => {
+                    setDesigner(null)
+                    setSlideshow(false)
+                    setPractice(null)
+                    setGameCard(null)
+                    setCardPlaybook(null)
+                  }, 'Return to Game Plan')
+                }
               >
-                <BreadcrumbLabel icon={parent?.kind === 'playbook' && !practice ? LibraryBig : CalendarDays}>
-                  {parent?.kind === 'playbook' && !practice ? 'Playbooks' : 'Team Schedule'}
-                </BreadcrumbLabel>
+                <BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel>
               </button>
-            ) : (
-              <span aria-current="page">
-                <BreadcrumbLabel icon={view === 'teamSchedule' ? CalendarDays : LibraryBig}>
-                  {view === 'teamSchedule' ? 'Team Schedule' : 'Playbooks'}
-                </BreadcrumbLabel>
-              </span>
-            )}
-          </li>
-          {parent && <li>
-            {parent.kind === 'gamePlan' && practice?.source === 'game' ? (
-              <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setPractice(null); setGameCard(null); setCardPlaybook(null) }, 'Return to Game Plan')}><BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel></button>
             ) : parent.kind === 'gamePlan' && gameCard ? (
-              <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setGameCard(null); setCardPlaybook(null) }, 'Return to game cards')}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestLeave(() => {
+                    setDesigner(null)
+                    setSlideshow(false)
+                    setGameCard(null)
+                    setCardPlaybook(null)
+                  }, 'Return to game cards')
+                }
+              >
                 <BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel>
               </button>
             ) : designer || slideshow ? (
-              <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false) }, parent.kind === 'gamePlan' ? 'Return to game' : 'Return to playbook')}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestLeave(
+                    () => {
+                      setDesigner(null)
+                      setSlideshow(false)
+                    },
+                    parent.kind === 'gamePlan' ? 'Return to game' : 'Return to playbook',
+                  )
+                }
+              >
                 <BreadcrumbLabel icon={parent.kind === 'gamePlan' ? CalendarDays : BookOpen}>
                   {parent.kind === 'gamePlan' ? gameBreadcrumbLabel(parent) : parent.name}
                 </BreadcrumbLabel>
@@ -2298,55 +3049,236 @@ export function WorkspaceApp({
                 </BreadcrumbLabel>
               </span>
             )}
-            {!slideshow && !practice && ((parent.kind === 'gamePlan' && !gameCard) || (parent.kind === 'playbook' && (!parent.gameCardId || isInstallRecord(parent)))) && <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />}
-          </li>}
-          {practice && <li>{designer || slideshow || cardPlaybook
-            ? <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false); setGameCard(null); setCardPlaybook(null) }, 'Return to Practice Sheet')}><BreadcrumbLabel icon={ClipboardList}>{practice.name || 'Practice Sheet'}</BreadcrumbLabel></button>
-            : <span aria-current="page"><BreadcrumbLabel icon={ClipboardList}>{practice.name || 'Practice Sheet'}</BreadcrumbLabel></span>}{!designer && !slideshow && !cardPlaybook && <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />}</li>}
-          {boardBus && <li><span aria-current="page"><BreadcrumbLabel icon={Bus}>{boardBus.name || 'Board Bus'}</BreadcrumbLabel></span><div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} /></li>}
-          {cardPlaybook && <li>
-            {designer || slideshow
-              ? <button type="button" disabled={busy} onClick={() => requestLeave(() => { setDesigner(null); setSlideshow(false) }, 'Return to plays')}><BreadcrumbLabel icon={BookOpen}>{cardPlaybook.name}</BreadcrumbLabel></button>
-              : <span aria-current="page"><BreadcrumbLabel icon={BookOpen}>{cardPlaybook.name}</BreadcrumbLabel></span>}
-            {!slideshow && <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />}
-          </li>}
-          {slideshow && <li>
-            <span aria-current="page"><BreadcrumbLabel icon={Presentation}>{slideshow === true ? 'Slideshow' : `${slideshow.name} Slideshow`}</BreadcrumbLabel></span>
-          </li>}
-          {designer && <li>
-            <span aria-current="page"><BreadcrumbLabel icon={designer.kind === 'scoutPlay' ? ScanSearch : PlayDiagramIcon}>{designer.name}{designer.nameDirty ? '*' : ''}</BreadcrumbLabel></span>
+            {!slideshow &&
+              !practice &&
+              ((parent.kind === 'gamePlan' && !gameCard) ||
+                (parent.kind === 'playbook' && (!parent.gameCardId || isInstallRecord(parent)))) && (
+                <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
+              )}
+          </li>
+        )}
+        {practice && (
+          <li>
+            {designer || slideshow || cardPlaybook ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestLeave(() => {
+                    setDesigner(null)
+                    setSlideshow(false)
+                    setGameCard(null)
+                    setCardPlaybook(null)
+                  }, 'Return to Practice Sheet')
+                }
+              >
+                <BreadcrumbLabel icon={ClipboardList}>
+                  {practice.name || 'Practice Sheet'}
+                </BreadcrumbLabel>
+              </button>
+            ) : (
+              <span aria-current="page">
+                <BreadcrumbLabel icon={ClipboardList}>
+                  {practice.name || 'Practice Sheet'}
+                </BreadcrumbLabel>
+              </span>
+            )}
+            {!designer && !slideshow && !cardPlaybook && (
+              <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
+            )}
+          </li>
+        )}
+        {boardBus && (
+          <li>
+            <span aria-current="page">
+              <BreadcrumbLabel icon={Bus}>{boardBus.name || 'Board Bus'}</BreadcrumbLabel>
+            </span>
+            <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
+          </li>
+        )}
+        {cardPlaybook && (
+          <li>
+            {designer || slideshow ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestLeave(() => {
+                    setDesigner(null)
+                    setSlideshow(false)
+                  }, 'Return to plays')
+                }
+              >
+                <BreadcrumbLabel icon={BookOpen}>{cardPlaybook.name}</BreadcrumbLabel>
+              </button>
+            ) : (
+              <span aria-current="page">
+                <BreadcrumbLabel icon={BookOpen}>{cardPlaybook.name}</BreadcrumbLabel>
+              </span>
+            )}
+            {!slideshow && (
+              <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
+            )}
+          </li>
+        )}
+        {slideshow && (
+          <li>
+            <span aria-current="page">
+              <BreadcrumbLabel icon={Presentation}>
+                {slideshow === true ? 'Slideshow' : `${slideshow.name} Slideshow`}
+              </BreadcrumbLabel>
+            </span>
+          </li>
+        )}
+        {designer && (
+          <li>
+            <span aria-current="page">
+              <BreadcrumbLabel icon={designer.kind === 'scoutPlay' ? ScanSearch : PlayDiagramIcon}>
+                {designer.name}
+                {designer.nameDirty ? '*' : ''}
+              </BreadcrumbLabel>
+            </span>
             <div className="breadcrumb-settings-target" ref={setDesignerBreadcrumbSettingsTarget} />
-          </li>}
+          </li>
+        )}
       </ResponsiveBreadcrumbs>
       {loadingPlay && <LoadingIndicator className="play-opening-loading" label="Loading play..." />}
 
-      {!writable && <div className="workspace-read-only" role="status">{workspace.name}: read-only</div>}
-      <ErrorDialog error={statusError} message="We couldn't complete that action. Please try again." />
+      {!writable && (
+        <div className="workspace-read-only" role="status">
+          {workspace.name}: read-only
+        </div>
+      )}
+      <ErrorDialog
+        error={statusError}
+        message="We couldn't complete that action. Please try again."
+      />
 
       <NewPlayDialog
         key={`${workspace.id}:${parent?.category}:${newDialog?.category}:${newDialog?.unit}:${newDialog?.initialName || ''}:${newDialog?.scoutingReport ? scoutingReportDefaultName(parent, newDialog.unit) : ''}:${defaults.gameType}:${defaults.theme}:${defaults.fieldOrientation}`}
         open={newDialog?.target === 'play' || newDialog?.target === 'scoutPlay'}
-        titleLabel={newDialog?.scoutingReport ? 'New Scouting Report' : newDialog?.target === 'scoutPlay' || newDialog?.practiceScript ? 'New Scout Play' : 'New Play'}
+        titleLabel={
+          newDialog?.scoutingReport
+            ? 'New Scouting Report'
+            : newDialog?.target === 'scoutPlay' || newDialog?.practiceScript
+              ? 'New Scout Play'
+              : 'New Play'
+        }
         titleIcon={newDialog?.target === 'scoutPlay' ? ScanSearch : PlayDiagramIcon}
-        initialName={newDialog?.initialName || (newDialog?.scoutingReport ? scoutingReportDefaultName(parent, newDialog.unit) : undefined)}
+        initialName={
+          newDialog?.initialName ||
+          (newDialog?.scoutingReport ? scoutingReportDefaultName(parent, newDialog.unit) : undefined)
+        }
         onCancel={() => setNewDialog(null)}
         onCreate={handleCreatePlay}
         defaultGameType={defaults.gameType}
         defaultTheme={defaults.theme}
         defaultFieldOrientation={defaults.fieldOrientation}
-        defaultPerspective={defaultPlayPerspective(newDialog?.target === 'scoutPlay' || newDialog?.practiceScript ? 'Offense' : newDialog?.category || parent?.category)}
-        categoryOptions={playCategoriesForCollection(newDialog?.unit || newDialog?.category || parent?.category)}
+        defaultPerspective={defaultPlayPerspective(
+          newDialog?.target === 'scoutPlay' || newDialog?.practiceScript
+            ? 'Offense'
+            : newDialog?.category || parent?.category,
+        )}
+        categoryOptions={playCategoriesForCollection(
+          newDialog?.unit || newDialog?.category || parent?.category,
+        )}
         showPlayerLabelOptions={newDialog?.target === 'play'}
         suggestionLists={workspace.suggestionLists || {}}
-        suggestionCategory={newDialog?.target === 'play' ? newDialog?.unit || newDialog?.category || parent?.category : undefined}
+        suggestionCategory={
+          newDialog?.target === 'play'
+            ? newDialog?.unit || newDialog?.category || parent?.category
+            : undefined
+        }
       />
-      {practiceScoutRequest && <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setPracticeScoutRequest(null) }}><form className="schedule-dialog" role="dialog" aria-modal="true" aria-labelledby="practice-scout-game-title" onSubmit={submitPracticeScoutRequest}>
-        <header className="schedule-dialog-header"><div><ScanSearch size={20} aria-hidden="true" /><h2 id="practice-scout-game-title">Create Scout Play</h2></div><DialogCloseButton onClick={() => setPracticeScoutRequest(null)} /></header>
-        <div className="schedule-dialog-body"><p>Select the Game Plan that should own this Scout Play.</p><label className="schedule-field"><span>Game Plan</span><select autoFocus required value={selectedPracticeScoutGameId} onChange={(event) => setSelectedPracticeScoutGameId(event.target.value)} disabled={!practiceScoutGames.length}><option value="">{practiceScoutGames.length ? 'Select a Game Plan' : 'No active Game Plans available'}</option>{practiceScoutGames.map((game) => <option key={game.id} value={game.id}>{game.opponent || game.name} · {game.gameDate}</option>)}</select></label>{!practiceScoutGames.length && <p className="gp-empty">Create a Game Plan before adding a Scout Play to this practice.</p>}</div>
-        <footer className="schedule-dialog-actions"><button type="button" className="secondary-button" onClick={() => setPracticeScoutRequest(null)}>Cancel</button><button type="submit" className="primary-button" disabled={!selectedPracticeScoutGameId}>Continue</button></footer>
-      </form></div>}
-      {groupingDialog && <GroupingDialog key={groupingDialog.grouping?.id || 'new-grouping'} grouping={groupingDialog.grouping} scoutGrouping={groupingDialog.scoutGrouping} onCancel={() => setGroupingDialog(null)} onSave={handleSaveGrouping} />}
-      {newDialog?.target === 'gameCardItem' && <GameCardItemDialog game={newDialog.practiceEvent || parent} card={newDialog.card} practices={newDialog.practices} initialPracticeEventId={newDialog.practiceEventId} initialName={gameCardItemDefaultName(newDialog.practiceEvent || parent, newDialog.card)} onCancel={() => setNewDialog(null)} onCreate={handleCreateGameCardItem} />}
+      {practiceScoutRequest && (
+        <div
+          className="schedule-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPracticeScoutRequest(null)
+          }}
+        >
+          <form
+            className="schedule-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="practice-scout-game-title"
+            onSubmit={submitPracticeScoutRequest}
+          >
+            <header className="schedule-dialog-header">
+              <div>
+                <ScanSearch size={20} aria-hidden="true" />
+                <h2 id="practice-scout-game-title">Create Scout Play</h2>
+              </div>
+              <DialogCloseButton onClick={() => setPracticeScoutRequest(null)} />
+            </header>
+            <div className="schedule-dialog-body">
+              <p>Select the Game Plan that should own this Scout Play.</p>
+              <label className="schedule-field">
+                <span>Game Plan</span>
+                <select
+                  autoFocus
+                  required
+                  value={selectedPracticeScoutGameId}
+                  onChange={(event) => setSelectedPracticeScoutGameId(event.target.value)}
+                  disabled={!practiceScoutGames.length}
+                >
+                  <option value="">
+                    {practiceScoutGames.length
+                      ? 'Select a Game Plan'
+                      : 'No active Game Plans available'}
+                  </option>
+                  {practiceScoutGames.map((game) => (
+                    <option key={game.id} value={game.id}>
+                      {game.opponent || game.name} · {game.gameDate}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!practiceScoutGames.length && (
+                <p className="gp-empty">
+                  Create a Game Plan before adding a Scout Play to this practice.
+                </p>
+              )}
+            </div>
+            <footer className="schedule-dialog-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setPracticeScoutRequest(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={!selectedPracticeScoutGameId}
+              >
+                Continue
+              </button>
+            </footer>
+          </form>
+        </div>
+      )}
+      {groupingDialog && (
+        <GroupingDialog
+          key={groupingDialog.grouping?.id || 'new-grouping'}
+          grouping={groupingDialog.grouping}
+          scoutGrouping={groupingDialog.scoutGrouping}
+          onCancel={() => setGroupingDialog(null)}
+          onSave={handleSaveGrouping}
+        />
+      )}
+      {newDialog?.target === 'gameCardItem' && (
+        <GameCardItemDialog
+          game={newDialog.practiceEvent || parent}
+          card={newDialog.card}
+          practices={newDialog.practices}
+          initialPracticeEventId={newDialog.practiceEventId}
+          initialName={gameCardItemDefaultName(newDialog.practiceEvent || parent, newDialog.card)}
+          onCancel={() => setNewDialog(null)}
+          onCreate={handleCreateGameCardItem}
+        />
+      )}
       {showNewPlaybookDialog && (
         <NewCollectionDialog
           title="Add New Playbook"
@@ -2366,7 +3298,13 @@ export function WorkspaceApp({
           onCreate={handleCreateInstall}
         />
       )}
-      {printPlay && <PrintPreviewDialog play={printPlay.play} parentCollectionName={printPlay.collectionName} onClose={() => setPrintPlay(null)} />}
+      {printPlay && (
+        <PrintPreviewDialog
+          play={printPlay.play}
+          parentCollectionName={printPlay.collectionName}
+          onClose={() => setPrintPlay(null)}
+        />
+      )}
       {printCollection && (
         <PrintPreviewDialog
           key={`${printCollection.collection.id}-${printCollection.autoPrint ? 'auto' : 'manual'}`}
@@ -2375,11 +3313,20 @@ export function WorkspaceApp({
           collection={printCollection.collection}
           autoPrint={printCollection.autoPrint}
           onAfterPrint={printCollection.autoPrint ? printNextPracticeAttachment : undefined}
-          onClose={() => { setPrintCollection(null); setPracticePrintQueue([]) }}
+          onClose={() => {
+            setPrintCollection(null)
+            setPracticePrintQueue([])
+          }}
         />
       )}
 
-      {!restoring && slideshowCollection && <PlaybookSlideshow key={`${slideshowCollection.kind}-${slideshowCollection.id}`} api={api} collection={slideshowCollection} />}
+      {!restoring && slideshowCollection && (
+        <PlaybookSlideshow
+          key={`${slideshowCollection.kind}-${slideshowCollection.id}`}
+          api={api}
+          collection={slideshowCollection}
+        />
+      )}
       {!restoring && designer && (
         <PlayDesigner
           key={`${designer.kind}-${designer.id}`}
@@ -2390,268 +3337,471 @@ export function WorkspaceApp({
           breadcrumbSettingsTarget={designerBreadcrumbSettingsTarget}
           parentSettingsBreadcrumbTarget={breadcrumbSettingsTarget}
           parentSettingsLabel={parentSettingsLabel}
-          onEditParentSettings={() => requestLeave(() => {
-            setParentSettingsRequestId(cardPlaybook?.id ?? parent?.id)
-            setDesigner(null)
-          }, 'Edit parent settings')}
+          onEditParentSettings={() =>
+            requestLeave(() => {
+              setParentSettingsRequestId(cardPlaybook?.id ?? parent?.id)
+              setDesigner(null)
+            }, 'Edit parent settings')
+          }
           onGuardChange={onGuardChange}
-          onNameSaved={(name) => setDesigner((current) => current ? { ...current, name, nameDirty: false } : current)}
-          onNameApplied={(name, dirty) => setDesigner((current) => current ? { ...current, name, nameDirty: dirty } : current)}
+          onNameSaved={(name) =>
+            setDesigner((current) => (current ? { ...current, name, nameDirty: false } : current))
+          }
+          onNameApplied={(name, dirty) =>
+            setDesigner((current) => (current ? { ...current, name, nameDirty: dirty } : current))
+          }
         />
       )}
       {!restoring && cardPlaybook && (
         <BreadcrumbView active={!designer && !slideshow}>
-        <PlaysDrillthroughView
-          active={!designer && !slideshow}
-          key={`card-playbook-${cardPlaybook.id}`}
-          reloadToken={playsReloadToken + cacheVersion}
-          busy={statusSaving}
-          parentRecord={cardPlaybook}
-          parentLabel={gameCard?.tab === 'installs' ? 'Install' : 'Practice Script'}
-          gameCard={gameCard}
-          suggestionLists={workspace.suggestionLists || {}}
-          breadcrumbSettingsTarget={breadcrumbSettingsTarget}
-          openSettingsOnMount={parentSettingsRequestId === cardPlaybook.id}
-          onSettingsClosed={() => setParentSettingsRequestId(null)}
-          onParentUpdated={(updated) => setCardPlaybook((current) => ({ ...current, ...updated, kind: 'playbook' }))}
-          readOnly={!writable}
-          timezone={authUser.preferences?.timezone}
-          onGuardChange={onGuardChange}
-          requestLeave={requestLeave}
-          updateParent={api.updatePlaybook}
-          api={viewApi}
-          title="Plays"
-          rowIcon={PlayDiagramIcon}
-          rowType="Play"
-          fetchRows={gameCard?.tab === 'scout' ? fetchCardPlaybookRows : fetchCardPlaybookPlays}
-          onReorder={(ids) => api.reorderPlays(cardPlaybook.id, ids)}
-          onSlideshow={gameCard?.tab === 'installs' ? () => requestLeave(() => {
-            setDesigner(null)
-            setSlideshow(true)
-          }, 'Open slideshow') : undefined}
-          onNew={writable && gameCard?.tab === 'scout' ? (practiceScriptDraft, groupingId) => setNewDialog({ target: 'play', parentId: cardPlaybook.id, category: cardPlaybook.category, practiceScript: true, practiceScriptDraft, groupingId, initialName: scoutPlayName(practiceScriptDraft) }) : undefined}
-          onNewGrouping={writable && ['installs', 'scout'].includes(gameCard?.tab) ? () => setGroupingDialog({ parentId: cardPlaybook.id, scoutGrouping: gameCard?.tab === 'scout' }) : undefined}
-          onEditGrouping={(grouping) => setGroupingDialog({ parentId: cardPlaybook.id, grouping })}
-          onDeleteGrouping={workspace.capabilities.delete ? (grouping) => handleDeleteGrouping(cardPlaybook.id, grouping) : undefined}
-          newLabel="New Scout Play"
-          onOpenPlay={(row) => requestLeave(() => openDesignerForRow('play', row.sourcePlaybookId || cardPlaybook.id, row, cardPlaybook, gameCard?.tab === 'installs'), gameCard?.tab === 'installs' ? 'View installed play' : 'Open scout play')}
-          onPrintAll={() => handlePrintCollection('playbook', cardPlaybook)}
-          onOpenPractice={handleOpenInstallPractice}
-          rowActions={playRowActions('play', cardPlaybook.id)}
-        />
+          <PlaysDrillthroughView
+            active={!designer && !slideshow}
+            key={`card-playbook-${cardPlaybook.id}`}
+            reloadToken={playsReloadToken + cacheVersion}
+            busy={statusSaving}
+            parentRecord={cardPlaybook}
+            parentLabel={gameCard?.tab === 'installs' ? 'Install' : 'Practice Script'}
+            gameCard={gameCard}
+            suggestionLists={workspace.suggestionLists || {}}
+            breadcrumbSettingsTarget={breadcrumbSettingsTarget}
+            openSettingsOnMount={parentSettingsRequestId === cardPlaybook.id}
+            onSettingsClosed={() => setParentSettingsRequestId(null)}
+            onParentUpdated={(updated) =>
+              setCardPlaybook((current) => ({ ...current, ...updated, kind: 'playbook' }))
+            }
+            readOnly={!writable}
+            timezone={authUser.preferences?.timezone}
+            onGuardChange={onGuardChange}
+            requestLeave={requestLeave}
+            updateParent={api.updatePlaybook}
+            api={viewApi}
+            title="Plays"
+            rowIcon={PlayDiagramIcon}
+            rowType="Play"
+            fetchRows={gameCard?.tab === 'scout' ? fetchCardPlaybookRows : fetchCardPlaybookPlays}
+            onReorder={(ids) => api.reorderPlays(cardPlaybook.id, ids)}
+            onSlideshow={
+              gameCard?.tab === 'installs'
+                ? () =>
+                    requestLeave(() => {
+                      setDesigner(null)
+                      setSlideshow(true)
+                    }, 'Open slideshow')
+                : undefined
+            }
+            onNew={
+              writable && gameCard?.tab === 'scout'
+                ? (practiceScriptDraft, groupingId) =>
+                    setNewDialog({
+                      target: 'play',
+                      parentId: cardPlaybook.id,
+                      category: cardPlaybook.category,
+                      practiceScript: true,
+                      practiceScriptDraft,
+                      groupingId,
+                      initialName: scoutPlayName(practiceScriptDraft),
+                    })
+                : undefined
+            }
+            onNewGrouping={
+              writable && ['installs', 'scout'].includes(gameCard?.tab)
+                ? () =>
+                    setGroupingDialog({
+                      parentId: cardPlaybook.id,
+                      scoutGrouping: gameCard?.tab === 'scout',
+                    })
+                : undefined
+            }
+            onEditGrouping={(grouping) => setGroupingDialog({ parentId: cardPlaybook.id, grouping })}
+            onDeleteGrouping={
+              workspace.capabilities.delete
+                ? (grouping) => handleDeleteGrouping(cardPlaybook.id, grouping)
+                : undefined
+            }
+            newLabel="New Scout Play"
+            onOpenPlay={(row) =>
+              requestLeave(
+                () =>
+                  openDesignerForRow(
+                    'play',
+                    row.sourcePlaybookId || cardPlaybook.id,
+                    row,
+                    cardPlaybook,
+                    gameCard?.tab === 'installs',
+                  ),
+                gameCard?.tab === 'installs' ? 'View installed play' : 'Open scout play',
+              )
+            }
+            onPrintAll={() => handlePrintCollection('playbook', cardPlaybook)}
+            onOpenPractice={handleOpenInstallPractice}
+            rowActions={playRowActions('play', cardPlaybook.id)}
+          />
         </BreadcrumbView>
       )}
       {!restoring && parent?.kind === 'playbook' && (
         <BreadcrumbView active={!designer && !slideshow}>
-        <PlaysDrillthroughView
-          active={!designer && !slideshow}
-          key={`plays-${parent.id}`}
-          reloadToken={playsReloadToken + cacheVersion}
-          busy={statusSaving}
-          parentRecord={parent}
-          parentLabel={parentIsInstall ? 'Install' : parentIsScript ? 'Practice Script' : 'Playbook'}
-          gameCard={parentPlaybookGameCard}
-          suggestionLists={workspace.suggestionLists || {}}
-          breadcrumbSettingsTarget={breadcrumbSettingsTarget}
-          openSettingsOnMount={parentSettingsRequestId === parent.id}
-          onSettingsClosed={() => setParentSettingsRequestId(null)}
-          onParentUpdated={(updated) => setParent((current) => ({ ...current, ...updated, kind: 'playbook' }))}
-          readOnly={!writable}
-          timezone={authUser.preferences?.timezone}
-          onGuardChange={onGuardChange}
-          requestLeave={requestLeave}
-          updateParent={api.updatePlaybook}
-          api={viewApi}
-          title="Plays"
-          rowIcon={PlayDiagramIcon}
-          rowType="Play"
-          fetchRows={parentIsScript ? fetchParentScriptRows : fetchPlays}
-          onReorder={(ids) => api.reorderPlays(parent.id, ids)}
-          onNew={writable && parentIsScript
-            ? (practiceScriptDraft, groupingId) => setNewDialog({ target: 'play', parentId: parent.id, category: parent.category, practiceScript: true, practiceScriptDraft, groupingId, initialName: scoutPlayName(practiceScriptDraft) })
-            : writable && !parentIsInstall ? () => setNewDialog({ target: 'play', parentId: parent.id }) : undefined}
-          onNewGrouping={writable ? () => setGroupingDialog({ parentId: parent.id, scoutGrouping: parentIsScript }) : undefined}
-          onEditGrouping={writable && (parentIsInstall || parentIsScript) ? (grouping) => setGroupingDialog({ parentId: parent.id, grouping }) : undefined}
-          onDeleteGrouping={workspace.capabilities.delete && (parentIsInstall || parentIsScript) ? (grouping) => handleDeleteGrouping(parent.id, grouping) : undefined}
-          newLabel={parentIsScript ? 'New Scout Play' : 'New Play'}
-          onOpenPlay={(row) => requestLeave(() => openDesignerForRow('play', row.sourcePlaybookId || parent.id, row, parent, parentIsInstall), parentIsInstall ? 'View installed play' : parentIsScript ? 'Open scout play' : 'Open play')}
-          onPrintAll={() => handlePrintCollection('playbook', parent)}
-          onSlideshow={parentIsScript ? undefined : () => requestLeave(() => { setDesigner(null); setSlideshow(true) }, 'Open slideshow')}
-          onOpenPractice={parentIsInstall ? handleOpenInstallPractice : undefined}
-          rowActions={playRowActions('play', parent.id)}
-        />
+          <PlaysDrillthroughView
+            active={!designer && !slideshow}
+            key={`plays-${parent.id}`}
+            reloadToken={playsReloadToken + cacheVersion}
+            busy={statusSaving}
+            parentRecord={parent}
+            parentLabel={
+              parentIsInstall ? 'Install' : parentIsScript ? 'Practice Script' : 'Playbook'
+            }
+            gameCard={parentPlaybookGameCard}
+            suggestionLists={workspace.suggestionLists || {}}
+            breadcrumbSettingsTarget={breadcrumbSettingsTarget}
+            openSettingsOnMount={parentSettingsRequestId === parent.id}
+            onSettingsClosed={() => setParentSettingsRequestId(null)}
+            onParentUpdated={(updated) =>
+              setParent((current) => ({ ...current, ...updated, kind: 'playbook' }))
+            }
+            readOnly={!writable}
+            timezone={authUser.preferences?.timezone}
+            onGuardChange={onGuardChange}
+            requestLeave={requestLeave}
+            updateParent={api.updatePlaybook}
+            api={viewApi}
+            title="Plays"
+            rowIcon={PlayDiagramIcon}
+            rowType="Play"
+            fetchRows={parentIsScript ? fetchParentScriptRows : fetchPlays}
+            onReorder={(ids) => api.reorderPlays(parent.id, ids)}
+            onNew={
+              writable && parentIsScript
+                ? (practiceScriptDraft, groupingId) =>
+                    setNewDialog({
+                      target: 'play',
+                      parentId: parent.id,
+                      category: parent.category,
+                      practiceScript: true,
+                      practiceScriptDraft,
+                      groupingId,
+                      initialName: scoutPlayName(practiceScriptDraft),
+                    })
+                : writable && !parentIsInstall
+                  ? () => setNewDialog({ target: 'play', parentId: parent.id })
+                  : undefined
+            }
+            onNewGrouping={
+              writable
+                ? () => setGroupingDialog({ parentId: parent.id, scoutGrouping: parentIsScript })
+                : undefined
+            }
+            onEditGrouping={
+              writable && (parentIsInstall || parentIsScript)
+                ? (grouping) => setGroupingDialog({ parentId: parent.id, grouping })
+                : undefined
+            }
+            onDeleteGrouping={
+              workspace.capabilities.delete && (parentIsInstall || parentIsScript)
+                ? (grouping) => handleDeleteGrouping(parent.id, grouping)
+                : undefined
+            }
+            newLabel={parentIsScript ? 'New Scout Play' : 'New Play'}
+            onOpenPlay={(row) =>
+              requestLeave(
+                () =>
+                  openDesignerForRow(
+                    'play',
+                    row.sourcePlaybookId || parent.id,
+                    row,
+                    parent,
+                    parentIsInstall,
+                  ),
+                parentIsInstall
+                  ? 'View installed play'
+                  : parentIsScript
+                    ? 'Open scout play'
+                    : 'Open play',
+              )
+            }
+            onPrintAll={() => handlePrintCollection('playbook', parent)}
+            onSlideshow={
+              parentIsScript
+                ? undefined
+                : () =>
+                    requestLeave(() => {
+                      setDesigner(null)
+                      setSlideshow(true)
+                    }, 'Open slideshow')
+            }
+            onOpenPractice={parentIsInstall ? handleOpenInstallPractice : undefined}
+            rowActions={playRowActions('play', parent.id)}
+          />
         </BreadcrumbView>
       )}
       {!restoring && parent?.kind === 'gamePlan' && (
         <BreadcrumbView active={!designer && !cardPlaybook && !slideshow}>
-        <PlaysDrillthroughView
-          active={!designer && !cardPlaybook && !slideshow && !practice}
-          key={`scoutPlays-${parent.id}`}
-          busy={statusSaving}
-          parentRecord={parent}
-          parentLabel="Game"
-          locationSuggestions={workspace.suggestionLists?.location || []}
-          scoutingTendencies={workspace.scoutingTendencies || {}}
-          gamePlanUnit={gamePlanUnit}
-          gamePlanTab={gamePlanTab}
-          showFreePlanUpgrade={workspace.subscription.kind === 'free'}
-          upgradeBannerArea="gamePlan"
-          onFreePlanUpgrade={() => setAccountDialog('billing')}
-          breadcrumbSettingsTarget={breadcrumbSettingsTarget}
-          openSettingsOnMount={parentSettingsRequestId === parent.id}
-          onSettingsClosed={() => setParentSettingsRequestId(null)}
-          onParentUpdated={(updated) => setParent((current) => ({ ...current, ...updated, kind: 'gamePlan' }))}
-          readOnly={!writable}
-          timezone={authUser.preferences?.timezone}
-          onGuardChange={onGuardChange}
-          updateParent={api.updateGamePlan}
-          api={viewApi}
-          title="Scout Plays"
-          rowIcon={ScanSearch}
-          rowType="Scout Play"
-          fetchRows={fetchScoutPlays}
-          onReorder={(ids) => api.reorderScoutPlays(parent.id, ids)}
-          onNew={writable ? (unit, tab, scoutingTemplate, tendencies) => setNewDialog({ target: 'scoutPlay', parentId: parent.id, unit, scoutingReport: tab === 'scoutingReports', scoutingTemplate, scoutingTendencies: tendencies }) : undefined}
-          newLabel="Add Play"
-          onOpenPlay={(row) => requestLeave(() => openDesignerForRow('scoutPlay', parent.id, row), 'Open scouting play')}
-          onPrintAll={() => handlePrintCollection('gamePlan', parent)}
-          rowActions={playRowActions('scoutPlay', parent.id)}
-          reloadToken={scoutPlaysReloadToken + playbooksReloadToken + cacheVersion}
-          onAddGameCardItem={writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks) ? (card, practices, practiceEventId) => setNewDialog({ target: 'gameCardItem', card, practices, practiceEventId }) : undefined}
-          onOpenGameCardItem={handleOpenGameCardItem}
-          onSlideshow={(card, item) => handleOpenGameCardItem(card, item, true)}
-          onDuplicateGameCardItem={(item) => setDuplicateRequest({ onDuplicate: (name) => duplicateGameCardItem(item, name) })}
-          onDeleteGameCardItem={handleDeleteGameCardItem}
-          canAddGameCardItem={writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks)}
-          canDuplicateGameCardItem={writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks)}
-          canDeleteGameCardItem={workspace.capabilities.delete}
-          practiceId={practice?.source === 'game' ? practice.id : null}
-          requestLeave={requestLeave}
-          practiceBreadcrumbSettingsTarget={practice && !designer && !slideshow && !cardPlaybook ? breadcrumbSettingsTarget : null}
-          onOpenPractice={(event) => setPractice({ id: event.id, name: event.name, source: 'game' })}
-          onPracticeLoaded={handlePracticeLoaded}
-          onCreateScoutPlay={handleCreatePracticeScoutPlay}
-          onOpenScoutPlay={handleOpenPracticeScoutPlay}
-          onPrintPracticeAttachments={handlePrintPracticeAttachments}
-          practiceSheetRevisionToken={practiceSheetRevisionToken}
-        />
-        </BreadcrumbView>
-      )}
-      {!restoring && boardBus && <BreadcrumbView active={!parent && !designer && !slideshow}>
-        <BoardBusView key={boardBus.id} api={api} eventId={boardBus.id} workspaceKind={workspace.kind} canEdit={writable} breadcrumbSettingsTarget={breadcrumbSettingsTarget} onEventLoaded={handleBoardBusLoaded} onGuardChange={onGuardChange} requestLeave={requestLeave} locationSuggestions={workspace.suggestionLists?.location || []} />
-      </BreadcrumbView>}
-      {!restoring && (
-        <BreadcrumbView active={!boardBus && !parent && !cardPlaybook && !designer && !slideshow}>
-      {view === 'teamSchedule' && (
-        <>
-          {showFreePlanUpgrade && <FreePlanUpgradeBanner onUpgrade={() => setAccountDialog('billing')} area="teamSchedule" />}
-          <TeamSchedule
-            key="teamSchedule"
-            api={viewApi}
-            displayMode={scheduleDisplayMode}
-            onDisplayModeChange={setScheduleDisplayMode}
-            canEdit={writable}
-            canDelete={workspace.capabilities.delete}
-            canCreateGame={writable && hasQuotaCapacity(workspace.usage.gamePlans, workspace.limits.gamePlans)}
+          <PlaysDrillthroughView
+            active={!designer && !cardPlaybook && !slideshow && !practice}
+            key={`scoutPlays-${parent.id}`}
+            busy={statusSaving}
+            parentRecord={parent}
+            parentLabel="Game"
             locationSuggestions={workspace.suggestionLists?.location || []}
-            periodSuggestions={workspace.suggestionLists?.period || []}
-            activityGroupSuggestions={workspace.suggestionLists?.activityGroup || []}
-            onCreateGame={handleCreateScheduleGame}
-            onOpenGame={(game) => { setGameCard(null); setGamePlanTab('overview'); setParent({ ...game, kind: 'gamePlan' }) }}
-            onWorkspaceUpdated={() => api.workspace().then(onWorkspaceUpdated)}
-            practiceId={practice?.source === 'schedule' ? practice.id : null}
-            requestLeave={requestLeave}
-            practiceBreadcrumbSettingsTarget={practice && !designer && !slideshow && !cardPlaybook ? breadcrumbSettingsTarget : null}
-            onOpenPractice={(event) => setPractice({ id: event.id, name: event.name, source: 'schedule' })}
-            onOpenBoardBus={(event) => requestLeave(() => setBoardBus({ id: event.id, name: event.name }), 'Open Board Bus')}
-            onClosePractice={() => setPractice(null)}
+            scoutingTendencies={workspace.scoutingTendencies || {}}
+            gamePlanUnit={gamePlanUnit}
+            gamePlanTab={gamePlanTab}
+            showFreePlanUpgrade={workspace.subscription.kind === 'free'}
+            upgradeBannerArea="gamePlan"
+            onFreePlanUpgrade={() => setAccountDialog('billing')}
+            breadcrumbSettingsTarget={breadcrumbSettingsTarget}
+            openSettingsOnMount={parentSettingsRequestId === parent.id}
+            onSettingsClosed={() => setParentSettingsRequestId(null)}
+            onParentUpdated={(updated) =>
+              setParent((current) => ({ ...current, ...updated, kind: 'gamePlan' }))
+            }
+            readOnly={!writable}
+            timezone={authUser.preferences?.timezone}
             onGuardChange={onGuardChange}
+            updateParent={api.updateGamePlan}
+            api={viewApi}
+            title="Scout Plays"
+            rowIcon={ScanSearch}
+            rowType="Scout Play"
+            fetchRows={fetchScoutPlays}
+            onReorder={(ids) => api.reorderScoutPlays(parent.id, ids)}
+            onNew={
+              writable
+                ? (unit, tab, scoutingTemplate, tendencies) =>
+                    setNewDialog({
+                      target: 'scoutPlay',
+                      parentId: parent.id,
+                      unit,
+                      scoutingReport: tab === 'scoutingReports',
+                      scoutingTemplate,
+                      scoutingTendencies: tendencies,
+                    })
+                : undefined
+            }
+            newLabel="Add Play"
+            onOpenPlay={(row) =>
+              requestLeave(
+                () => openDesignerForRow('scoutPlay', parent.id, row),
+                'Open scouting play',
+              )
+            }
+            onPrintAll={() => handlePrintCollection('gamePlan', parent)}
+            rowActions={playRowActions('scoutPlay', parent.id)}
+            reloadToken={scoutPlaysReloadToken + playbooksReloadToken + cacheVersion}
+            onAddGameCardItem={
+              writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks)
+                ? (card, practices, practiceEventId) =>
+                    setNewDialog({ target: 'gameCardItem', card, practices, practiceEventId })
+                : undefined
+            }
+            onOpenGameCardItem={handleOpenGameCardItem}
+            onSlideshow={(card, item) => handleOpenGameCardItem(card, item, true)}
+            onDuplicateGameCardItem={(item) =>
+              setDuplicateRequest({ onDuplicate: (name) => duplicateGameCardItem(item, name) })
+            }
+            onDeleteGameCardItem={handleDeleteGameCardItem}
+            canAddGameCardItem={
+              writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks)
+            }
+            canDuplicateGameCardItem={
+              writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks)
+            }
+            canDeleteGameCardItem={workspace.capabilities.delete}
+            practiceId={practice?.source === 'game' ? practice.id : null}
+            requestLeave={requestLeave}
+            practiceBreadcrumbSettingsTarget={
+              practice && !designer && !slideshow && !cardPlaybook ? breadcrumbSettingsTarget : null
+            }
+            onOpenPractice={(event) =>
+              setPractice({ id: event.id, name: event.name, source: 'game' })
+            }
             onPracticeLoaded={handlePracticeLoaded}
             onCreateScoutPlay={handleCreatePracticeScoutPlay}
             onOpenScoutPlay={handleOpenPracticeScoutPlay}
-            onOpenScript={handleOpenSchedulePracticeScript}
-            onCreatePracticeScript={writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks) ? handleCreateSchedulePracticeScript : undefined}
             onPrintPracticeAttachments={handlePrintPracticeAttachments}
             practiceSheetRevisionToken={practiceSheetRevisionToken}
           />
-        </>
-      )}
-
-      {view === 'playbooks' && (
-        <>
-          {showFreePlanUpgrade && <FreePlanUpgradeBanner onUpgrade={() => setAccountDialog('billing')} area="playbooks" />}
-          <DataGrid
-            key="playbooks"
-            reloadToken={playbooksReloadToken + cacheVersion}
-            busy={statusSaving}
-            title="Playbooks"
-            openHintKey="playbooks"
-            columns={timezoneColumns(PLAYBOOK_GRID_COLUMNS, authUser.preferences?.timezone)}
-            rowIcon={BookOpen}
-            getRowIcon={(row) => isInstallRecord(row) ? BookOpenCheck : BookOpen}
-            rowType="Playbook"
-            getRowType={(row) => isInstallRecord(row) ? 'Install' : 'Playbook'}
-            categoryOptions={COLLECTION_CATEGORIES}
-            filterRows={(row) => (!row.gameCardId || isInstallRecord(row)) && (
-              playbookTypeFilter === 'all'
-              || (playbookTypeFilter === 'install' ? isInstallRecord(row) : !row.gameCardId)
-            )}
-            statusFilter
-            fetchRows={fetchPlaybooks}
-            onNew={writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks) ? () => setShowNewPlaybookDialog(true) : undefined}
-            newLabel="New Playbook"
-            newIcon={BookOpen}
-            newIconPlus
-            onSecondaryNew={writable ? () => setShowNewInstallDialog(true) : undefined}
-            secondaryNewLabel="New Install"
-            secondaryNewIcon={BookOpenCheck}
-            secondaryNewIconPlus
-            toolbarFilters={(
-              <div className="schedule-view-switch playbooks-type-filter" role="group" aria-label="Filter by type">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'playbook', label: 'Playbooks' },
-                  { id: 'install', label: 'Installs' },
-                ].map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={playbookTypeFilter === option.id}
-                    onClick={() => setPlaybookTypeFilter(option.id)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            rowActions={collectionRowActions('playbook')}
-            onRowDoubleClick={(row) => { setGameCard(null); setParent({ ...row, kind: 'playbook' }) }}
-          />
-        </>
-      )}
-
         </BreadcrumbView>
       )}
-      {accountDialog && <AccountViews
-        key={accountDialog}
-        view={accountDialog}
-        user={authUser}
-        workspace={workspace}
-        api={api}
-        onUserUpdated={onUserUpdated}
-        onWorkspaceUpdated={onWorkspaceUpdated}
-        onGuardChange={onGuardChange}
-        onDismiss={() => requestLeave(() => setAccountDialog(null), `Close ${accountDialog}`)}
-        onSaved={() => setAccountDialog(null)}
-      />}
+      {!restoring && boardBus && (
+        <BreadcrumbView active={!parent && !designer && !slideshow}>
+          <BoardBusView
+            key={boardBus.id}
+            api={api}
+            eventId={boardBus.id}
+            workspaceKind={workspace.kind}
+            canEdit={writable}
+            breadcrumbSettingsTarget={breadcrumbSettingsTarget}
+            onEventLoaded={handleBoardBusLoaded}
+            onGuardChange={onGuardChange}
+            requestLeave={requestLeave}
+            locationSuggestions={workspace.suggestionLists?.location || []}
+          />
+        </BreadcrumbView>
+      )}
+      {!restoring && (
+        <BreadcrumbView active={!boardBus && !parent && !cardPlaybook && !designer && !slideshow}>
+          {view === 'teamSchedule' && (
+            <>
+              {showFreePlanUpgrade && (
+                <FreePlanUpgradeBanner
+                  onUpgrade={() => setAccountDialog('billing')}
+                  area="teamSchedule"
+                />
+              )}
+              <TeamSchedule
+                key="teamSchedule"
+                api={viewApi}
+                displayMode={scheduleDisplayMode}
+                onDisplayModeChange={setScheduleDisplayMode}
+                canEdit={writable}
+                canDelete={workspace.capabilities.delete}
+                canCreateGame={
+                  writable && hasQuotaCapacity(workspace.usage.gamePlans, workspace.limits.gamePlans)
+                }
+                locationSuggestions={workspace.suggestionLists?.location || []}
+                periodSuggestions={workspace.suggestionLists?.period || []}
+                activityGroupSuggestions={workspace.suggestionLists?.activityGroup || []}
+                onCreateGame={handleCreateScheduleGame}
+                onOpenGame={(game) => {
+                  setGameCard(null)
+                  setGamePlanTab('overview')
+                  setParent({ ...game, kind: 'gamePlan' })
+                }}
+                onWorkspaceUpdated={() => api.workspace().then(onWorkspaceUpdated)}
+                practiceId={practice?.source === 'schedule' ? practice.id : null}
+                requestLeave={requestLeave}
+                practiceBreadcrumbSettingsTarget={
+                  practice && !designer && !slideshow && !cardPlaybook
+                    ? breadcrumbSettingsTarget
+                    : null
+                }
+                onOpenPractice={(event) =>
+                  setPractice({ id: event.id, name: event.name, source: 'schedule' })
+                }
+                onOpenBoardBus={(event) =>
+                  requestLeave(
+                    () => setBoardBus({ id: event.id, name: event.name }),
+                    'Open Board Bus',
+                  )
+                }
+                onClosePractice={() => setPractice(null)}
+                onGuardChange={onGuardChange}
+                onPracticeLoaded={handlePracticeLoaded}
+                onCreateScoutPlay={handleCreatePracticeScoutPlay}
+                onOpenScoutPlay={handleOpenPracticeScoutPlay}
+                onOpenScript={handleOpenSchedulePracticeScript}
+                onCreatePracticeScript={
+                  writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks)
+                    ? handleCreateSchedulePracticeScript
+                    : undefined
+                }
+                onPrintPracticeAttachments={handlePrintPracticeAttachments}
+                practiceSheetRevisionToken={practiceSheetRevisionToken}
+              />
+            </>
+          )}
+
+          {view === 'playbooks' && (
+            <>
+              {showFreePlanUpgrade && (
+                <FreePlanUpgradeBanner
+                  onUpgrade={() => setAccountDialog('billing')}
+                  area="playbooks"
+                />
+              )}
+              <DataGrid
+                key="playbooks"
+                reloadToken={playbooksReloadToken + cacheVersion}
+                busy={statusSaving}
+                title="Playbooks"
+                openHintKey="playbooks"
+                columns={timezoneColumns(PLAYBOOK_GRID_COLUMNS, authUser.preferences?.timezone)}
+                rowIcon={BookOpen}
+                getRowIcon={(row) => (isInstallRecord(row) ? BookOpenCheck : BookOpen)}
+                rowType="Playbook"
+                getRowType={(row) => (isInstallRecord(row) ? 'Install' : 'Playbook')}
+                categoryOptions={COLLECTION_CATEGORIES}
+                filterRows={(row) =>
+                  (!row.gameCardId || isInstallRecord(row)) &&
+                  (playbookTypeFilter === 'all' ||
+                    (playbookTypeFilter === 'install' ? isInstallRecord(row) : !row.gameCardId))
+                }
+                statusFilter
+                fetchRows={fetchPlaybooks}
+                onNew={
+                  writable && hasQuotaCapacity(workspace.usage.playbooks, workspace.limits.playbooks)
+                    ? () => setShowNewPlaybookDialog(true)
+                    : undefined
+                }
+                newLabel="New Playbook"
+                newIcon={BookOpen}
+                newIconPlus
+                onSecondaryNew={writable ? () => setShowNewInstallDialog(true) : undefined}
+                secondaryNewLabel="New Install"
+                secondaryNewIcon={BookOpenCheck}
+                secondaryNewIconPlus
+                toolbarFilters={
+                  <div
+                    className="schedule-view-switch playbooks-type-filter"
+                    role="group"
+                    aria-label="Filter by type"
+                  >
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'playbook', label: 'Playbooks' },
+                      { id: 'install', label: 'Installs' },
+                    ].map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        aria-pressed={playbookTypeFilter === option.id}
+                        onClick={() => setPlaybookTypeFilter(option.id)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                }
+                rowActions={collectionRowActions('playbook')}
+                onRowDoubleClick={(row) => {
+                  setGameCard(null)
+                  setParent({ ...row, kind: 'playbook' })
+                }}
+              />
+            </>
+          )}
+        </BreadcrumbView>
+      )}
+      {accountDialog && (
+        <AccountViews
+          key={accountDialog}
+          view={accountDialog}
+          user={authUser}
+          workspace={workspace}
+          api={api}
+          onUserUpdated={onUserUpdated}
+          onWorkspaceUpdated={onWorkspaceUpdated}
+          onGuardChange={onGuardChange}
+          onDismiss={() => requestLeave(() => setAccountDialog(null), `Close ${accountDialog}`)}
+          onSaved={() => setAccountDialog(null)}
+        />
+      )}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
-      {administrationOpen && authUser.isProductOwner && <AdministrativeToolsDialog api={api} onDismiss={() => setAdministrationOpen(false)} />}
-      {duplicateRequest && <DuplicateItemDialog onCancel={() => setDuplicateRequest(null)} onDuplicate={duplicateRequest.onDuplicate} />}
-      {deleteConfirmation && <DeleteConfirmationDialog
-        message={deleteConfirmation.message}
-        onCancel={() => setDeleteConfirmation(null)}
-        onConfirm={deleteConfirmation.onConfirm}
-      />}
+      {administrationOpen && authUser.isProductOwner && (
+        <AdministrativeToolsDialog api={api} onDismiss={() => setAdministrationOpen(false)} />
+      )}
+      {duplicateRequest && (
+        <DuplicateItemDialog
+          onCancel={() => setDuplicateRequest(null)}
+          onDuplicate={duplicateRequest.onDuplicate}
+        />
+      )}
+      {deleteConfirmation && (
+        <DeleteConfirmationDialog
+          message={deleteConfirmation.message}
+          onCancel={() => setDeleteConfirmation(null)}
+          onConfirm={deleteConfirmation.onConfirm}
+        />
+      )}
     </BreadcrumbCacheContext>
   )
 }
@@ -2893,27 +4043,126 @@ function AppContent() {
   }
 
   return <>
-    {signedOut ? <StartupPage development={isDevelopmentAuth} cloudAuth={isEntraAuth} invitation={Boolean(inviteToken)} onSignIn={handleSignIn} busy={signingIn} /> : inviteToken && user ? <><AppBar user={null} /><TeamInvitationDialog key={inviteToken} api={api} token={inviteToken} user={user} saving={savingLeave} onAccept={acceptInvite} onCancel={cancelInvite} onRequestCode={requestInviteCode} /></> : isEntraAuth && user && !user.workspaces?.length ? <><AppBar user={null} /><main className="auth-state"><h1>Blitzboard Early Access is invite-only</h1><p>Ask a Team Owner for an invitation to join a workspace.</p><button type="button" className="dialog-cancel" onClick={handleSignOut}><LogOut size={16} aria-hidden="true" />Sign Out</button></main></> : entry && user ? <WorkspaceApp key={entry.workspace.id} authUser={user} workspace={entry.workspace} api={entry.api}
-      onWorkspaceChange={(id) => { if (id !== entry.workspace.id) requestLeave(() => loadWorkspace(id), 'Switch subscription') }}
-      onUserUpdated={setUser} onWorkspaceUpdated={updateWorkspace} onGuardChange={(value) => { guard.current = value }}
-      onSignOut={handleSignOut}
-      requestLeave={requestLeave} busy={loading || mutations > 0 || savingLeave} switchingSubscription={loading} />
-      : <><AppBar user={null} /><main className="auth-state">{error ? <h1>Unable to sign in</h1> : <LoadingIndicator label="Signing in..." />}</main></>}
-    <ErrorDialog error={error} message="We couldn't access your account or subscription. Please try again." />
-    {leave && <div className="dialog-overlay leave-confirmation-overlay"><section className="dialog-panel" role="dialog" aria-modal="true" aria-labelledby="leave-title">
-      <h2 id="leave-title"><Save size={22} aria-hidden="true" />{leave.title}</h2>
-      <DialogCloseButton onClick={() => setLeave(null)} disabled={savingLeave} />
-      <p>Save your changes before leaving?</p>
-      <div className="dialog-actions">
-        <button type="button" className="dialog-cancel secondary-button" disabled={savingLeave} autoFocus onClick={() => setLeave(null)}>Cancel</button>
-        <button type="button" className="dialog-cancel secondary-button" disabled={savingLeave} onClick={() => { setLeave(null); leave.action() }}>Discard</button>
-        <button type="button" className="dialog-create primary-button" disabled={savingLeave || !leave.canSave} onClick={saveAndLeave}><Save size={16} aria-hidden="true" />{savingLeave ? 'Saving...' : 'Save'}</button>
+    {signedOut ? (
+      <StartupPage
+        development={isDevelopmentAuth}
+        cloudAuth={isEntraAuth}
+        invitation={Boolean(inviteToken)}
+        onSignIn={handleSignIn}
+        busy={signingIn}
+      />
+    ) : inviteToken && user ? (
+      <>
+        <AppBar user={null} />
+        <TeamInvitationDialog
+          key={inviteToken}
+          api={api}
+          token={inviteToken}
+          user={user}
+          saving={savingLeave}
+          onAccept={acceptInvite}
+          onCancel={cancelInvite}
+          onRequestCode={requestInviteCode}
+        />
+      </>
+    ) : isEntraAuth && user && !user.workspaces?.length ? (
+      <>
+        <AppBar user={null} />
+        <main className="auth-state">
+          <h1>Blitzboard Early Access is invite-only</h1>
+          <p>Ask a Team Owner for an invitation to join a workspace.</p>
+          <button type="button" className="dialog-cancel" onClick={handleSignOut}>
+            <LogOut size={16} aria-hidden="true" />
+            Sign Out
+          </button>
+        </main>
+      </>
+    ) : entry && user ? (
+      <WorkspaceApp
+        key={entry.workspace.id}
+        authUser={user}
+        workspace={entry.workspace}
+        api={entry.api}
+        onWorkspaceChange={(id) => {
+          if (id !== entry.workspace.id)
+            requestLeave(() => loadWorkspace(id), 'Switch subscription')
+        }}
+        onUserUpdated={setUser}
+        onWorkspaceUpdated={updateWorkspace}
+        onGuardChange={(value) => {
+          guard.current = value
+        }}
+        onSignOut={handleSignOut}
+        requestLeave={requestLeave}
+        busy={loading || mutations > 0 || savingLeave}
+        switchingSubscription={loading}
+      />
+    ) : (
+      <>
+        <AppBar user={null} />
+        <main className="auth-state">
+          {error ? <h1>Unable to sign in</h1> : <LoadingIndicator label="Signing in..." />}
+        </main>
+      </>
+    )}
+    <ErrorDialog
+      error={error}
+      message="We couldn't access your account or subscription. Please try again."
+    />
+    {leave && (
+      <div className="dialog-overlay leave-confirmation-overlay">
+        <section
+          className="dialog-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-title"
+        >
+          <h2 id="leave-title">
+            <Save size={22} aria-hidden="true" />
+            {leave.title}
+          </h2>
+          <DialogCloseButton onClick={() => setLeave(null)} disabled={savingLeave} />
+          <p>Save your changes before leaving?</p>
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="dialog-cancel secondary-button"
+              disabled={savingLeave}
+              autoFocus
+              onClick={() => setLeave(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="dialog-cancel secondary-button"
+              disabled={savingLeave}
+              onClick={() => {
+                setLeave(null)
+                leave.action()
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="dialog-create primary-button"
+              disabled={savingLeave || !leave.canSave}
+              onClick={saveAndLeave}
+            >
+              <Save size={16} aria-hidden="true" />
+              {savingLeave ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </section>
       </div>
-    </section></div>}
+    )}
   </>
 }
 
 /** Mount the application inside the shared error-dialog provider. */
 export default function App() {
-  return <ErrorDialogProvider><AppContent /></ErrorDialogProvider>
+  return <ErrorDialogProvider>
+    <AppContent />
+  </ErrorDialogProvider>
 }

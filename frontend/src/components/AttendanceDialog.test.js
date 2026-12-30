@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +15,12 @@ test('attendance highlights the next unmarked player in the selected order', asy
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.MutationObserver = dom.window.MutationObserver
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   dom.window.HTMLElement.prototype.checkVisibility = () => true
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = await import('react-dom/client')
@@ -21,7 +31,9 @@ test('attendance highlights the next unmarked player in the selected order', asy
     { id: 'baker', first_name: 'Blair', last_name: 'Baker', jersey_number: '2' },
     { id: 'clark', first_name: 'Casey', last_name: 'Clark', jersey_number: '1' },
   ]
+  /** Read the names currently highlighted as next to mark. */
   const highlighted = () => [...document.querySelectorAll('strong.practice-attendance-name')].map((element) => element.textContent)
+  /** Set a player's attendance status through the dialog. */
   const mark = async (name, status) => act(async () => document.querySelector(`[aria-label="Attendance for ${name}"] [data-status="${status}"]`).click())
   try {
     const { AttendanceDialog } = await server.ssrLoadModule('/src/components/AttendanceDialog.jsx')

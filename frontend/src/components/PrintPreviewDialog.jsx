@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer } from 'lucide-react'
@@ -182,8 +187,13 @@ export function PrintPreviewDialog({
       <div className="print-overlay" role="dialog" aria-modal="true" aria-label="Print preview">
         <div className="print-dialog">
           <div className="print-dialog-chrome print-dialog-header">
-            <h2><Printer size={20} aria-hidden="true" />Print Preview</h2>
-            <span className="print-dialog-subject">{collection ? collection.name : items[0]?.name}</span>
+            <h2>
+              <Printer size={20} aria-hidden="true" />
+              Print Preview
+            </h2>
+            <span className="print-dialog-subject">
+              {collection ? collection.name : items[0]?.name}
+            </span>
             <DialogCloseButton onClick={onClose} />
           </div>
           <div className="print-dialog-body">
@@ -232,29 +242,49 @@ export function PrintPreviewDialog({
               )}
               {collection && (
                 <label className="dialog-field dialog-checkbox">
-                  <input type="checkbox" checked={titlePage} onChange={(event) => setTitlePage(event.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={titlePage}
+                    onChange={(event) => setTitlePage(event.target.checked)}
+                  />
                   <span>Print a title page</span>
                 </label>
               )}
               {collection?.kind === 'playbook' && (
                 <label className="dialog-field dialog-checkbox">
-                  <input type="checkbox" checked={includeGroupings} onChange={(event) => setIncludeGroupings(event.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={includeGroupings}
+                    onChange={(event) => setIncludeGroupings(event.target.checked)}
+                  />
                   <span>Include groupings</span>
                 </label>
               )}
               <label className="dialog-field dialog-checkbox">
-                <input type="checkbox" checked={showTitle} onChange={(event) => setShowTitle(event.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={showTitle}
+                  onChange={(event) => setShowTitle(event.target.checked)}
+                />
                 <span>{items.length > 1 ? 'Include play names' : 'Include play name'}</span>
               </label>
               {hasAssignments && (
                 <label className="dialog-field dialog-checkbox">
-                  <input type="checkbox" checked={includeAssignments} onChange={(event) => setIncludeAssignments(event.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={includeAssignments}
+                    onChange={(event) => setIncludeAssignments(event.target.checked)}
+                  />
                   <span>Include Assignments</span>
                 </label>
               )}
               {hasTendencies && (
                 <label className="dialog-field dialog-checkbox">
-                  <input type="checkbox" checked={includeTendencies} onChange={(event) => setIncludeTendencies(event.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={includeTendencies}
+                    onChange={(event) => setIncludeTendencies(event.target.checked)}
+                  />
                   <span>Include Tendencies</span>
                 </label>
               )}
@@ -267,12 +297,20 @@ export function PrintPreviewDialog({
                     'title-page',
                     <div className="print-title-page">
                       <div className="print-title-main">
-                        {collection.kind === 'playbook' && teamLogoUrl && <img className="print-title-logo" src={teamLogoUrl} alt={`${collection.name} logo`} />}
+                        {collection.kind === 'playbook' && teamLogoUrl && (
+                          <img
+                            className="print-title-logo"
+                            src={teamLogoUrl}
+                            alt={`${collection.name} logo`}
+                          />
+                        )}
                         <h1>{collection.name}</h1>
                         <p className="print-title-meta">
                           {[collection.category, collection.year].filter(Boolean).join(' \u00b7 ')}
                         </p>
-                        {collection.opponent && <p className="print-title-meta">vs {collection.opponent}</p>}
+                        {collection.opponent && (
+                          <p className="print-title-meta">vs {collection.opponent}</p>
+                        )}
                       </div>
                       <div className="print-title-brand">
                         <img src="/blitzboard-mark.svg" alt="" aria-hidden="true" />
@@ -290,60 +328,99 @@ export function PrintPreviewDialog({
                           {showTitle && <h1 className="print-sheet-title">{page.play.name}</h1>}
                           <table className="print-assignments-table">
                             <caption>Player Assignments</caption>
-                            <thead><tr><th scope="col">Position</th><th scope="col">Assignment</th></tr></thead>
-                            <tbody>{page.rows.map((row) => (
-                              <tr key={row.id}>
-                                <th scope="row">{row.label}{row.continued && <span className="print-assignment-continued"> (cont.)</span>}</th>
-                                <td>{row.text}</td>
+                            <thead>
+                              <tr>
+                                <th scope="col">Position</th>
+                                <th scope="col">Assignment</th>
                               </tr>
-                            ))}</tbody>
+                            </thead>
+                            <tbody>
+                              {page.rows.map((row) => (
+                                <tr key={row.id}>
+                                  <th scope="row">
+                                    {row.label}
+                                    {row.continued && (
+                                      <span className="print-assignment-continued"> (cont.)</span>
+                                    )}
+                                  </th>
+                                  <td>{row.text}</td>
+                                </tr>
+                              ))}
+                            </tbody>
                           </table>
                         </div>,
                       )
                     : page.type === 'tendencies'
-                    ? renderPage(
-                        `tendencies-${index}`,
-                        <div className="print-assignments">
-                          {showTitle && <h1 className="print-sheet-title">{page.play.name}</h1>}
-                          <table className="print-assignments-table print-tendencies-table">
-                            <caption>Scouting Tendencies</caption>
-                            <thead><tr><th scope="col">Tendency</th><th scope="col">Notes</th></tr></thead>
-                            <tbody>{page.rows.map((row, rowIndex) => (
-                              <tr key={row.id || rowIndex}>
-                                <th scope="row">{row.tendency}</th>
-                                <td>{row.notes || ''}</td>
-                              </tr>
-                            ))}</tbody>
-                          </table>
-                        </div>,
-                      )
-                    : page.type === 'grouping'
-                    ? renderPage(
-                        `grouping-${page.grouping.id}`,
-                        <div className="print-grouping-page">
-                          <span className="print-grouping-label">Play Grouping</span>
-                          <h1>{page.grouping.name}</h1>
-                          <p>{page.playCount} {page.playCount === 1 ? 'play' : 'plays'}</p>
-                          {page.plays.length > 0 && <ul className="print-grouping-plays">
-                            {page.plays.map((item) => <li key={item.id || item.name}>{item.name}</li>)}
-                          </ul>}
-                        </div>,
-                      )
-                    : renderPage(
-                        `plays-${index}`,
-                        <div className={`print-grid per-page-${perPage}`} style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
-                          {page.plays.map((item) => (
-                            <div key={item.id || item.name} className="print-cell" style={{ '--print-field-height': `${printFieldHeight(sheet, orientation, perPage, showTitle, item)}px` }}>
-                              {showTitle && <h1 className="print-sheet-title">{item.name}</h1>}
-                              <PlayFieldView
-                                play={{ ...item, perspective: item.perspective || defaultPlayPerspective(collection?.category) }}
-                                className="print-field"
-                                drawingSizeScale={drawingSizeScale}
-                              />
-                            </div>
-                          ))}
-                        </div>,
-                      ),
+                      ? renderPage(
+                          `tendencies-${index}`,
+                          <div className="print-assignments">
+                            {showTitle && <h1 className="print-sheet-title">{page.play.name}</h1>}
+                            <table className="print-assignments-table print-tendencies-table">
+                              <caption>Scouting Tendencies</caption>
+                              <thead>
+                                <tr>
+                                  <th scope="col">Tendency</th>
+                                  <th scope="col">Notes</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {page.rows.map((row, rowIndex) => (
+                                  <tr key={row.id || rowIndex}>
+                                    <th scope="row">{row.tendency}</th>
+                                    <td>{row.notes || ''}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>,
+                        )
+                      : page.type === 'grouping'
+                        ? renderPage(
+                            `grouping-${page.grouping.id}`,
+                            <div className="print-grouping-page">
+                              <span className="print-grouping-label">Play Grouping</span>
+                              <h1>{page.grouping.name}</h1>
+                              <p>
+                                {page.playCount} {page.playCount === 1 ? 'play' : 'plays'}
+                              </p>
+                              {page.plays.length > 0 && (
+                                <ul className="print-grouping-plays">
+                                  {page.plays.map((item) => (
+                                    <li key={item.id || item.name}>{item.name}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>,
+                          )
+                        : renderPage(
+                            `plays-${index}`,
+                            <div
+                              className={`print-grid per-page-${perPage}`}
+                              style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
+                            >
+                              {page.plays.map((item) => (
+                                <div
+                                  key={item.id || item.name}
+                                  className="print-cell"
+                                  style={{
+                                    '--print-field-height': `${printFieldHeight(sheet, orientation, perPage, showTitle, item)}px`,
+                                  }}
+                                >
+                                  {showTitle && <h1 className="print-sheet-title">{item.name}</h1>}
+                                  <PlayFieldView
+                                    play={{
+                                      ...item,
+                                      perspective:
+                                        item.perspective ||
+                                        defaultPlayPerspective(collection?.category),
+                                    }}
+                                    className="print-field"
+                                    drawingSizeScale={drawingSizeScale}
+                                  />
+                                </div>
+                              ))}
+                            </div>,
+                          ),
                 )}
               </div>
             </div>
@@ -352,7 +429,11 @@ export function PrintPreviewDialog({
             <button type="button" className="dialog-cancel secondary-button" onClick={onClose}>
               Close
             </button>
-            <button type="button" className="dialog-create primary-button" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="dialog-create primary-button"
+              onClick={() => window.print()}
+            >
               Print
             </button>
           </div>

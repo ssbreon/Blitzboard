@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 export const DEFAULT_PRACTICE_PERIOD_COUNT = 10
 
 export const createEmptyPracticeActivity = () => ({ id: crypto.randomUUID(), name: '', group: 'Team', coach: '' })

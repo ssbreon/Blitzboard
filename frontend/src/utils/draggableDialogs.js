@@ -29,6 +29,7 @@ function movePanel(panel, startRect, startOffset, dx, dy) {
   setOffset(panel, startOffset.x + left - startRect.left, startOffset.y + top - startRect.top)
 }
 
+/** Begin dragging a dialog when its header is pressed. */
 function handlePointerDown(event) {
   if (event.button !== 0) return
   const handle = event.target.closest(HANDLE_SELECTOR)
@@ -43,11 +44,13 @@ function handlePointerDown(event) {
   const startOffset = getOffset(panel)
   let moved = false
 
+  /** Move the panel relative to the initial pointer position. */
   function onMove(moveEvent) {
     moved = true
     movePanel(panel, startRect, startOffset, moveEvent.clientX - startX, moveEvent.clientY - startY)
   }
 
+  /** End the drag and suppress the resulting overlay click. */
   function onUp() {
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
@@ -67,6 +70,7 @@ function handlePointerDown(event) {
   window.addEventListener('pointercancel', onUp)
 }
 
+/** Keep previously moved dialogs within the resized viewport. */
 function handleResize() {
   document.querySelectorAll('.dialog-panel[data-drag-x], .schedule-dialog[data-drag-x]').forEach((panel) => {
     movePanel(panel, panel.getBoundingClientRect(), getOffset(panel), 0, 0)

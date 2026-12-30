@@ -16,6 +16,7 @@ test('startup welcome, local identities, session restoration and production isol
   const original = { localStorage: globalThis.localStorage, sessionStorage: globalThis.sessionStorage, fetch: globalThis.fetch, location: globalThis.location }
   const localValues = new Map()
   const sessionValues = new Map()
+  /** Create an in-memory storage implementation for startup tests. */
   const storage = (values) => ({
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, String(value)),
@@ -23,6 +24,7 @@ test('startup welcome, local identities, session restoration and production isol
   })
   globalThis.localStorage = storage(localValues)
   globalThis.sessionStorage = storage(sessionValues)
+  /** Create a Vite server with the requested authentication settings. */
   const createTestServer = (development, signInUrl = '') => createServer({
     root,
     define: {
@@ -198,7 +200,12 @@ test('site data reset clears accessible storage and reports blocked databases', 
     localStorage: { clear: () => cleared.push('local') },
     sessionStorage: { clear: () => cleared.push('session') },
     location: { pathname: '/team/invite', hostname: 'app.example.com' },
-    document: { get cookie() { return 'one=1; two=2' }, set cookie(value) { cookies.push(value) } },
+    document: {
+      /** Return the cookies visible to the reset operation. */
+      get cookie() { return 'one=1; two=2' },
+      /** Record each cookie-clearing assignment. */
+      set cookie(value) { cookies.push(value) },
+    },
     caches: { keys: async () => ['assets'], delete: async (key) => { cleared.push(key); return true } },
     navigator: { serviceWorker: { getRegistrations: async () => [{ unregister: async () => { cleared.push('worker'); return true } }] } },
     indexedDB: {

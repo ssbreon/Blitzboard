@@ -27,6 +27,7 @@ const CATEGORY_COLORS = {
   Other: { hue: 220, saturation: '8%' },
 }
 
+/** Resolve the badge color tokens for a category. */
 export function getCategoryBadgeStyle(category) {
   // Game subcategories share the Game color; unknown labels use the neutral play color.
   const color = CATEGORY_COLORS[category] || (

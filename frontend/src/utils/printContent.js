@@ -22,6 +22,7 @@ export function scoutingTendenciesForPrint(item) {
 
 /** Determine which optional assignment and tendency sections have content. */
 export function printContentOptions(items, collection) {
+  /** Resolve the category used to select assignment players. */
   const assignmentsCategory = (item) => item.parentCategory || item.unit || collection?.category
   return {
     hasAssignments: items.some((item) => (
@@ -37,6 +38,7 @@ export function printContentOptions(items, collection) {
 
 /** Append requested assignment and tendency pages after each play page. */
 export function appendPrintContentPages(pages, collection, { includeAssignments, includeTendencies, sheet }) {
+  /** Resolve the category used to select assignment players. */
   const assignmentsCategory = (item) => item.parentCategory || item.unit || collection?.category
   return pages.flatMap((page) => {
     if (page.type !== 'plays') return [page]

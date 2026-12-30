@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useState } from 'react'
 import { X } from 'lucide-react'
 
@@ -57,26 +62,71 @@ export function FreePlanUpgradeBanner({ onUpgrade, area = 'unknown' }) {
 
   return <aside className="free-plan-upgrade" aria-label="Free plan upgrade">
     <div className="free-plan-upgrade-heading">
-      <button type="button" className="free-plan-upgrade-close" aria-label="Hide upgrade banner" title="Hide upgrade banner" onClick={dismissBanner}><X size={16} aria-hidden="true" /></button>
+      <button
+        type="button"
+        className="free-plan-upgrade-close"
+        aria-label="Hide upgrade banner"
+        title="Hide upgrade banner"
+        onClick={dismissBanner}
+      >
+        <X size={16} aria-hidden="true" />
+      </button>
       <p>FREE PLAN</p>
       <h2>You're currently using Blitzboard Free.</h2>
       <p className="free-plan-upgrade-ad-note">This ad is shown because you're on the Free plan.</p>
     </div>
     <div className="free-plan-upgrade-comparison">
-      <section className="free-plan-upgrade-tier free-plan-upgrade-current" aria-labelledby="free-plan-current-limits">
+      <section
+        className="free-plan-upgrade-tier free-plan-upgrade-current"
+        aria-labelledby="free-plan-current-limits"
+      >
         <h3 id="free-plan-current-limits">Current usage limits</h3>
-        <ul>{CURRENT_LIMITS.map((limit) => <li key={limit}>{limit}</li>)}</ul>
+        <ul>
+          {CURRENT_LIMITS.map((limit) => (
+            <li key={limit}>{limit}</li>
+          ))}
+        </ul>
       </section>
-      <section className="free-plan-upgrade-tier free-plan-upgrade-individual" aria-labelledby="free-plan-individual-limits">
-        <h3 id="free-plan-individual-limits">Upgrade to Individual <span>$9.99/mo</span></h3>
-        <ul>{INDIVIDUAL_LIMITS.map((limit) => <li key={limit}>{limit}</li>)}</ul>
-        <button type="button" className="free-plan-upgrade-card-action" aria-label="Upgrade to Individual" onClick={onUpgrade} />
+      <section
+        className="free-plan-upgrade-tier free-plan-upgrade-individual"
+        aria-labelledby="free-plan-individual-limits"
+      >
+        <h3 id="free-plan-individual-limits">
+          Upgrade to Individual <span>$9.99/mo</span>
+        </h3>
+        <ul>
+          {INDIVIDUAL_LIMITS.map((limit) => (
+            <li key={limit}>{limit}</li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          className="free-plan-upgrade-card-action"
+          aria-label="Upgrade to Individual"
+          onClick={onUpgrade}
+        />
       </section>
-      <section className="free-plan-upgrade-tier free-plan-upgrade-team" aria-labelledby="free-plan-team-limits">
-        <h3 id="free-plan-team-limits">Upgrade to Team <span>$29.99/mo</span></h3>
-        <ul>{TEAM_LIMITS.map((limit) => <li key={limit}>{limit}</li>)}</ul>
-        <p className="free-plan-team-note">* Subject to maximum supported database storage capacity.</p>
-        <button type="button" className="free-plan-upgrade-card-action" aria-label="Upgrade to Team" onClick={onUpgrade} />
+      <section
+        className="free-plan-upgrade-tier free-plan-upgrade-team"
+        aria-labelledby="free-plan-team-limits"
+      >
+        <h3 id="free-plan-team-limits">
+          Upgrade to Team <span>$29.99/mo</span>
+        </h3>
+        <ul>
+          {TEAM_LIMITS.map((limit) => (
+            <li key={limit}>{limit}</li>
+          ))}
+        </ul>
+        <p className="free-plan-team-note">
+          * Subject to maximum supported database storage capacity.
+        </p>
+        <button
+          type="button"
+          className="free-plan-upgrade-card-action"
+          aria-label="Upgrade to Team"
+          onClick={onUpgrade}
+        />
       </section>
     </div>
   </aside>

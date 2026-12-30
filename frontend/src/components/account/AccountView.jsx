@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { BillingView } from './BillingView'
 import { ProfileView } from './ProfileView'
 import { SettingsView } from './SettingsView'

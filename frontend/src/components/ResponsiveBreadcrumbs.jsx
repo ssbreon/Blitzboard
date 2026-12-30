@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { Children, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Ellipsis } from 'lucide-react'
 
@@ -100,15 +105,30 @@ export function ResponsiveBreadcrumbs({ children }) {
   }, [open])
 
   return (
-    <nav className="breadcrumb-bar" aria-label="Breadcrumb" ref={barRef}
+    <nav
+      className="breadcrumb-bar"
+      aria-label="Breadcrumb"
+      ref={barRef}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) { event.preventDefault(); closeMenu() }
-      }}>
+        if (event.key === 'Escape' && open) {
+          event.preventDefault()
+          closeMenu()
+        }
+      }}
+    >
       <ol ref={tabsRef}>
         {items.slice(0, count)}
-        <li className={`breadcrumb-overflow${hasOverflow ? '' : ' breadcrumb-overflow-measure'}`} ref={overflowRef}>
-          <button type="button" ref={triggerRef} aria-label="More breadcrumbs" title="More breadcrumbs"
-            aria-expanded={open} aria-controls={menuId}
+        <li
+          className={`breadcrumb-overflow${hasOverflow ? '' : ' breadcrumb-overflow-measure'}`}
+          ref={overflowRef}
+        >
+          <button
+            type="button"
+            ref={triggerRef}
+            aria-label="More breadcrumbs"
+            title="More breadcrumbs"
+            aria-expanded={open}
+            aria-controls={menuId}
             onClick={() => setOpen(!open)}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -116,13 +136,21 @@ export function ResponsiveBreadcrumbs({ children }) {
                 if (!open) setOpen(true)
                 else focusItem(event.key === 'ArrowUp')
               }
-            }}><Ellipsis size={20} aria-hidden="true" /></button>
+            }}
+          >
+            <Ellipsis size={20} aria-hidden="true" />
+          </button>
         </li>
       </ol>
-      <ol id={menuId} ref={menuRef} aria-label="More breadcrumbs"
+      <ol
+        id={menuId}
+        ref={menuRef}
+        aria-label="More breadcrumbs"
         className={`breadcrumb-overflow-menu${open && hasOverflow ? ' is-open' : ''}`}
         inert={!open || !hasOverflow}
-        onBlur={(event) => { if (!barRef.current.contains(event.relatedTarget)) setOpen(false) }}
+        onBlur={(event) => {
+          if (!barRef.current.contains(event.relatedTarget)) setOpen(false)
+        }}
         onKeyDown={(event) => {
           const controls = [...menuRef.current.querySelectorAll('button:not(:disabled)')]
           const index = controls.indexOf(document.activeElement)
@@ -131,8 +159,12 @@ export function ResponsiveBreadcrumbs({ children }) {
           if (event.key === 'ArrowUp') next = (index - 1 + controls.length) % controls.length
           if (event.key === 'Home') next = 0
           if (event.key === 'End') next = controls.length - 1
-          if (next !== undefined) { event.preventDefault(); controls[next]?.focus() }
-        }}>
+          if (next !== undefined) {
+            event.preventDefault()
+            controls[next]?.focus()
+          }
+        }}
+      >
         {items.slice(count)}
       </ol>
     </nav>

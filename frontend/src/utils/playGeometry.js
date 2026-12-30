@@ -86,6 +86,7 @@ export function defaultPlayPerspective(category) {
     : PLAY_PERSPECTIVES[0]
 }
 
+/** Convert a field percentage to the selected screen perspective. */
 function screenFieldPercent(percent, perspective) {
   return perspective === PLAY_PERSPECTIVES[0] ? 100 - percent : percent
 }
@@ -166,6 +167,7 @@ export function fieldWindowForPlay(play = {}, perspective = DEFAULT_PLAY_PERSPEC
   return buildFieldWindow(top, bottom, los, perspective)
 }
 
+/** Select the normal or deep-backfield window for a scrimmage play. */
 function scrimmageWindow(play, perspective) {
   return DEEP_BACKFIELD_CATEGORIES.has(play.category)
     ? fieldWindowForZone(play.fieldZone, perspective, DEEP_BACKFIELD_WINDOW_YARDS)
@@ -394,6 +396,7 @@ export function removeDrawingDependents(drawings, rootIds) {
   ]))
 }
 
+/** Convert a motion path to a fixed-size zigzag in field coordinates. */
 export function motionPathPoints(points, fieldPxSize) {
   if (points.length < 2 || fieldPxSize.width <= 0 || fieldPxSize.height <= 0) return points
   const scaleX = fieldPxSize.width / 100
@@ -425,6 +428,7 @@ export function motionPathPoints(points, fieldPxSize) {
   return zigzagPoints.map((point) => ({ x: point.x / scaleX, y: point.y / scaleY }))
 }
 
+/** Calculate an ellipse that renders as a fixed-size circle on the field. */
 export function fixedSizeEllipse(point, fieldPxSize, radiusPx) {
   if (!point || fieldPxSize.width <= 0 || fieldPxSize.height <= 0) return null
   return {
@@ -477,6 +481,7 @@ export function arrowCapPoints(points, fieldPxSize, sizeScale = 1) {
   const backY = endPx.y - dirY * ARROW_LENGTH_PX * sizeScale
   const perpX = -dirY * (ARROW_WIDTH_PX * sizeScale / 2)
   const perpY = dirX * (ARROW_WIDTH_PX * sizeScale / 2)
+  /** Convert pixel coordinates to an SVG field-percentage point. */
   const toPercent = (px, py) => `${px / scaleX},${py / scaleY}`
   return [
     toPercent(endPx.x, endPx.y),
@@ -485,6 +490,7 @@ export function arrowCapPoints(points, fieldPxSize, sizeScale = 1) {
   ].join(' ')
 }
 
+/** Build the text styles for a field annotation. */
 export function textAnnotationStyle(annotation) {
   return {
     color: annotation.color,
@@ -497,6 +503,7 @@ export function textAnnotationStyle(annotation) {
 
 let measureCanvas = null
 
+/** Measure the widest annotation line using the field's font. */
 export function textAnnotationWidth(annotation, fieldElOrStyle) {
   if (!measureCanvas) measureCanvas = document.createElement('canvas')
   const context = measureCanvas.getContext('2d')
@@ -519,6 +526,7 @@ function lightenHexColor(hex, amount = 0.65) {
   const match = /^#([0-9a-f]{6})$/i.exec(hex || '')
   if (!match) return undefined
   const num = parseInt(match[1], 16)
+  /** Blend a single color channel toward white. */
   const mix = (channel) => Math.round(channel + (255 - channel) * amount)
   return `#${[num >> 16, num >> 8, num]
     .map((shifted) => mix(shifted & 0xff).toString(16).padStart(2, '0'))
@@ -536,6 +544,7 @@ function decorationColors(color) {
   }
 }
 
+/** Build marker position and color variables for the selected theme. */
 export function markerStyleVars(marker, themeId) {
   const color = marker.color
   const { decorationColor, lightColor } = decorationColors(color)

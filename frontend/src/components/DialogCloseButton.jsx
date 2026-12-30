@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { X } from 'lucide-react'
 
 /** Render the standard accessible close control used by application dialogs. */

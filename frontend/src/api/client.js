@@ -244,103 +244,174 @@ export function createApi(workspaceId, onMutationState, sharedCache) {
     breadcrumbCache: cache,
 
     // Account, administration, workspace, invitation, and billing endpoints.
+    /** Check API health. */
     health: () => request('/health'),
+    /** Fetch the signed-in user. */
     me: () => request('/me'),
+    /** List administrative subscriptions. */
     subscriptions: () => request('/admin/subscriptions'),
+    /** Change a member's role in an administered workspace. */
     updateAdminMemberRole: (workspaceId, userId, role) => request(
       `/admin/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
       { method: 'PATCH', body: JSON.stringify({ role }) },
     ),
+    /** Invite an early-access team owner. */
     inviteEarlyAccessTeam: (email) => request('/admin/invitations', { method: 'POST', body: JSON.stringify({ email }) }),
+    /** Resend an early-access invitation. */
     resendEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: '{}' }),
+    /** Revoke an early-access invitation. */
     revokeEarlyAccessInvitation: (id) => request(`/admin/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    /** Generate a manual early-access invitation link. */
     earlyAccessInvitationLink: (id) => request(`/admin/invitations/${encodeURIComponent(id)}/manual-link`, { method: 'POST', body: '{}' }),
+    /** Update the signed-in user's profile. */
     updateProfile: (payload) => request('/me', { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Update the signed-in user's preferences. */
     updatePreferences: (payload) => request('/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** List the user's workspaces. */
     workspaces: () => request('/workspaces'),
+    /** Fetch the current workspace. */
     workspace: () => request('/workspace'),
+    /** Update the current workspace. */
     updateWorkspace: (payload) => request('/workspace', { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Fetch the current workspace roster. */
     roster: () => request('/workspace/roster'),
+    /** Save the current workspace roster. */
     updateRoster: (payload) => request('/workspace/roster', { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Fetch the current workspace logo. */
     workspaceLogo: () => logoRequest('GET'),
+    /** Upload a workspace logo. */
     uploadWorkspaceLogo: (file) => logoRequest('POST', file),
+    /** Delete the workspace logo. */
     deleteWorkspaceLogo: () => logoRequest('DELETE'),
+    /** List workspace members. */
     members: () => request('/workspace/members'),
+    /** Transfer workspace ownership to a member. */
     transferOwnership: (userId) => request('/workspace/ownership/transfer', { method: 'POST', body: JSON.stringify({ userId }) }),
+    /** List workspace invitations. */
     invitations: () => request('/workspace/invitations'),
+    /** Fetch an invitation link. */
     invitationLink: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/link`),
+    /** Generate a manual invitation link. */
     manualInvitationLink: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/manual-link`, { method: 'POST', body: '{}' }),
+    /** Invite a workspace member. */
     invite: (payload) => request('/workspace/invitations', { method: 'POST', body: JSON.stringify(payload) }),
+    /** Revoke a workspace invitation. */
     revokeInvitation: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    /** Resend a workspace invitation. */
     resendInvitation: (id) => request(`/workspace/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: '{}' }),
+    /** Preview an invitation by token. */
     previewInvitation: (token) => request('/invitations/preview', { method: 'POST', body: JSON.stringify({ token }) }),
+    /** Request an invitation verification code. */
     requestInvitationCode: (token) => request('/invitations/verification', { method: 'POST', body: JSON.stringify({ token }) }),
+    /** Accept an invitation with its verification code. */
     acceptInvitation: (token, code) => request('/invitations/accept', { method: 'POST', body: JSON.stringify({ token, code }) }),
+    /** Change a workspace member's role. */
     updateMember: (id, role) => request(`/workspace/members/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+    /** Remove a workspace member. */
     removeMember: (id) => request(`/workspace/members/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    /** Fetch workspace billing details. */
     billing: () => request('/workspace/billing'),
 
     // Search, playbook, play, slide, and export endpoints.
+    /** Search workspace content. */
     search: (query) => request(`/search${query ? `?q=${encodeURIComponent(query)}` : ''}`),
+    /** List playbooks with optional filters. */
     listPlaybooks: (category, namePrefix, summary = false) => request(`/playbooks${listQuery(category, namePrefix, summary)}`),
+    /** Create a playbook. */
     createPlaybook: (payload) => request('/playbooks', { method: 'POST', body: JSON.stringify(payload) }),
+    /** Fetch a playbook. */
     getPlaybook: (id) => request(`/playbooks/${id}`),
+    /** Update a playbook. */
     updatePlaybook: (id, payload) => request(`/playbooks/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Delete a playbook. */
     deletePlaybook: (id) => request(`/playbooks/${id}`, { method: 'DELETE' }),
+    /** List plays in a playbook with optional filters. */
     listPlays: (id, category, namePrefix, summary = false, preserveTheme = false) => request(`/playbooks/${id}/plays${listQuery(category, namePrefix, summary, preserveTheme)}`),
+    /** List playbook rows, optionally returning summaries. */
     listPlaybookRows: (id, namePrefix, summary = false) => {
       const query = new URLSearchParams(listQuery(undefined, namePrefix))
       if (summary) query.set('summary', 'true')
       return request(`/playbooks/${id}/rows${query.size ? `?${query}` : ''}`)
     },
+    /** Create a playbook grouping. */
     createGrouping: (id, payload) => request(`/playbooks/${id}/groupings`, { method: 'POST', body: JSON.stringify(payload) }),
+    /** Update a playbook grouping. */
     updateGrouping: (bookId, id, payload) => request(`/playbooks/${bookId}/groupings/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Delete a playbook grouping. */
     deleteGrouping: (bookId, id) => request(`/playbooks/${bookId}/groupings/${id}`, { method: 'DELETE' }),
+    /** Create a play in a playbook. */
     createPlay: (id, payload) => request(`/playbooks/${id}/plays`, { method: 'POST', body: JSON.stringify(payload) }),
+    /** Save the order of plays in a playbook. */
     reorderPlays: (id, ids) => request(`/playbooks/${id}/plays/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    /** Fetch a play. */
     getPlay: (bookId, id) => request(`/playbooks/${bookId}/plays/${id}`),
+    /** Update a play. */
     updatePlay: (bookId, id, payload) => request(`/playbooks/${bookId}/plays/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Delete a play. */
     deletePlay: (bookId, id) => request(`/playbooks/${bookId}/plays/${id}`, { method: 'DELETE' }),
+    /** List slides for a play or scout play. */
     listSlides: (parentId, playId, summary = false, kind = 'play') => {
       const path = kind === 'scoutPlay'
         ? `/game-plans/${parentId}/scout-plays/${playId}/slides`
         : `/playbooks/${parentId}/plays/${playId}/slides`
       return request(`${path}${summary ? '?summary=true' : ''}`)
     },
+    /** Create a slide for a play or scout play. */
     createSlide: (parentId, playId, payload, kind = 'play') => request(
       `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides`,
       { method: 'POST', body: JSON.stringify(payload) },
     ),
+    /** Fetch a play or scout-play slide. */
     getSlide: (parentId, playId, slideId, kind = 'play') => request(
       `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`,
     ),
+    /** Update a play or scout-play slide. */
     updateSlide: (parentId, playId, slideId, payload, kind = 'play') => request(
       `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`,
       { method: 'PATCH', body: JSON.stringify(payload) },
     ),
+    /** Delete a play or scout-play slide. */
     deleteSlide: (parentId, playId, slideId, kind = 'play') => request(
       `${kind === 'scoutPlay' ? `/game-plans/${parentId}/scout-plays/${playId}` : `/playbooks/${parentId}/plays/${playId}`}/slides/${slideId}`,
       { method: 'DELETE' },
     ),
+    /** Create an export. */
     createExport: (payload) => request('/exports', { method: 'POST', body: JSON.stringify(payload) }),
+    /** Fetch an export. */
     getExport: (id) => request(`/exports/${id}`),
 
     // Game plan, schedule, and scouting endpoints.
+    /** List game plans with optional filters and date range. */
     listGamePlans: (category, namePrefix, summary = false, range) => request(`/game-plans${scheduleQuery(range, listQuery(category, namePrefix, summary))}`),
+    /** Create a game plan. */
     createGamePlan: (payload) => request('/game-plans', { method: 'POST', body: JSON.stringify(payload) }),
+    /** Fetch a game plan. */
     getGamePlan: (id) => request(`/game-plans/${id}`),
+    /** Update a game plan. */
     updateGamePlan: (id, payload) => request(`/game-plans/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Delete a game plan. */
     deleteGamePlan: (id) => request(`/game-plans/${id}`, { method: 'DELETE' }),
+    /** List schedule events within an optional range. */
     listScheduleEvents: (range) => request(`/schedule-events${scheduleQuery(range)}`),
+    /** Fetch a schedule event. */
     getScheduleEvent: (id) => request(`/schedule-events/${id}`),
+    /** Create a schedule event. */
     createScheduleEvent: (payload) => request('/schedule-events', { method: 'POST', body: JSON.stringify(payload) }),
+    /** Update a schedule event. */
     updateScheduleEvent: (id, payload) => request(`/schedule-events/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Delete a schedule event. */
     deleteScheduleEvent: (id) => request(`/schedule-events/${id}`, { method: 'DELETE' }),
+    /** List scout plays in a game plan with optional filters. */
     listScoutPlays: (id, category, namePrefix, summary = false) => request(`/game-plans/${id}/scout-plays${listQuery(category, namePrefix, summary)}`),
+    /** Create a scout play. */
     createScoutPlay: (id, payload) => request(`/game-plans/${id}/scout-plays`, { method: 'POST', body: JSON.stringify(payload) }),
+    /** Save the order of scout plays in a game plan. */
     reorderScoutPlays: (id, ids) => request(`/game-plans/${id}/scout-plays/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    /** Fetch a scout play. */
     getScoutPlay: (gamePlanId, id) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`),
+    /** Update a scout play. */
     updateScoutPlay: (gamePlanId, id, payload) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Delete a scout play. */
     deleteScoutPlay: (gamePlanId, id) => request(`/game-plans/${gamePlanId}/scout-plays/${id}`, { method: 'DELETE' }),
   }
   if (!sharedCache) client.breadcrumbs = createApi(workspaceId, onMutationState, cache)

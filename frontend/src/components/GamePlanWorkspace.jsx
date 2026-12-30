@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, BookOpenCheck, CalendarDays, ClipboardList, Copy, GripVertical, Link, MoreVertical, Pencil, Plus, Presentation, ScanSearch, Trash2, Unlink, X } from 'lucide-react'
@@ -43,12 +48,23 @@ const byEventStart = (a, b) => `${a.eventDate || ''} ${a.startTime || ''}`.local
 // Show the event type using the matching shared icon.
 function EventTypeIcon({ type, size }) {
   const Icon = EVENT_TYPE_ICONS[type] || CalendarDays
-  return <span role="img" aria-label={type} title={type} className="gp-event-icon"><Icon size={size} aria-hidden="true" /></span>
+  return <span role="img" aria-label={type} title={type} className="gp-event-icon">
+    <Icon size={size} aria-hidden="true" />
+  </span>
 }
 
 // Render a compact action button for event-level tools.
 function ToolButton({ icon: Icon, label, onClick, disabled, destructive }) {
-  return <button type="button" className={`gp-tool${destructive ? ' is-destructive' : ''}`} title={label} aria-label={label} onClick={onClick} disabled={disabled}><Icon size={17} aria-hidden="true" /></button>
+  return <button
+    type="button"
+    className={`gp-tool${destructive ? ' is-destructive' : ''}`}
+    title={label}
+    aria-label={label}
+    onClick={onClick}
+    disabled={disabled}
+  >
+    <Icon size={17} aria-hidden="true" />
+  </button>
 }
 
 // Summarize a card's key count or formation without repeating grid columns.
@@ -65,7 +81,58 @@ export function GamePlanHeader({ game, onBack, onEditEvent, editDisabled }) {
   const days = game.gameDate ? Math.round((new Date(`${game.gameDate}T00:00`) - new Date(`${today()}T00:00`)) / 86400000) : null
   const opponent = (game.opponent || game.name || '').replace(/^Game vs\.\s*/i, '')
 
-  return <header className="gp-header"><div><p className="gp-eyebrow">Game Plan {game.gameSite && ` / ${game.gameSite}`}</p><h1>{game.gameSite === 'Away' ? '@' : 'vs.'} {opponent}</h1><div className="gp-header-info-overlay"><p className="gp-game-details"><CalendarDays size={16} aria-hidden="true" />{dateLabel(game.gameDate)}<span>{timeLabel(game.startTime)}</span>{game.location && <span>{game.location}</span>}{days !== null && <span className="gp-countdown">{days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} to game time!` : days === 0 ? 'Game day' : 'Past game'}</span>}{days < 0 && game.result && <span className={`gp-result gp-result-${game.result[0].toLowerCase()}`} aria-label={`Result: ${game.result}`}>{game.result}</span>}</p></div></div><div className="gp-header-right">{onBack && <button type="button" className="gp-back-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to Game Plan</button>}{onEditEvent && <button type="button" className="primary-button gp-edit-event" onClick={onEditEvent} disabled={editDisabled}><Pencil size={16} aria-hidden="true" />Edit Event</button>}</div></header>
+  return <header className="gp-header">
+    <div>
+      <p className="gp-eyebrow">Game Plan {game.gameSite && ` / ${game.gameSite}`}</p>
+      <h1>
+        {game.gameSite === 'Away' ? '@' : 'vs.'} {opponent}
+      </h1>
+      <div className="gp-header-info-overlay">
+        <p className="gp-game-details">
+          <CalendarDays size={16} aria-hidden="true" />
+          {dateLabel(game.gameDate)}
+          <span>{timeLabel(game.startTime)}</span>
+          {game.location && <span>{game.location}</span>}
+          {days !== null && (
+            <span className="gp-countdown">
+              {days > 0
+                ? `${days} ${days === 1 ? 'day' : 'days'} to game time!`
+                : days === 0
+                  ? 'Game day'
+                  : 'Past game'}
+            </span>
+          )}
+          {days < 0 && game.result && (
+            <span
+              className={`gp-result gp-result-${game.result[0].toLowerCase()}`}
+              aria-label={`Result: ${game.result}`}
+            >
+              {game.result}
+            </span>
+          )}
+        </p>
+      </div>
+    </div>
+    <div className="gp-header-right">
+      {onBack && (
+        <button type="button" className="gp-back-button" onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to Game Plan
+        </button>
+      )}
+      {onEditEvent && (
+        <button
+          type="button"
+          className="primary-button gp-edit-event"
+          onClick={onEditEvent}
+          disabled={editDisabled}
+        >
+          <Pencil size={16} aria-hidden="true" />
+          Edit Event
+        </button>
+      )}
+    </div>
+  </header>
 }
 
 /** Render category-colored unit filters for the Game Plan summary. */
@@ -186,31 +253,73 @@ export function GamePlanCardBoard({
   const isInstalls = group === 'installs'
 
   return (
-    <section className={isInstalls ? 'gp-section gp-installs-section' : 'gp-section gp-summary-section'} aria-label={isInstalls ? 'Installs' : 'Scouting Reports'}>
-      {isInstalls ? <header><p className="gp-eyebrow">Installs</p>{!readOnly && onLinkInstalls && <button type="button" className="secondary-button" onClick={onLinkInstalls} disabled={busy}><Link size={16} />Link Install</button>}</header> : <div className="data-grid-toolbar gp-summary-toolbar">
-        <div className="gp-summary-toolbar-content">
-          <div className="data-grid-toolbar-actions gp-quick-actions">
-            {canNewReport && <button type="button" className="primary-button" onClick={onNewReport} disabled={busy}><ToolbarPlusIcon icon={ScanSearch} />Scouting Report</button>}
+    <section
+      className={isInstalls ? 'gp-section gp-installs-section' : 'gp-section gp-summary-section'}
+      aria-label={isInstalls ? 'Installs' : 'Scouting Reports'}
+    >
+      {isInstalls ? (
+        <header>
+          <p className="gp-eyebrow">Installs</p>
+          {!readOnly && onLinkInstalls && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onLinkInstalls}
+              disabled={busy}
+            >
+              <Link size={16} />
+              Link Install
+            </button>
+          )}
+        </header>
+      ) : (
+        <div className="data-grid-toolbar gp-summary-toolbar">
+          <div className="gp-summary-toolbar-content">
+            <div className="data-grid-toolbar-actions gp-quick-actions">
+              {canNewReport && (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={onNewReport}
+                  disabled={busy}
+                >
+                  <ToolbarPlusIcon icon={ScanSearch} />
+                  Scouting Report
+                </button>
+              )}
+            </div>
+            <GamePlanUnitFilter selectedUnits={selectedUnits} onToggle={onToggleUnit} />
           </div>
-          <GamePlanUnitFilter selectedUnits={selectedUnits} onToggle={onToggleUnit} />
         </div>
-      </div>}
+      )}
 
       <div className="gp-card-board-wrap">
         {!cards.length ? (
-          <p className={isInstalls ? 'gp-empty' : 'gp-empty gp-board-empty'}>{isInstalls ? 'No installs linked to this Game Plan.' : 'No scouting reports yet.'}</p>
+          <p className={isInstalls ? 'gp-empty' : 'gp-empty gp-board-empty'}>
+            {isInstalls ? 'No installs linked to this Game Plan.' : 'No scouting reports yet.'}
+          </p>
         ) : !visibleCards.length ? (
           <p className="gp-empty gp-board-empty">No cards match the selected filters.</p>
         ) : (
-          <div className="gp-card-board" role="list" aria-label={isInstalls ? 'Installs' : 'Scouting Reports'}>
+          <div
+            className="gp-card-board"
+            role="list"
+            aria-label={isInstalls ? 'Installs' : 'Scouting Reports'}
+          >
             {visibleCards.map((item) => {
               const meta = CARD_TYPE_META[item.gamePlanGroup]
               const TypeIcon = meta.icon
               const actions = menuActions(item)
               const linkedEvents = item.linkedEventIds.map((id) => eventsById.get(id)).filter(Boolean)
-              const tendencies = item.gamePlanGroup === 'scoutingReports' && Array.isArray(item.scoutingTendencies)
-                ? item.scoutingTendencies.filter((row) => row && ((typeof row.tendency === 'string' && row.tendency.trim()) || (typeof row.notes === 'string' && row.notes.trim())))
-                : []
+              const tendencies =
+                item.gamePlanGroup === 'scoutingReports' && Array.isArray(item.scoutingTendencies)
+                  ? item.scoutingTendencies.filter(
+                      (row) =>
+                        row &&
+                        ((typeof row.tendency === 'string' && row.tendency.trim()) ||
+                          (typeof row.notes === 'string' && row.notes.trim())),
+                    )
+                  : []
               const isMenuOpen = openMenuCardKey === item.cardKey
               const isLinkOpen = openLinkCardKey === item.cardKey
 
@@ -227,51 +336,88 @@ export function GamePlanCardBoard({
                     canDrag && 'is-draggable',
                     draggedCardKey === item.cardKey && 'is-dragging',
                     dropTargetKey === item.cardKey && 'is-drop-target',
-                  ].filter(Boolean).join(' ')}
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   onClick={(event) => {
-                    if (event.target.closest('button, a, input, label, select, .row-actions, .gp-item-card-grip')) return
+                    if (
+                      event.target.closest(
+                        'button, a, input, label, select, .row-actions, .gp-item-card-grip',
+                      )
+                    )
+                      return
                     onOpenCard(item)
                   }}
                   onKeyDown={(event) => {
-                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                    if (
+                      event.target === event.currentTarget &&
+                      (event.key === 'Enter' || event.key === ' ')
+                    ) {
                       event.preventDefault()
                       onOpenCard(item)
                     }
                   }}
                   onContextMenu={(event) => {
                     const trigger = event.currentTarget.querySelector('.row-actions-button')
-                    if (openCardMenu(item, trigger, { x: event.clientX, y: event.clientY })) event.preventDefault()
+                    if (openCardMenu(item, trigger, { x: event.clientX, y: event.clientY }))
+                      event.preventDefault()
                   }}
-                  onDragStart={canDrag ? (event) => {
-                    setOpenLinkCardKey(null)
-                    closeMenu()
-                    onDragCardChange(item.cardKey)
-                    event.dataTransfer.effectAllowed = 'move'
-                    event.dataTransfer.setData('text/plain', item.cardKey)
-                  } : undefined}
-                  onDragEnd={canDrag ? () => {
-                    onDragCardChange(null)
-                    setDropTargetKey(null)
-                  } : undefined}
-                  onDragOver={canDrag && draggedCardKey?.startsWith(`${group}:`) && draggedCardKey !== item.cardKey ? (event) => {
-                    event.preventDefault()
-                    event.dataTransfer.dropEffect = 'move'
-                    if (dropTargetKey !== item.cardKey) setDropTargetKey(item.cardKey)
-                  } : undefined}
+                  onDragStart={
+                    canDrag
+                      ? (event) => {
+                          setOpenLinkCardKey(null)
+                          closeMenu()
+                          onDragCardChange(item.cardKey)
+                          event.dataTransfer.effectAllowed = 'move'
+                          event.dataTransfer.setData('text/plain', item.cardKey)
+                        }
+                      : undefined
+                  }
+                  onDragEnd={
+                    canDrag
+                      ? () => {
+                          onDragCardChange(null)
+                          setDropTargetKey(null)
+                        }
+                      : undefined
+                  }
+                  onDragOver={
+                    canDrag &&
+                    draggedCardKey?.startsWith(`${group}:`) &&
+                    draggedCardKey !== item.cardKey
+                      ? (event) => {
+                          event.preventDefault()
+                          event.dataTransfer.dropEffect = 'move'
+                          if (dropTargetKey !== item.cardKey) setDropTargetKey(item.cardKey)
+                        }
+                      : undefined
+                  }
                   onDragLeave={() => {
                     if (dropTargetKey === item.cardKey) setDropTargetKey(null)
                   }}
-                  onDrop={canDrag && draggedCardKey?.startsWith(`${group}:`) && draggedCardKey !== item.cardKey ? (event) => {
-                    event.preventDefault()
-                    const sourceKey = draggedCardKey
-                    onDragCardChange(null)
-                    setDropTargetKey(null)
-                    onReorderCards(sourceKey, item.cardKey)
-                  } : undefined}
+                  onDrop={
+                    canDrag &&
+                    draggedCardKey?.startsWith(`${group}:`) &&
+                    draggedCardKey !== item.cardKey
+                      ? (event) => {
+                          event.preventDefault()
+                          const sourceKey = draggedCardKey
+                          onDragCardChange(null)
+                          setDropTargetKey(null)
+                          onReorderCards(sourceKey, item.cardKey)
+                        }
+                      : undefined
+                  }
                 >
                   <div className="gp-item-card-header">
-                    {canDrag && <span className="gp-item-card-grip" title="Drag to reorder" aria-hidden="true"><GripVertical size={15} /></span>}
-                    <span className="gp-event-icon" aria-hidden="true"><TypeIcon size={20} /></span>
+                    {canDrag && (
+                      <span className="gp-item-card-grip" title="Drag to reorder" aria-hidden="true">
+                        <GripVertical size={15} />
+                      </span>
+                    )}
+                    <span className="gp-event-icon" aria-hidden="true">
+                      <TypeIcon size={20} />
+                    </span>
                     <div className="gp-item-card-body">
                       <h3 className="gp-item-card-title">{item.name}</h3>
                       <p className="gp-item-card-details">{cardSummaryDetails(item)}</p>
@@ -294,63 +440,86 @@ export function GamePlanCardBoard({
                         >
                           <MoreVertical size={18} aria-hidden="true" />
                         </button>
-                        {isMenuOpen && menuPosition && typeof document !== 'undefined' && createPortal(
-                          <div
-                            ref={menuRef}
-                            className="toolbar-dropdown row-actions-dropdown"
-                            role="menu"
-                            aria-label={`Actions for ${item.name}`}
-                            style={{ position: 'fixed', top: `${menuPosition.top}px`, right: `${menuPosition.right}px` }}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Escape') {
-                                closeMenu()
-                                menuTriggerRef.current?.focus()
-                              } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                                event.preventDefault()
-                                const buttons = [...(menuRef.current?.querySelectorAll('button:not(:disabled)') || [])]
-                                if (!buttons.length) return
-                                const currentIndex = buttons.indexOf(document.activeElement)
-                                const offset = event.key === 'ArrowDown' ? 1 : -1
-                                const nextIndex = currentIndex < 0 ? 0 : (currentIndex + offset + buttons.length) % buttons.length
-                                buttons[nextIndex]?.focus()
-                              } else if (event.key === 'Tab') {
-                                closeMenu()
-                                menuTriggerRef.current?.focus()
-                              }
-                            }}
-                          >
-                            {actions.map((action) => (
-                              <button
-                                key={action.key}
-                                type="button"
-                                role="menuitem"
-                                disabled={busy || action.disabled}
-                                className={`menu-item${action.destructive ? ' row-actions-destructive' : ''}`}
-                                onClick={(event) => {
-                                  event.stopPropagation()
+                        {isMenuOpen &&
+                          menuPosition &&
+                          typeof document !== 'undefined' &&
+                          createPortal(
+                            <div
+                              ref={menuRef}
+                              className="toolbar-dropdown row-actions-dropdown"
+                              role="menu"
+                              aria-label={`Actions for ${item.name}`}
+                              style={{
+                                position: 'fixed',
+                                top: `${menuPosition.top}px`,
+                                right: `${menuPosition.right}px`,
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Escape') {
                                   closeMenu()
                                   menuTriggerRef.current?.focus()
-                                  action.onClick(item)
-                                }}
-                              >
-                                {action.icon && <action.icon className="menu-item-icon" aria-hidden="true" />}
-                                {action.label}
-                              </button>
-                            ))}
-                          </div>,
-                          document.body,
-                        )}
+                                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                                  event.preventDefault()
+                                  const buttons = [
+                                    ...(menuRef.current?.querySelectorAll('button:not(:disabled)') ||
+                                      []),
+                                  ]
+                                  if (!buttons.length) return
+                                  const currentIndex = buttons.indexOf(document.activeElement)
+                                  const offset = event.key === 'ArrowDown' ? 1 : -1
+                                  const nextIndex =
+                                    currentIndex < 0
+                                      ? 0
+                                      : (currentIndex + offset + buttons.length) % buttons.length
+                                  buttons[nextIndex]?.focus()
+                                } else if (event.key === 'Tab') {
+                                  closeMenu()
+                                  menuTriggerRef.current?.focus()
+                                }
+                              }}
+                            >
+                              {actions.map((action) => (
+                                <button
+                                  key={action.key}
+                                  type="button"
+                                  role="menuitem"
+                                  disabled={busy || action.disabled}
+                                  className={`menu-item${action.destructive ? ' row-actions-destructive' : ''}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    closeMenu()
+                                    menuTriggerRef.current?.focus()
+                                    action.onClick(item)
+                                  }}
+                                >
+                                  {action.icon && (
+                                    <action.icon className="menu-item-icon" aria-hidden="true" />
+                                  )}
+                                  {action.label}
+                                </button>
+                              ))}
+                            </div>,
+                            document.body,
+                          )}
                       </div>
                     )}
                   </div>
 
-                  {tendencies.length > 0 && <section className="gp-card-tendencies" aria-label="Scouting Tendencies">
-                    <h4>Scouting Tendencies</h4>
-                    <ul>{tendencies.map((row, index) => <li key={row.id || index}>
-                      {typeof row.tendency === 'string' && row.tendency.trim() && <strong>{row.tendency}</strong>}
-                      {typeof row.notes === 'string' && row.notes.trim() && <p>{row.notes}</p>}
-                    </li>)}</ul>
-                  </section>}
+                  {tendencies.length > 0 && (
+                    <section className="gp-card-tendencies" aria-label="Scouting Tendencies">
+                      <h4>Scouting Tendencies</h4>
+                      <ul>
+                        {tendencies.map((row, index) => (
+                          <li key={row.id || index}>
+                            {typeof row.tendency === 'string' && row.tendency.trim() && (
+                              <strong>{row.tendency}</strong>
+                            )}
+                            {typeof row.notes === 'string' && row.notes.trim() && <p>{row.notes}</p>}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
 
                   {item.gamePlanGroup !== 'scoutingReports' && linkedEvents.length > 0 && (
                     <div className="gp-item-card-links">
@@ -358,7 +527,15 @@ export function GamePlanCardBoard({
                         const shortDate = shortDateLabel(event.eventDate)
                         const pillLabel = shortDate ? `${shortDate} · ${event.name}` : event.name
                         return (
-                          <span key={event.id} className="gp-item-linked-pill" title={event.eventDate ? `${dateLabel(event.eventDate)} · ${event.name}` : event.name}>
+                          <span
+                            key={event.id}
+                            className="gp-item-linked-pill"
+                            title={
+                              event.eventDate
+                                ? `${dateLabel(event.eventDate)} · ${event.name}`
+                                : event.name
+                            }
+                          >
                             <CalendarDays size={13} aria-hidden="true" />
                             <span>{pillLabel}</span>
                             {!readOnly && (
@@ -382,30 +559,78 @@ export function GamePlanCardBoard({
                     </div>
                   )}
 
-                  {isLinkOpen && typeof document !== 'undefined' && createPortal(
-                    <div className="schedule-overlay" onClick={(event) => event.stopPropagation()} onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) closePracticeLinks() }}>
-                      <section ref={linkDialogRef} className="schedule-dialog practice-sheet-attachment-dialog" role="dialog" aria-modal="true" aria-label={`Link ${item.name} to practice`}>
-                        <header className="schedule-dialog-header"><div><Link size={20} aria-hidden="true" /><h2>Link to Practice</h2></div><DialogCloseButton onClick={closePracticeLinks} disabled={busy} /></header>
-                        <div className="schedule-dialog-body gp-item-link-popover-list">
-                          {practices.map((practice) => <label key={practice.id} className="gp-item-link-option">
-                            <input type="checkbox" checked={item.linkedEventIds.includes(practice.id)} disabled={busy} onChange={(event) => onTogglePracticeLink(item, practice.id, event.target.checked)} />
-                            <span><strong>{practice.name}</strong><small>{dateLabel(practice.eventDate)} · {timeLabel(practice.startTime)}</small></span>
-                          </label>)}
-                        </div>
-                        <footer className="schedule-dialog-actions"><button type="button" className="secondary-button" onClick={closePracticeLinks} disabled={busy}>Done</button></footer>
-                      </section>
-                    </div>, document.body,
-                  )}
+                  {isLinkOpen &&
+                    typeof document !== 'undefined' &&
+                    createPortal(
+                      <div
+                        className="schedule-overlay"
+                        onClick={(event) => event.stopPropagation()}
+                        onMouseDown={(event) => {
+                          if (event.target === event.currentTarget && !busy) closePracticeLinks()
+                        }}
+                      >
+                        <section
+                          ref={linkDialogRef}
+                          className="schedule-dialog practice-sheet-attachment-dialog"
+                          role="dialog"
+                          aria-modal="true"
+                          aria-label={`Link ${item.name} to practice`}
+                        >
+                          <header className="schedule-dialog-header">
+                            <div>
+                              <Link size={20} aria-hidden="true" />
+                              <h2>Link to Practice</h2>
+                            </div>
+                            <DialogCloseButton onClick={closePracticeLinks} disabled={busy} />
+                          </header>
+                          <div className="schedule-dialog-body gp-item-link-popover-list">
+                            {practices.map((practice) => (
+                              <label key={practice.id} className="gp-item-link-option">
+                                <input
+                                  type="checkbox"
+                                  checked={item.linkedEventIds.includes(practice.id)}
+                                  disabled={busy}
+                                  onChange={(event) =>
+                                    onTogglePracticeLink(item, practice.id, event.target.checked)
+                                  }
+                                />
+                                <span>
+                                  <strong>{practice.name}</strong>
+                                  <small>
+                                    {dateLabel(practice.eventDate)} · {timeLabel(practice.startTime)}
+                                  </small>
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                          <footer className="schedule-dialog-actions">
+                            <button
+                              type="button"
+                              className="secondary-button"
+                              onClick={closePracticeLinks}
+                              disabled={busy}
+                            >
+                              Done
+                            </button>
+                          </footer>
+                        </section>
+                      </div>,
+                      document.body,
+                    )}
 
                   <footer className="gp-item-card-footer">
                     <span className="gp-item-card-meta">
-                      {item.ownerName || '\u2014'} · {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '\u2014'}
+                      {item.ownerName || '\u2014'} ·{' '}
+                      {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '\u2014'}
                     </span>
                     <div className="gp-item-card-badges">
-                      {item.gamePlanGroup !== 'scoutingReports' && item.gamePlanGroup !== 'installs' && <span className={`gp-item-type-badge gp-item-type-${item.gamePlanGroup}`}>
-                        <TypeIcon size={14} aria-hidden="true" />
-                        <span>{meta.label}</span>
-                      </span>}
+                      {item.gamePlanGroup !== 'scoutingReports' &&
+                        item.gamePlanGroup !== 'installs' && (
+                          <span className={`gp-item-type-badge gp-item-type-${item.gamePlanGroup}`}>
+                            <TypeIcon size={14} aria-hidden="true" />
+                            <span>{meta.label}</span>
+                          </span>
+                        )}
                       <CategoryBadge value={item.unit} />
                     </div>
                   </footer>
@@ -668,122 +893,461 @@ export function GamePlanWorkspace({
     }} />}
   </section>
 
-  return <section className="gp-workspace gp-workspace-overview" aria-label="Game week workspace" aria-busy={busy}>
+  return <section
+    className="gp-workspace gp-workspace-overview"
+    aria-label="Game week workspace"
+    aria-busy={busy}
+  >
     <GamePlanHeader game={game} onEditEvent={onEditEvent} editDisabled={editEventDisabled} />
-    <ErrorDialog error={error} message="We couldn't complete the workspace action. Your existing records are unchanged unless the action succeeded." />
-    {!data ? <div className="gp-empty">{error ? <button type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button> : <LoadingIndicator compact label="Loading Game Plan..." />}</div> : <div className="gp-overview">
-      <GamePlanCardBoard
-        cards={reportCards}
-        visibleCards={visibleReports}
-        practices={practices}
-        eventsById={eventsById}
-        selectedUnits={selectedUnits}
-        onToggleUnit={toggleUnit}
-        readOnly={readOnly}
-        busy={busy}
-        canCreate={canCreate}
-        onNewReport={() => setReportUnit(selectedUnit)}
-        canNewReport={Boolean(onNewReport)}
-        onOpenCard={openCardItem}
-        cardActions={cardActions}
-        onTogglePracticeLink={togglePracticeLink}
-        onOpenLinkEvents={() => setLinkOpen(true)}
-        onReorderCards={(sourceKey, targetKey) => persistGroupOrder('scoutingReports', reorderGamePlanCards(reportCards, sourceKey, targetKey))}
-        draggedCardKey={draggedCardKey}
-        onDragCardChange={(key) => {
-          setDraggedCardKey(key)
-          if (!key) setDropEventId(null)
-        }}
-      />
-      <aside className="gp-overview-sidebar" aria-label="Installs and linked events">
+    <ErrorDialog
+      error={error}
+      message="We couldn't complete the workspace action. Your existing records are unchanged unless the action succeeded."
+    />
+    {!data ? (
+      <div className="gp-empty">
+        {error ? (
+          <button type="button" onClick={() => setRevision((value) => value + 1)}>
+            Retry
+          </button>
+        ) : (
+          <LoadingIndicator compact label="Loading Game Plan..." />
+        )}
+      </div>
+    ) : (
+      <div className="gp-overview">
         <GamePlanCardBoard
-          group="installs"
-          cards={installCards}
-          visibleCards={installCards}
+          cards={reportCards}
+          visibleCards={visibleReports}
           practices={practices}
           eventsById={eventsById}
+          selectedUnits={selectedUnits}
+          onToggleUnit={toggleUnit}
           readOnly={readOnly}
           busy={busy}
+          canCreate={canCreate}
+          onNewReport={() => setReportUnit(selectedUnit)}
+          canNewReport={Boolean(onNewReport)}
           onOpenCard={openCardItem}
           cardActions={cardActions}
           onTogglePracticeLink={togglePracticeLink}
           onOpenLinkEvents={() => setLinkOpen(true)}
-          onLinkInstalls={(event) => { installLinkTriggerRef.current = event.currentTarget; setInstallLinkIds(new Set()); setInstallLinkOpen(true) }}
-          onReorderCards={(sourceKey, targetKey) => persistGroupOrder('installs', reorderGamePlanCards(installCards, sourceKey, targetKey))}
+          onReorderCards={(sourceKey, targetKey) =>
+            persistGroupOrder(
+              'scoutingReports',
+              reorderGamePlanCards(reportCards, sourceKey, targetKey),
+            )
+          }
           draggedCardKey={draggedCardKey}
           onDragCardChange={(key) => {
             setDraggedCardKey(key)
             if (!key) setDropEventId(null)
           }}
         />
-        <section className="gp-section gp-linked-section"><header><p className="gp-eyebrow">Linked Events</p>{!readOnly && <button type="button" className="secondary-button" onClick={() => setLinkOpen(true)}><Link size={16} />Link Event</button>}</header>{prep.activities.length ? <div className="gp-activities">{[...prep.activities].sort(byEventStart).map((event) => {
-          const acceptsDrop = canDropOnPractice && event.eventType === 'Practice'
-          return (
-            <article
-              className={`gp-event-card gp-linked-event-card gp-schedule-event schedule-event-${event.eventType.toLowerCase().replaceAll(' ', '-')}${dropEventId === event.id ? ' is-drop-target' : ''}`}
-              key={event.id}
-              onDragOver={acceptsDrop ? (dragEvent) => {
-                dragEvent.preventDefault()
-                dragEvent.dataTransfer.dropEffect = 'link'
-                if (dropEventId !== event.id) setDropEventId(event.id)
-              } : undefined}
-              onDragLeave={() => {
-                if (dropEventId === event.id) setDropEventId(null)
-              }}
-              onDrop={acceptsDrop ? (dragEvent) => {
-                dragEvent.preventDefault()
-                const droppedCard = draggedCard
-                setDraggedCardKey(null)
-                setDropEventId(null)
-                if (droppedCard) togglePracticeLink(droppedCard, event.id, true)
-              } : undefined}
-            >
-              <button type="button" className="gp-linked-event-open" onClick={() => openActivity(event)}>
-                <EventTypeIcon type={event.eventType} size={20} />
-                <span className="gp-event-copy">
-                  <small>{dateLabel(event.eventDate)} · {timeLabel(event.startTime)}</small>
-                  <strong>{event.name}</strong>
-                  {event.eventType === 'Practice' && <span>{scriptedPlayEntries(event.id)} scripted play entries</span>}
-                </span>
-              </button>
-              {!readOnly && <ToolButton icon={Unlink} label={`Unlink ${event.name}`} disabled={busy} onClick={() => mutate(() => api.updateScheduleEvent(event.id, { gamePlanIds: event.gamePlanIds.filter((id) => id !== game.id) }))} />}
-            </article>
-          )
-        })}</div> : <p className="gp-empty">No events linked to this Game Plan.</p>}</section>
-      </aside>
-    </div>}
-    {reportUnit !== null && <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setReportUnit(null) }}><form className="schedule-dialog" role="dialog" aria-modal="true" aria-labelledby="new-scouting-report-title" onSubmit={(event) => { event.preventDefault(); onNewReport(reportUnit, 'scoutingReports', selectedReportTemplate, scoutingTendencyRows(selectedReportTemplate, scoutingTendencies)); setReportUnit(null) }}>
-      <header className="schedule-dialog-header"><div><ScanSearch size={20} aria-hidden="true" /><h2 id="new-scouting-report-title">New Scouting Report</h2></div><DialogCloseButton onClick={() => setReportUnit(null)} /></header>
-      <div className="schedule-dialog-body">
-        <label className="schedule-field"><span>Unit</span><select autoFocus value={reportUnit} onChange={(event) => { const unit = event.target.value; setReportUnit(unit); setReportTemplate(scoutingTemplatesForUnit(unit)[0]?.id || '') }}>{GAME_UNITS.map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label className="schedule-field"><span>Scouting Template</span><select value={selectedReportTemplate} onChange={(event) => setReportTemplate(event.target.value)} required>{reportTemplates.map((template) => <option key={template.id} value={template.id}>{template.label}</option>)}</select></label>
+        <aside className="gp-overview-sidebar" aria-label="Installs and linked events">
+          <GamePlanCardBoard
+            group="installs"
+            cards={installCards}
+            visibleCards={installCards}
+            practices={practices}
+            eventsById={eventsById}
+            readOnly={readOnly}
+            busy={busy}
+            onOpenCard={openCardItem}
+            cardActions={cardActions}
+            onTogglePracticeLink={togglePracticeLink}
+            onOpenLinkEvents={() => setLinkOpen(true)}
+            onLinkInstalls={(event) => {
+              installLinkTriggerRef.current = event.currentTarget
+              setInstallLinkIds(new Set())
+              setInstallLinkOpen(true)
+            }}
+            onReorderCards={(sourceKey, targetKey) =>
+              persistGroupOrder(
+                'installs',
+                reorderGamePlanCards(installCards, sourceKey, targetKey),
+              )
+            }
+            draggedCardKey={draggedCardKey}
+            onDragCardChange={(key) => {
+              setDraggedCardKey(key)
+              if (!key) setDropEventId(null)
+            }}
+          />
+          <section className="gp-section gp-linked-section">
+            <header>
+              <p className="gp-eyebrow">Linked Events</p>
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setLinkOpen(true)}
+                >
+                  <Link size={16} />
+                  Link Event
+                </button>
+              )}
+            </header>
+            {prep.activities.length ? (
+              <div className="gp-activities">
+                {[...prep.activities].sort(byEventStart).map((event) => {
+                  const acceptsDrop = canDropOnPractice && event.eventType === 'Practice'
+                  return (
+                    <article
+                      className={`gp-event-card gp-linked-event-card gp-schedule-event schedule-event-${event.eventType.toLowerCase().replaceAll(' ', '-')}${dropEventId === event.id ? ' is-drop-target' : ''}`}
+                      key={event.id}
+                      onDragOver={
+                        acceptsDrop
+                          ? (dragEvent) => {
+                              dragEvent.preventDefault()
+                              dragEvent.dataTransfer.dropEffect = 'link'
+                              if (dropEventId !== event.id) setDropEventId(event.id)
+                            }
+                          : undefined
+                      }
+                      onDragLeave={() => {
+                        if (dropEventId === event.id) setDropEventId(null)
+                      }}
+                      onDrop={
+                        acceptsDrop
+                          ? (dragEvent) => {
+                              dragEvent.preventDefault()
+                              const droppedCard = draggedCard
+                              setDraggedCardKey(null)
+                              setDropEventId(null)
+                              if (droppedCard) togglePracticeLink(droppedCard, event.id, true)
+                            }
+                          : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="gp-linked-event-open"
+                        onClick={() => openActivity(event)}
+                      >
+                        <EventTypeIcon type={event.eventType} size={20} />
+                        <span className="gp-event-copy">
+                          <small>
+                            {dateLabel(event.eventDate)} · {timeLabel(event.startTime)}
+                          </small>
+                          <strong>{event.name}</strong>
+                          {event.eventType === 'Practice' && (
+                            <span>{scriptedPlayEntries(event.id)} scripted play entries</span>
+                          )}
+                        </span>
+                      </button>
+                      {!readOnly && (
+                        <ToolButton
+                          icon={Unlink}
+                          label={`Unlink ${event.name}`}
+                          disabled={busy}
+                          onClick={() =>
+                            mutate(() =>
+                              api.updateScheduleEvent(event.id, {
+                                gamePlanIds: event.gamePlanIds.filter((id) => id !== game.id),
+                              }),
+                            )
+                          }
+                        />
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="gp-empty">No events linked to this Game Plan.</p>
+            )}
+          </section>
+        </aside>
       </div>
-      <footer className="schedule-dialog-actions"><button type="button" className="secondary-button" onClick={() => setReportUnit(null)}>Cancel</button><button type="submit" className="primary-button">Continue</button></footer>
-    </form></div>}
-    {installLinkOpen && <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setInstallLinkOpen(false) }}><form ref={installDialogRef} className="schedule-dialog practice-sheet-attachment-dialog" role="dialog" aria-modal="true" aria-labelledby="link-game-plan-install-title" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); if (installLinkIds.size) mutate(async () => { await saveInstallLinks([...linkedInstallIds, ...installLinkIds]); setInstallLinkOpen(false); setInstallLinkIds(new Set()) }) }}>
-      <header className="schedule-dialog-header"><div><Link size={20} aria-hidden="true" /><h2 id="link-game-plan-install-title">Link Installs</h2></div><DialogCloseButton onClick={() => setInstallLinkOpen(false)} disabled={busy} /></header>
-      <div className="schedule-dialog-body practice-sheet-attachment-options">{availableInstalls.length ? availableInstalls.map((item) => <label className="practice-sheet-attachment-option" key={item.id}><input type="checkbox" checked={installLinkIds.has(item.id)} disabled={busy} onChange={(input) => setInstallLinkIds((current) => { const next = new Set(current); if (input.target.checked) next.add(item.id); else next.delete(item.id); return next })} /><span><strong>{item.name}</strong><small>{item.category || 'Unit not set'} · {playEntryCount(item)} {playEntryCount(item) === 1 ? 'play' : 'plays'}</small></span></label>) : <p className="practice-sheet-empty">No unlinked installs are available.</p>}</div>
-      <footer className="schedule-dialog-actions"><button type="button" className="secondary-button" onClick={() => setInstallLinkOpen(false)} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={!installLinkIds.size || busy}>{busy ? 'Linking...' : 'Link'}</button></footer>
-    </form></div>}
-    {linkOpen && <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) closeLinkDialog() }}><form className="schedule-dialog practice-sheet-attachment-dialog" role="dialog" aria-modal="true" aria-labelledby="link-game-plan-event-title" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); const activities = availableEvents.filter((item) => linkIds.has(item.id)); if (activities.length) mutate(async () => { await Promise.all(activities.map((activity) => api.updateScheduleEvent(activity.id, { gamePlanIds: [...(activity.gamePlanIds || []), game.id] }))); closeLinkDialog() }) }}>
-      <header className="schedule-dialog-header"><div><Link size={20} aria-hidden="true" /><h2 id="link-game-plan-event-title">Link Game Plan Events</h2></div><DialogCloseButton onClick={closeLinkDialog} disabled={busy} /></header>
-      <div className="schedule-dialog-body practice-sheet-attachment-options">{availableEvents.length ? availableEvents.map((event) => <label className="practice-sheet-attachment-option" key={event.id}><input type="checkbox" checked={linkIds.has(event.id)} disabled={busy} onChange={(input) => setLinkIds((current) => { const next = new Set(current); if (input.target.checked) next.add(event.id); else next.delete(event.id); return next })} /><span><strong>{event.name}</strong><small>{dateLabel(event.eventDate)} · {event.eventType}</small></span></label>) : <p className="practice-sheet-empty">No events are available to link to this Game Plan.</p>}</div>
-      <footer className="schedule-dialog-actions"><button type="button" className="secondary-button gp-link-new-event-button" onClick={() => { closeLinkDialog(); setActivityDialog('new') }} disabled={busy}><Plus size={16} />New Event</button><button type="button" className="secondary-button" onClick={closeLinkDialog} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={!linkIds.size || busy}>{busy ? 'Linking...' : 'Link'}</button></footer>
-    </form></div>}
-    {activityDialog && <ScheduleEventDialog api={api} key={activityDialog.id || 'new'} initialEvent={activityDialog === 'new' ? undefined : activityDialog} initialDate={today()} canEdit={!readOnly} canCreateGame={false} canDelete={false} onCancel={() => setActivityDialog(null)} onSave={async (payload) => {
-      if (activityDialog === 'new') {
-        const createdEvent = await api.createScheduleEvent({ ...payload, gamePlanIds: [game.id] })
-        const scriptPayload = generatedPracticeScriptPayload(createdEvent, payload.practiceScriptUnit)
-        setActivityDialog(null)
-        if (scriptPayload) {
-          try { await api.createPlaybook(scriptPayload) }
-          catch (failure) { setError(new Error(`Practice created, but its Practice Script could not be created: ${failure.message}`)) }
-        }
-      } else {
-        await api.updateScheduleEvent(activityDialog.id, payload)
-        setActivityDialog(null)
-      }
-      setRevision((value) => value + 1)
-    }} />}
+    )}
+    {reportUnit !== null && (
+      <div
+        className="schedule-overlay"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setReportUnit(null)
+        }}
+      >
+        <form
+          className="schedule-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-scouting-report-title"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onNewReport(
+              reportUnit,
+              'scoutingReports',
+              selectedReportTemplate,
+              scoutingTendencyRows(selectedReportTemplate, scoutingTendencies),
+            )
+            setReportUnit(null)
+          }}
+        >
+          <header className="schedule-dialog-header">
+            <div>
+              <ScanSearch size={20} aria-hidden="true" />
+              <h2 id="new-scouting-report-title">New Scouting Report</h2>
+            </div>
+            <DialogCloseButton onClick={() => setReportUnit(null)} />
+          </header>
+          <div className="schedule-dialog-body">
+            <label className="schedule-field">
+              <span>Unit</span>
+              <select
+                autoFocus
+                value={reportUnit}
+                onChange={(event) => {
+                  const unit = event.target.value
+                  setReportUnit(unit)
+                  setReportTemplate(scoutingTemplatesForUnit(unit)[0]?.id || '')
+                }}
+              >
+                {GAME_UNITS.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            <label className="schedule-field">
+              <span>Scouting Template</span>
+              <select
+                value={selectedReportTemplate}
+                onChange={(event) => setReportTemplate(event.target.value)}
+                required
+              >
+                {reportTemplates.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <footer className="schedule-dialog-actions">
+            <button type="button" className="secondary-button" onClick={() => setReportUnit(null)}>
+              Cancel
+            </button>
+            <button type="submit" className="primary-button">
+              Continue
+            </button>
+          </footer>
+        </form>
+      </div>
+    )}
+    {installLinkOpen && (
+      <div
+        className="schedule-overlay"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !busy) setInstallLinkOpen(false)
+        }}
+      >
+        <form
+          ref={installDialogRef}
+          className="schedule-dialog practice-sheet-attachment-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="link-game-plan-install-title"
+          aria-busy={busy}
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (installLinkIds.size)
+              mutate(async () => {
+                await saveInstallLinks([...linkedInstallIds, ...installLinkIds])
+                setInstallLinkOpen(false)
+                setInstallLinkIds(new Set())
+              })
+          }}
+        >
+          <header className="schedule-dialog-header">
+            <div>
+              <Link size={20} aria-hidden="true" />
+              <h2 id="link-game-plan-install-title">Link Installs</h2>
+            </div>
+            <DialogCloseButton onClick={() => setInstallLinkOpen(false)} disabled={busy} />
+          </header>
+          <div className="schedule-dialog-body practice-sheet-attachment-options">
+            {availableInstalls.length ? (
+              availableInstalls.map((item) => (
+                <label className="practice-sheet-attachment-option" key={item.id}>
+                  <input
+                    type="checkbox"
+                    checked={installLinkIds.has(item.id)}
+                    disabled={busy}
+                    onChange={(input) =>
+                      setInstallLinkIds((current) => {
+                        const next = new Set(current)
+                        if (input.target.checked) next.add(item.id)
+                        else next.delete(item.id)
+                        return next
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>{item.name}</strong>
+                    <small>
+                      {item.category || 'Unit not set'} · {playEntryCount(item)}{' '}
+                      {playEntryCount(item) === 1 ? 'play' : 'plays'}
+                    </small>
+                  </span>
+                </label>
+              ))
+            ) : (
+              <p className="practice-sheet-empty">No unlinked installs are available.</p>
+            )}
+          </div>
+          <footer className="schedule-dialog-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setInstallLinkOpen(false)}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={!installLinkIds.size || busy}
+            >
+              {busy ? 'Linking...' : 'Link'}
+            </button>
+          </footer>
+        </form>
+      </div>
+    )}
+    {linkOpen && (
+      <div
+        className="schedule-overlay"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !busy) closeLinkDialog()
+        }}
+      >
+        <form
+          className="schedule-dialog practice-sheet-attachment-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="link-game-plan-event-title"
+          aria-busy={busy}
+          onSubmit={(event) => {
+            event.preventDefault()
+            const activities = availableEvents.filter((item) => linkIds.has(item.id))
+            if (activities.length)
+              mutate(async () => {
+                await Promise.all(
+                  activities.map((activity) =>
+                    api.updateScheduleEvent(activity.id, {
+                      gamePlanIds: [...(activity.gamePlanIds || []), game.id],
+                    }),
+                  ),
+                )
+                closeLinkDialog()
+              })
+          }}
+        >
+          <header className="schedule-dialog-header">
+            <div>
+              <Link size={20} aria-hidden="true" />
+              <h2 id="link-game-plan-event-title">Link Game Plan Events</h2>
+            </div>
+            <DialogCloseButton onClick={closeLinkDialog} disabled={busy} />
+          </header>
+          <div className="schedule-dialog-body practice-sheet-attachment-options">
+            {availableEvents.length ? (
+              availableEvents.map((event) => (
+                <label className="practice-sheet-attachment-option" key={event.id}>
+                  <input
+                    type="checkbox"
+                    checked={linkIds.has(event.id)}
+                    disabled={busy}
+                    onChange={(input) =>
+                      setLinkIds((current) => {
+                        const next = new Set(current)
+                        if (input.target.checked) next.add(event.id)
+                        else next.delete(event.id)
+                        return next
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>{event.name}</strong>
+                    <small>
+                      {dateLabel(event.eventDate)} · {event.eventType}
+                    </small>
+                  </span>
+                </label>
+              ))
+            ) : (
+              <p className="practice-sheet-empty">
+                No events are available to link to this Game Plan.
+              </p>
+            )}
+          </div>
+          <footer className="schedule-dialog-actions">
+            <button
+              type="button"
+              className="secondary-button gp-link-new-event-button"
+              onClick={() => {
+                closeLinkDialog()
+                setActivityDialog('new')
+              }}
+              disabled={busy}
+            >
+              <Plus size={16} />
+              New Event
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={closeLinkDialog}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="primary-button" disabled={!linkIds.size || busy}>
+              {busy ? 'Linking...' : 'Link'}
+            </button>
+          </footer>
+        </form>
+      </div>
+    )}
+    {activityDialog && (
+      <ScheduleEventDialog
+        api={api}
+        key={activityDialog.id || 'new'}
+        initialEvent={activityDialog === 'new' ? undefined : activityDialog}
+        initialDate={today()}
+        canEdit={!readOnly}
+        canCreateGame={false}
+        canDelete={false}
+        onCancel={() => setActivityDialog(null)}
+        onSave={async (payload) => {
+          if (activityDialog === 'new') {
+            const createdEvent = await api.createScheduleEvent({
+              ...payload,
+              gamePlanIds: [game.id],
+            })
+            const scriptPayload = generatedPracticeScriptPayload(
+              createdEvent,
+              payload.practiceScriptUnit,
+            )
+            setActivityDialog(null)
+            if (scriptPayload) {
+              try {
+                await api.createPlaybook(scriptPayload)
+              } catch (failure) {
+                setError(
+                  new Error(
+                    `Practice created, but its Practice Script could not be created: ${failure.message}`,
+                  ),
+                )
+              }
+            }
+          } else {
+            await api.updateScheduleEvent(activityDialog.id, payload)
+            setActivityDialog(null)
+          }
+          setRevision((value) => value + 1)
+        }}
+      />
+    )}
   </section>
 }

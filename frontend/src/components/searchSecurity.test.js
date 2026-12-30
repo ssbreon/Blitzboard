@@ -113,6 +113,7 @@ test('account management controls use effective permissions rather than role lab
   const server = await createServer({ root, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
   try {
     const { AccountViews } = await server.ssrLoadModule('/src/components/account/AccountView.jsx')
+    /** Render team controls for a role and its effective permissions. */
     const render = (role, permissions) => renderToStaticMarkup(createElement(AccountViews, {
       view: 'team', user: { userId: 'coach', preferences: {} }, api: {},
       workspace: { name: 'Alpha', kind: 'team', role, permissions, defaults: {}, subscription: { kind: 'team' }, capabilities: { manageTeam: true } },
@@ -216,6 +217,7 @@ test('account management controls use effective permissions rather than role lab
       open: true, initialName: 'Odd TEX ', suggestionCategory: 'Defense', suggestionLists: { defFront: ['Odd'], defStunt: ['TEX'], defCoverage: ['Cover 3'] },
     }))
     assert.ok(manuallyTypedDefenseStunt.includes('<datalist id="new-play-name-suggestions"><option value="Odd TEX Cover 3"></option></datalist>'))
+    /** Render profile controls with the requested email verification state. */
     const renderProfile = (emailVerified) => renderToStaticMarkup(createElement(AccountViews, {
       view: 'profile', user: { userId: 'coach', name: 'Coach', email: 'coach@example.com', emailVerified, preferences: {} },
       api: {}, workspace: { name: 'Individual', kind: 'individual', role: 'owner', permissions: [], defaults: {}, subscription: {} },
@@ -230,6 +232,7 @@ test('account management controls use effective permissions rather than role lab
   }
 })
 
+/** Run an invitation-dialog check with a temporary DOM and Vite server. */
 async function withTeamInvitationDialog(check) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window
@@ -240,6 +243,7 @@ async function withTeamInvitationDialog(check) {
   const reactRoot = createRoot(document.getElementById('root'))
   try {
     const { TeamInvitationDialog } = await server.ssrLoadModule('/src/components/TeamInvitationDialog.jsx')
+    /** Render the invitation dialog with overridable test properties. */
     const render = async (props) => act(async () => reactRoot.render(createElement(TeamInvitationDialog, {
       api: { previewInvitation: async () => ({ role: 'coach' }) }, token: 'test-invitation',
       saving: false, onCancel: () => {}, ...props,

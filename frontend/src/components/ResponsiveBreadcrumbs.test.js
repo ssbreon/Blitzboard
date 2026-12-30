@@ -19,7 +19,14 @@ test('breadcrumbs reserve overflow space, restore tabs, and support menu navigat
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   let resize
   let available = 304
-  globalThis.ResizeObserver = class { constructor(callback) { resize = callback } observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Expose the resize callback to the test. */
+    constructor(callback) { resize = callback }
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   Object.defineProperty(dom.window.HTMLElement.prototype, 'clientWidth', { get: () => available })
   dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
     return { width: this.classList.contains('breadcrumb-overflow') ? 50 : Number(this.dataset.width || 100) }
@@ -34,13 +41,17 @@ test('breadcrumbs reserve overflow space, restore tabs, and support menu navigat
   try {
     const { ResponsiveBreadcrumbs } = await server.ssrLoadModule('/src/components/ResponsiveBreadcrumbs.jsx')
     let navigated = false
+    /** Render the breadcrumb trail with an optional current-page label. */
     const render = (label = 'Current') => root.render(createElement(ResponsiveBreadcrumbs, null,
       createElement('li', { key: 'root' }, createElement('button', null, 'Root')),
       createElement('li', { key: 'parent' }, createElement('button', { onClick: () => { navigated = true } }, 'Parent')),
       createElement('li', { key: 'current' }, createElement('span', { 'aria-current': 'page' }, label)),
     ))
+    /** Find the visible breadcrumb list. */
     const tabs = () => document.querySelector('.breadcrumb-bar > ol')
+    /** Find the overflow menu. */
     const menu = () => document.querySelector('.breadcrumb-overflow-menu')
+    /** Find the overflow menu trigger. */
     const trigger = () => document.querySelector('[aria-label="More breadcrumbs"]')
     await act(async () => render())
     assert.equal(tabs().children.length, 4)

@@ -154,65 +154,231 @@ export function ScheduleEventDialog({
   }
 
   return (
-    <div className="schedule-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onCancel() }}>
+    <div
+      className="schedule-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onCancel()
+      }}
+    >
       <form className="schedule-dialog" onSubmit={submit} aria-busy={saving}>
         <header className="schedule-dialog-header">
-          <div><CalendarDays size={20} aria-hidden="true" /><h2>{initialEvent ? 'Edit Event' : 'Add Event'}</h2></div>
+          <div>
+            <CalendarDays size={20} aria-hidden="true" />
+            <h2>{initialEvent ? 'Edit Event' : 'Add Event'}</h2>
+          </div>
           <DialogCloseButton onClick={onCancel} disabled={saving} />
         </header>
         <div className="schedule-dialog-content">
-        <div className="schedule-dialog-body">
-          <datalist id="schedule-location-suggestions">{locationSuggestions.map((value) => <option key={value} value={value} />)}</datalist>
-          <label className="schedule-field">
-            <span>Event type</span>
-            <select value={eventType} onChange={(event) => { setEventType(event.target.value); if (event.target.value !== 'Practice') { setPracticeScriptUnit('No'); setDress('') } }} disabled={!canEdit || saving || Boolean(initialEvent)}>
-              <option value="Game" disabled={!canCreateGame && initialEvent?.kind !== 'game'}>Game</option>
-              {EVENT_TYPES.map((type) => <option value={type} key={type}>{type}</option>)}
-            </select>
-          </label>
-          <div className={isGame ? 'schedule-field-row' : undefined}>
+          <div className="schedule-dialog-body">
+            <datalist id="schedule-location-suggestions">
+              {locationSuggestions.map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
             <label className="schedule-field">
-              <span>{isGame ? 'Opponent' : 'Event name'}</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} required disabled={!canEdit || saving} autoFocus />
-            </label>
-            {isGame && <label className="schedule-field"><span>Game Site</span><select value={gameSite} onChange={(event) => setGameSite(event.target.value)} disabled={!canEdit || saving}><option value="">Select game site</option><option value="Home">Home</option><option value="Away">Away</option><option value="Neutral">Neutral</option></select></label>}
-          </div>
-          {isGame && <label className="schedule-field"><span>Location</span><input list="schedule-location-suggestions" value={location} onChange={(event) => setLocation(event.target.value)} disabled={!canEdit || saving} /></label>}
-          <div className="schedule-field-row">
-            <label className="schedule-field"><span>Date</span><input className="date-picker" type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} required disabled={!canEdit || saving} /></label>
-            <label className="schedule-field"><span>Start</span><input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} disabled={!canEdit || saving} /></label>
-            {!isGame && <label className="schedule-field"><span>End</span><input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} disabled={!canEdit || saving} /></label>}
-          </div>
-          {!isGame && <label className="schedule-field"><span>Location</span><input list="schedule-location-suggestions" value={location} onChange={(event) => setLocation(event.target.value)} disabled={!canEdit || saving} /></label>}
-          {eventType === 'Practice' && <label className="schedule-field"><span>Dress</span><select value={dress} onChange={(event) => setDress(event.target.value)} disabled={!canEdit || saving}><option value="">Select dress</option>{PRACTICE_DRESSES.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>}
-          {!isGame && <label className="schedule-field"><span>Notes</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows="3" disabled={!canEdit || saving} />
-          </label>}
-          {showRelatedGame && <div className={`schedule-field-row${eventType === 'Practice' && !initialEvent ? ' schedule-practice-options' : ''}`}>
-            <label className="schedule-field">
-              <span>Related Game</span>
-              <select value={relatedGameId} onChange={(event) => setRelatedGameId(event.target.value)} disabled={!canEdit || saving || loadingRelatedGames}>
-                <option value="">{loadingRelatedGames ? 'Loading games...' : 'No related game'}</option>
-                {relatedGameId && !relatedGames.some((game) => game.id === relatedGameId) && <option value={relatedGameId}>Current linked game</option>}
-                {relatedGames.map((game) => <option key={game.id} value={game.id}>{parseDate(game.gameDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} - {gameOpponent(game) || 'Game'}</option>)}
+              <span>Event type</span>
+              <select
+                value={eventType}
+                onChange={(event) => {
+                  setEventType(event.target.value)
+                  if (event.target.value !== 'Practice') {
+                    setPracticeScriptUnit('No')
+                    setDress('')
+                  }
+                }}
+                disabled={!canEdit || saving || Boolean(initialEvent)}
+              >
+                <option value="Game" disabled={!canCreateGame && initialEvent?.kind !== 'game'}>
+                  Game
+                </option>
+                {EVENT_TYPES.map((type) => (
+                  <option value={type} key={type}>
+                    {type}
+                  </option>
+                ))}
               </select>
             </label>
-            {eventType === 'Practice' && !initialEvent && <label className="schedule-field">
-              <span>Generate Practice Script?</span>
-              <select value={practiceScriptUnit} onChange={(event) => setPracticeScriptUnit(event.target.value)} disabled={!canEdit || saving}>
-                <option value="No">No</option>
-                <option value="Offense">Offense (Scout Defense)</option>
-                <option value="Defense">Defense (Scout Offense)</option>
-                <option value="Special Teams">Special Teams</option>
-              </select>
-            </label>}
-          </div>}
-          <ErrorDialog error={error} message="We couldn't save this event. Your changes are still here so you can try again." />
-        </div>
+            <div className={isGame ? 'schedule-field-row' : undefined}>
+              <label className="schedule-field">
+                <span>{isGame ? 'Opponent' : 'Event name'}</span>
+                <input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  disabled={!canEdit || saving}
+                  autoFocus
+                />
+              </label>
+              {isGame && (
+                <label className="schedule-field">
+                  <span>Game Site</span>
+                  <select
+                    value={gameSite}
+                    onChange={(event) => setGameSite(event.target.value)}
+                    disabled={!canEdit || saving}
+                  >
+                    <option value="">Select game site</option>
+                    <option value="Home">Home</option>
+                    <option value="Away">Away</option>
+                    <option value="Neutral">Neutral</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            {isGame && (
+              <label className="schedule-field">
+                <span>Location</span>
+                <input
+                  list="schedule-location-suggestions"
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                  disabled={!canEdit || saving}
+                />
+              </label>
+            )}
+            <div className="schedule-field-row">
+              <label className="schedule-field">
+                <span>Date</span>
+                <input
+                  className="date-picker"
+                  type="date"
+                  value={eventDate}
+                  onChange={(event) => setEventDate(event.target.value)}
+                  required
+                  disabled={!canEdit || saving}
+                />
+              </label>
+              <label className="schedule-field">
+                <span>Start</span>
+                <input
+                  type="time"
+                  value={startTime}
+                  onChange={(event) => setStartTime(event.target.value)}
+                  disabled={!canEdit || saving}
+                />
+              </label>
+              {!isGame && (
+                <label className="schedule-field">
+                  <span>End</span>
+                  <input
+                    type="time"
+                    value={endTime}
+                    onChange={(event) => setEndTime(event.target.value)}
+                    disabled={!canEdit || saving}
+                  />
+                </label>
+              )}
+            </div>
+            {!isGame && (
+              <label className="schedule-field">
+                <span>Location</span>
+                <input
+                  list="schedule-location-suggestions"
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                  disabled={!canEdit || saving}
+                />
+              </label>
+            )}
+            {eventType === 'Practice' && (
+              <label className="schedule-field">
+                <span>Dress</span>
+                <select
+                  value={dress}
+                  onChange={(event) => setDress(event.target.value)}
+                  disabled={!canEdit || saving}
+                >
+                  <option value="">Select dress</option>
+                  {PRACTICE_DRESSES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!isGame && (
+              <label className="schedule-field">
+                <span>Notes</span>
+                <textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  rows="3"
+                  disabled={!canEdit || saving}
+                />
+              </label>
+            )}
+            {showRelatedGame && (
+              <div
+                className={`schedule-field-row${eventType === 'Practice' && !initialEvent ? ' schedule-practice-options' : ''}`}
+              >
+                <label className="schedule-field">
+                  <span>Related Game</span>
+                  <select
+                    value={relatedGameId}
+                    onChange={(event) => setRelatedGameId(event.target.value)}
+                    disabled={!canEdit || saving || loadingRelatedGames}
+                  >
+                    <option value="">
+                      {loadingRelatedGames ? 'Loading games...' : 'No related game'}
+                    </option>
+                    {relatedGameId && !relatedGames.some((game) => game.id === relatedGameId) && (
+                      <option value={relatedGameId}>Current linked game</option>
+                    )}
+                    {relatedGames.map((game) => (
+                      <option key={game.id} value={game.id}>
+                        {parseDate(game.gameDate).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}{' '}
+                        - {gameOpponent(game) || 'Game'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {eventType === 'Practice' && !initialEvent && (
+                  <label className="schedule-field">
+                    <span>Generate Practice Script?</span>
+                    <select
+                      value={practiceScriptUnit}
+                      onChange={(event) => setPracticeScriptUnit(event.target.value)}
+                      disabled={!canEdit || saving}
+                    >
+                      <option value="No">No</option>
+                      <option value="Offense">Offense (Scout Defense)</option>
+                      <option value="Defense">Defense (Scout Offense)</option>
+                      <option value="Special Teams">Special Teams</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
+            <ErrorDialog
+              error={error}
+              message="We couldn't save this event. Your changes are still here so you can try again."
+            />
+          </div>
         </div>
         <footer className="schedule-dialog-actions">
-          {initialEvent && canDelete && <button type="button" className="schedule-delete-button" onClick={onDelete} disabled={saving}><Trash2 size={16} /> Delete</button>}
-          <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>Cancel</button>
-          {canEdit && <button type="submit" className="primary-button" disabled={saving || loadingRelatedGames}>{saving ? 'Saving…' : 'Save Event'}</button>}
+          {initialEvent && canDelete && (
+            <button
+              type="button"
+              className="schedule-delete-button"
+              onClick={onDelete}
+              disabled={saving}
+            >
+              <Trash2 size={16} /> Delete
+            </button>
+          )}
+          <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
+            Cancel
+          </button>
+          {canEdit && (
+            <button type="submit" className="primary-button" disabled={saving || loadingRelatedGames}>
+              {saving ? 'Saving…' : 'Save Event'}
+            </button>
+          )}
         </footer>
       </form>
     </div>
@@ -230,16 +396,89 @@ function CalendarEventPill({ event, canEdit, movingEventKey, onOpenEvent, onCont
   const BusIcon = EVENT_TYPE_ICONS['Board Bus']
   const eventIcon = event.eventType === 'Film Review' ? <FilmIcon size={14} aria-hidden="true" /> : event.eventType === 'Practice' ? <PracticeIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meal' ? <MealIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meeting' ? <UsersRound size={14} aria-hidden="true" /> : event.eventType === 'Board Bus' ? <BusIcon size={14} aria-hidden="true" /> : <Clock3 size={14} aria-hidden="true" />
   const isMoving = movingEventKey === eventKey
-  const linkedIndicator = event.kind !== 'game' && event.gamePlanIds?.length > 0 ? <span className="schedule-event-link-indicator" title="Linked to a Game" aria-label="Linked to a Game"><Link size={12} aria-hidden="true" /></span> : null
+  const linkedIndicator = event.kind !== 'game' && event.gamePlanIds?.length > 0 ? <span
+    className="schedule-event-link-indicator"
+    title="Linked to a Game"
+    aria-label="Linked to a Game"
+  >
+    <Link size={12} aria-hidden="true" />
+  </span> : null
   return <div className={eventClass} onContextMenu={(contextEvent) => onContextMenu(contextEvent, event)}>
-    <button type="button" className="schedule-event-content" onClick={() => onOpenEvent(event)} title={`${calendarTime(event)} ${event.name}`}>
-      {event.kind === 'game' ? <>{calendarTime(event) && <span className="schedule-event-time">{calendarTime(event)}</span>}<span className="schedule-event-details"><span className="schedule-event-label"><span className="schedule-football" aria-hidden="true">🏈</span><span className="schedule-event-name">{gameEventLabel(event)}</span></span>{event.location?.trim() && <span className="schedule-event-location" title={event.location}>{event.location}</span>}{event.result && <span className={gameResultClass(event.result)}>{event.result}</span>}</span></> : <>{eventTime(event) && <span className="schedule-event-time">{calendarTime(event)}</span>}{showNotes ? <span className="schedule-event-details"><span className="schedule-event-label">{eventIcon}<span className="schedule-event-name">{event.name}</span>{linkedIndicator}</span>{event.notes?.trim() && <span className="schedule-event-notes" title={event.notes}>{event.notes}</span>}</span> : <span className="schedule-event-label">{eventIcon}<span className="schedule-event-name">{event.name}</span>{linkedIndicator}</span>}</>}
+    <button
+      type="button"
+      className="schedule-event-content"
+      onClick={() => onOpenEvent(event)}
+      title={`${calendarTime(event)} ${event.name}`}
+    >
+      {event.kind === 'game' ? (
+        <>
+          {calendarTime(event) && (
+            <span className="schedule-event-time">{calendarTime(event)}</span>
+          )}
+          <span className="schedule-event-details">
+            <span className="schedule-event-label">
+              <span className="schedule-football" aria-hidden="true">
+                🏈
+              </span>
+              <span className="schedule-event-name">{gameEventLabel(event)}</span>
+            </span>
+            {event.location?.trim() && (
+              <span className="schedule-event-location" title={event.location}>
+                {event.location}
+              </span>
+            )}
+            {event.result && <span className={gameResultClass(event.result)}>{event.result}</span>}
+          </span>
+        </>
+      ) : (
+        <>
+          {eventTime(event) && <span className="schedule-event-time">{calendarTime(event)}</span>}
+          {showNotes ? (
+            <span className="schedule-event-details">
+              <span className="schedule-event-label">
+                {eventIcon}
+                <span className="schedule-event-name">{event.name}</span>
+                {linkedIndicator}
+              </span>
+              {event.notes?.trim() && (
+                <span className="schedule-event-notes" title={event.notes}>
+                  {event.notes}
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="schedule-event-label">
+              {eventIcon}
+              <span className="schedule-event-name">{event.name}</span>
+              {linkedIndicator}
+            </span>
+          )}
+        </>
+      )}
     </button>
-    {canEdit && <button type="button" className="schedule-event-drag-handle" aria-label={`${isMoving ? 'Saving' : 'Drag'} ${event.kind === 'game' ? gameOpponent(event) || 'game' : event.name}`} title={isMoving ? 'Saving event' : 'Drag event'} disabled={isMoving} draggable={!isMoving} aria-busy={isMoving} onDragStart={(dragEvent) => {
-      dragEvent.dataTransfer.effectAllowed = 'move'
-      dragEvent.dataTransfer.setData('text/plain', eventKey)
-      onDragEvent(event)
-    }} onDragEnd={onDragEnd}>{isMoving ? <LoaderCircle size={15} className="schedule-event-saving-spinner" aria-hidden="true" /> : <GripVertical size={15} aria-hidden="true" />}</button>}
+    {canEdit && (
+      <button
+        type="button"
+        className="schedule-event-drag-handle"
+        aria-label={`${isMoving ? 'Saving' : 'Drag'} ${event.kind === 'game' ? gameOpponent(event) || 'game' : event.name}`}
+        title={isMoving ? 'Saving event' : 'Drag event'}
+        disabled={isMoving}
+        draggable={!isMoving}
+        aria-busy={isMoving}
+        onDragStart={(dragEvent) => {
+          dragEvent.dataTransfer.effectAllowed = 'move'
+          dragEvent.dataTransfer.setData('text/plain', eventKey)
+          onDragEvent(event)
+        }}
+        onDragEnd={onDragEnd}
+      >
+        {isMoving ? (
+          <LoaderCircle size={15} className="schedule-event-saving-spinner" aria-hidden="true" />
+        ) : (
+          <GripVertical size={15} aria-hidden="true" />
+        )}
+      </button>
+    )}
   </div>
 }
 
@@ -292,14 +531,28 @@ function ScheduleEventContextMenu({ event, position, canEdit, canDelete, onClose
   ]
 
   return createPortal(
-    <div className="toolbar-dropdown row-actions-dropdown" ref={menuRef} role="menu" tabIndex={-1}
-      style={{ position: 'fixed', top: position.top, right: position.right }}>
-      {actions.map((action) => <button key={action.key} type="button" role="menuitem"
-        className={`menu-item${action.destructive ? ' row-actions-destructive' : ''}`}
-        onClick={() => { onClose(); action.onClick() }}>
-        <action.icon className="menu-item-icon" aria-hidden="true" />
-        {action.label}
-      </button>)}
+    <div
+      className="toolbar-dropdown row-actions-dropdown"
+      ref={menuRef}
+      role="menu"
+      tabIndex={-1}
+      style={{ position: 'fixed', top: position.top, right: position.right }}
+    >
+      {actions.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          role="menuitem"
+          className={`menu-item${action.destructive ? ' row-actions-destructive' : ''}`}
+          onClick={() => {
+            onClose()
+            action.onClick()
+          }}
+        >
+          <action.icon className="menu-item-icon" aria-hidden="true" />
+          {action.label}
+        </button>
+      ))}
     </div>,
     document.body
   )
@@ -309,26 +562,66 @@ function ScheduleDays({ month, mode, eventsByDate, canEdit, draggedEvent, dropTa
   const days = buildCalendarDays(month, mode)
   const today = dateKey(new Date())
   return <>
-    <div className="schedule-weekdays" aria-hidden="true">{WEEKDAYS.map((label) => <div key={label}>{label}</div>)}</div>
-    <div className="schedule-days">{days.map((date) => {
-      const key = dateKey(date)
-      return <section key={key} className={`schedule-day${date.getMonth() !== month.getMonth() && mode === 'month' ? ' outside-month' : ''}${key === today ? ' today' : ''}${pulseToday && key === today ? ' today-pulse' : ''}${dropTargetDate === key ? ' schedule-drop-target' : ''}`} aria-label={displayDate(date)}
-        onDragOver={(dragEvent) => {
-          if (!canEdit || !draggedEvent || draggedEvent.eventDate === key || movingEventKey) return
-          dragEvent.preventDefault()
-          dragEvent.dataTransfer.dropEffect = 'move'
-          onDropTarget(key)
-        }}
-        onDragLeave={(dragEvent) => { if (!dragEvent.currentTarget.contains(dragEvent.relatedTarget)) onDropTarget(null) }}
-        onDrop={(dropEvent) => {
-          dropEvent.preventDefault()
-          onDropTarget(null)
-          if (draggedEvent) void onMoveEvent(draggedEvent, key)
-        }}>
-        <header><span>{date.getDate()}</span>{mode === 'week' && <small>{date.toLocaleDateString(undefined, { month: 'short' })}</small>}{canEdit && <button type="button" className="schedule-day-add" aria-label={`Add event ${key}`} onClick={() => onAddEvent(key)}><Plus size={15} /></button>}</header>
-        <div className="schedule-day-events">{(eventsByDate.get(key) || []).map((event) => <CalendarEventPill key={`${event.kind}-${event.id}`} event={event} canEdit={canEdit} movingEventKey={movingEventKey} {...eventProps} />)}</div>
-      </section>
-    })}</div>
+    <div className="schedule-weekdays" aria-hidden="true">
+      {WEEKDAYS.map((label) => (
+        <div key={label}>{label}</div>
+      ))}
+    </div>
+    <div className="schedule-days">
+      {days.map((date) => {
+        const key = dateKey(date)
+        return (
+          <section
+            key={key}
+            className={`schedule-day${date.getMonth() !== month.getMonth() && mode === 'month' ? ' outside-month' : ''}${key === today ? ' today' : ''}${pulseToday && key === today ? ' today-pulse' : ''}${dropTargetDate === key ? ' schedule-drop-target' : ''}`}
+            aria-label={displayDate(date)}
+            onDragOver={(dragEvent) => {
+              if (!canEdit || !draggedEvent || draggedEvent.eventDate === key || movingEventKey)
+                return
+              dragEvent.preventDefault()
+              dragEvent.dataTransfer.dropEffect = 'move'
+              onDropTarget(key)
+            }}
+            onDragLeave={(dragEvent) => {
+              if (!dragEvent.currentTarget.contains(dragEvent.relatedTarget)) onDropTarget(null)
+            }}
+            onDrop={(dropEvent) => {
+              dropEvent.preventDefault()
+              onDropTarget(null)
+              if (draggedEvent) void onMoveEvent(draggedEvent, key)
+            }}
+          >
+            <header>
+              <span>{date.getDate()}</span>
+              {mode === 'week' && (
+                <small>{date.toLocaleDateString(undefined, { month: 'short' })}</small>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
+                  className="schedule-day-add"
+                  aria-label={`Add event ${key}`}
+                  onClick={() => onAddEvent(key)}
+                >
+                  <Plus size={15} />
+                </button>
+              )}
+            </header>
+            <div className="schedule-day-events">
+              {(eventsByDate.get(key) || []).map((event) => (
+                <CalendarEventPill
+                  key={`${event.kind}-${event.id}`}
+                  event={event}
+                  canEdit={canEdit}
+                  movingEventKey={movingEventKey}
+                  {...eventProps}
+                />
+              ))}
+            </div>
+          </section>
+        )
+      })}
+    </div>
   </>
 }
 
@@ -345,20 +638,75 @@ export function MonthCalendar({ month, showHeading = false, highlightCurrent = f
 export function YearCalendar({ date, eventsByDate, onSelectMonth }) {
   const today = dateKey(new Date())
   return <div className="schedule-year">
-    <div className="schedule-year-legend" aria-label="Event types">{Object.entries(EVENT_INDICATORS).map(([type, symbol]) => <span key={type}><span className={`schedule-indicator schedule-indicator-${type.toLowerCase().replaceAll(' ', '-')}`} aria-hidden="true">{symbol}</span>{type}</span>)}</div>
-    <div className="schedule-year-months">{scheduleMonths(date, ScheduleView.YEAR).map((month) => <button key={monthKey(month)} type="button" className="schedule-mini-month" aria-label={`Open ${month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`} onClick={() => onSelectMonth(month)}>
-      <span className="schedule-mini-heading">{month.toLocaleDateString(undefined, { month: 'long' })}</span>
-      <span className="schedule-mini-weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day.slice(0, 2)}</span>)}</span>
-      <span className="schedule-mini-days">{buildCalendarDays(month, 'month').map((day) => {
-        const key = dateKey(day)
-        const inMonth = day.getMonth() === month.getMonth()
-        const dayEvents = inMonth ? eventsByDate.get(key) || [] : []
-        const types = [...new Set(dayEvents.map((event) => event.eventType))]
-        return <span key={key} className={`schedule-mini-day${key === today ? ' today' : ''}`} title={inMonth ? `${displayDate(day)}${dayEvents.length ? `: ${dayEvents.map((event) => `${calendarTime(event)} ${event.name}`).join(', ')}` : ''}` : undefined}>
-          {inMonth && <><span>{day.getDate()}</span><span className="schedule-mini-indicators">{types.map((type) => <span key={type} className={`schedule-indicator schedule-indicator-${type.toLowerCase().replaceAll(' ', '-')}`} aria-label={`${dayEvents.filter((event) => event.eventType === type).length} ${type}`}>{EVENT_INDICATORS[type] || EVENT_INDICATORS.Other}</span>)}</span></>}
+    <div className="schedule-year-legend" aria-label="Event types">
+      {Object.entries(EVENT_INDICATORS).map(([type, symbol]) => (
+        <span key={type}>
+          <span
+            className={`schedule-indicator schedule-indicator-${type.toLowerCase().replaceAll(' ', '-')}`}
+            aria-hidden="true"
+          >
+            {symbol}
+          </span>
+          {type}
         </span>
-      })}</span>
-    </button>)}</div>
+      ))}
+    </div>
+    <div className="schedule-year-months">
+      {scheduleMonths(date, ScheduleView.YEAR).map((month) => (
+        <button
+          key={monthKey(month)}
+          type="button"
+          className="schedule-mini-month"
+          aria-label={`Open ${month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`}
+          onClick={() => onSelectMonth(month)}
+        >
+          <span className="schedule-mini-heading">
+            {month.toLocaleDateString(undefined, { month: 'long' })}
+          </span>
+          <span className="schedule-mini-weekdays" aria-hidden="true">
+            {WEEKDAYS.map((day) => (
+              <span key={day}>{day.slice(0, 2)}</span>
+            ))}
+          </span>
+          <span className="schedule-mini-days">
+            {buildCalendarDays(month, 'month').map((day) => {
+              const key = dateKey(day)
+              const inMonth = day.getMonth() === month.getMonth()
+              const dayEvents = inMonth ? eventsByDate.get(key) || [] : []
+              const types = [...new Set(dayEvents.map((event) => event.eventType))]
+              return (
+                <span
+                  key={key}
+                  className={`schedule-mini-day${key === today ? ' today' : ''}`}
+                  title={
+                    inMonth
+                      ? `${displayDate(day)}${dayEvents.length ? `: ${dayEvents.map((event) => `${calendarTime(event)} ${event.name}`).join(', ')}` : ''}`
+                      : undefined
+                  }
+                >
+                  {inMonth && (
+                    <>
+                      <span>{day.getDate()}</span>
+                      <span className="schedule-mini-indicators">
+                        {types.map((type) => (
+                          <span
+                            key={type}
+                            className={`schedule-indicator schedule-indicator-${type.toLowerCase().replaceAll(' ', '-')}`}
+                            aria-label={`${dayEvents.filter((event) => event.eventType === type).length} ${type}`}
+                          >
+                            {EVENT_INDICATORS[type] || EVENT_INDICATORS.Other}
+                          </span>
+                        ))}
+                      </span>
+                    </>
+                  )}
+                </span>
+              )
+            })}
+          </span>
+        </button>
+      ))}
+    </div>
   </div>
 }
 
@@ -627,93 +975,259 @@ export function TeamSchedule({
     <main className="team-schedule">
       <header className="schedule-toolbar">
         <div className="schedule-subtoolbar-actions">
-          <button type="button" className="primary-button" disabled={!canEdit} onClick={() => setDialog({ date: dateKey(calendarDate) })}><ToolbarPlusIcon icon={CalendarDays} />New Event</button>
-          <label className="schedule-jump-picker" htmlFor="jump-to-date"><span>Jump to</span><input className="date-picker" id="jump-to-date" aria-label="Jump to date" type="date" value={dateKey(calendarDate)} onChange={(event) => { if (event.target.value) setCalendarDate(parseDate(event.target.value)) }} /></label>
+          <button
+            type="button"
+            className="primary-button"
+            disabled={!canEdit}
+            onClick={() => setDialog({ date: dateKey(calendarDate) })}
+          >
+            <ToolbarPlusIcon icon={CalendarDays} />
+            New Event
+          </button>
+          <label className="schedule-jump-picker" htmlFor="jump-to-date">
+            <span>Jump to</span>
+            <input
+              className="date-picker"
+              id="jump-to-date"
+              aria-label="Jump to date"
+              type="date"
+              value={dateKey(calendarDate)}
+              onChange={(event) => {
+                if (event.target.value) setCalendarDate(parseDate(event.target.value))
+              }}
+            />
+          </label>
         </div>
         <div className="schedule-toolbar-controls">
-          <button type="button" className="secondary-button" onClick={() => { setCalendarDate(new Date()); setTodayPulse({}) }}>Today</button>
-          <button type="button" className="schedule-icon-button" aria-label="Previous period" onClick={() => moveCalendar(-1)}><ChevronLeft size={20} /></button>
-          <label className="schedule-month-picker"><span className="sr-only">Choose month</span><input type="month" value={monthKey(calendarDate)} onChange={(event) => { if (event.target.value) setCalendarDate(parseDate(`${event.target.value}-01`)) }} /></label>
-          <button type="button" className="schedule-icon-button" aria-label="Next period" onClick={() => moveCalendar(1)}><ChevronRight size={20} /></button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              setCalendarDate(new Date())
+              setTodayPulse({})
+            }}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            className="schedule-icon-button"
+            aria-label="Previous period"
+            onClick={() => moveCalendar(-1)}
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <label className="schedule-month-picker">
+            <span className="sr-only">Choose month</span>
+            <input
+              type="month"
+              value={monthKey(calendarDate)}
+              onChange={(event) => {
+                if (event.target.value) setCalendarDate(parseDate(`${event.target.value}-01`))
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="schedule-icon-button"
+            aria-label="Next period"
+            onClick={() => moveCalendar(1)}
+          >
+            <ChevronRight size={20} />
+          </button>
           <div className="schedule-view-actions">
             <div className="schedule-view-switch" role="group" aria-label="Calendar view">
-              {SCHEDULE_VIEWS.map((view) => <button key={view} type="button" aria-pressed={mode === view} onClick={() => setMode(view)}>{view[0].toUpperCase() + view.slice(1)}</button>)}
+              {SCHEDULE_VIEWS.map((view) => (
+                <button
+                  key={view}
+                  type="button"
+                  aria-pressed={mode === view}
+                  onClick={() => setMode(view)}
+                >
+                  {view[0].toUpperCase() + view.slice(1)}
+                </button>
+              ))}
             </div>
             <div className="schedule-view-menu" ref={viewMenuRef}>
-              <button type="button" className="hamburger-button" aria-label="Schedule view options" aria-haspopup="true" aria-expanded={viewMenuOpen} title="Schedule view options" onClick={() => setViewMenuOpen((open) => !open)}>
+              <button
+                type="button"
+                className="hamburger-button"
+                aria-label="Schedule view options"
+                aria-haspopup="true"
+                aria-expanded={viewMenuOpen}
+                title="Schedule view options"
+                onClick={() => setViewMenuOpen((open) => !open)}
+              >
                 <Menu size={19} aria-hidden="true" />
               </button>
-              {viewMenuOpen && <div className="toolbar-dropdown data-grid-toolbar-dropdown schedule-view-dropdown" role="menu" aria-label="Schedule options">
-                <div className="data-grid-menu-panes">
-                  <div className="data-grid-status-filter" role="group" aria-label="Schedule view">
-                    <div className="account-menu-section-label">View</div>
-                    {[
-                      { id: 'calendar', label: 'Calendar View', icon: CalendarDays },
-                      { id: 'grid', label: 'Grid View', icon: Table2 },
-                    ].map(({ id, label, icon: Icon }) => (
-                      <button key={id} type="button" role="menuitemradio" className="menu-item-radio" aria-checked={displayMode === id} onClick={() => { onDisplayModeChange(id); setViewMenuOpen(false) }}>
-                        <Icon size={16} className="data-grid-option-icon" aria-hidden="true" />
-                        <span>{label}</span>
-                        <Check size={16} className="data-grid-status-check" aria-hidden="true" />
+              {viewMenuOpen && (
+                <div
+                  className="toolbar-dropdown data-grid-toolbar-dropdown schedule-view-dropdown"
+                  role="menu"
+                  aria-label="Schedule options"
+                >
+                  <div className="data-grid-menu-panes">
+                    <div className="data-grid-status-filter" role="group" aria-label="Schedule view">
+                      <div className="account-menu-section-label">View</div>
+                      {[
+                        { id: 'calendar', label: 'Calendar View', icon: CalendarDays },
+                        { id: 'grid', label: 'Grid View', icon: Table2 },
+                      ].map(({ id, label, icon: Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="menuitemradio"
+                          className="menu-item-radio"
+                          aria-checked={displayMode === id}
+                          onClick={() => {
+                            onDisplayModeChange(id)
+                            setViewMenuOpen(false)
+                          }}
+                        >
+                          <Icon size={16} className="data-grid-option-icon" aria-hidden="true" />
+                          <span>{label}</span>
+                          <Check size={16} className="data-grid-status-check" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      className="data-grid-menu-actions"
+                      role="group"
+                      aria-label="Schedule actions"
+                    >
+                      <div className="account-menu-section-label">Actions</div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="menu-item"
+                        onClick={() => {
+                          api.breadcrumbCache.clear()
+                          setRefresh((value) => value + 1)
+                          setViewMenuOpen(false)
+                        }}
+                      >
+                        <RefreshCw className="menu-item-icon" aria-hidden="true" />
+                        <span className="data-grid-menu-action-label">Refresh</span>
                       </button>
-                    ))}
-                  </div>
-                  <div className="data-grid-menu-actions" role="group" aria-label="Schedule actions">
-                    <div className="account-menu-section-label">Actions</div>
-                    <button type="button" role="menuitem" className="menu-item" onClick={() => { api.breadcrumbCache.clear(); setRefresh((value) => value + 1); setViewMenuOpen(false) }}>
-                      <RefreshCw className="menu-item-icon" aria-hidden="true" />
-                      <span className="data-grid-menu-action-label">Refresh</span>
-                    </button>
-                    <button type="button" role="menuitem" className="menu-item" onClick={() => { window.print(); setViewMenuOpen(false) }}>
-                      <Printer className="menu-item-icon" aria-hidden="true" />
-                      <span className="data-grid-menu-action-label">Print</span>
-                    </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="menu-item"
+                        onClick={() => {
+                          window.print()
+                          setViewMenuOpen(false)
+                        }}
+                      >
+                        <Printer className="menu-item-icon" aria-hidden="true" />
+                        <span className="data-grid-menu-action-label">Print</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>}
+              )}
             </div>
           </div>
         </div>
       </header>
-      <ErrorDialog error={error} message="We couldn't load or update your schedule. Please try again." />
-      {displayMode === 'calendar' ? loading ? <LoadingIndicator className="schedule-loading" label="Loading schedule..." />
-        : mode === ScheduleView.YEAR ? <YearCalendar date={calendarDate} eventsByDate={eventsByDate} onSelectMonth={(month) => { setCalendarDate(month); setMode(ScheduleView.MONTH) }} />
-          : mode === ScheduleView.QUARTER ? <div className="schedule-quarter">{scheduleMonths(calendarDate, mode).map((month, index) => <MonthCalendar key={monthKey(month)} month={month} showHeading highlightCurrent={index === 1} {...calendarProps} />)}</div>
-            : mode === ScheduleView.MONTH ? <MonthCalendar month={calendarDate} {...calendarProps} />
-              : <div className="schedule-calendar schedule-week"><ScheduleDays month={calendarDate} mode="week" {...calendarProps} /></div>
-        : <section className="schedule-grid-view" aria-label="Schedule events">
-        {loading ? <LoadingIndicator className="schedule-loading" label="Loading schedule..." /> : !error && <DataGrid
-          title="Schedule Events"
-          columns={scheduleGridColumns}
-          items={periodEvents}
-          compact
-          rowType="Event"
-          getRowIcon={(event) => EVENT_TYPE_ICONS[event.eventType] || Clock3}
-          rowClassName={(event) => event.eventDate < todayKey ? 'schedule-grid-row-past' : undefined}
-          onRowDoubleClick={openEvent}
-          rowActions={(event) => [{ label: 'Open', icon: FolderOpen, onClick: () => openEvent(event) }]}
-        />}
-      </section>}
-      {dialog && <ScheduleEventDialog api={api} initialEvent={dialog.event} initialDate={dialog.date} canEdit={canEdit} canCreateGame={canCreateGame} canDelete={canDelete} locationSuggestions={locationSuggestions} onCancel={() => setDialog(null)} onSave={saveEvent} onDelete={() => setEventToDelete(dialog.event)} />}
-      {eventContextMenu && <ScheduleEventContextMenu
-        event={eventContextMenu.event}
-        position={eventContextMenu}
-        canEdit={canEdit}
-        canDelete={canDelete}
-        onClose={() => setEventContextMenu(null)}
-        onOpen={openEvent}
-        onDuplicate={setEventToDuplicate}
-        onDelete={(event) => setEventToDelete(event)}
-      />}
-      {eventToDuplicate && <DuplicateItemDialog
-        onCancel={() => setEventToDuplicate(null)}
-        onDuplicate={(name) => duplicateEvent(eventToDuplicate, name)}
-      />}
-      {eventToDelete && <DeleteConfirmationDialog
-        message={`Are you sure you want to delete "${eventToDelete.kind === 'game' ? eventToDelete.opponent || eventToDelete.name : eventToDelete.name}"? This cannot be undone.`}
-        onCancel={() => setEventToDelete(null)}
-        onConfirm={() => removeEvent(eventToDelete)}
-      />}
+      <ErrorDialog
+        error={error}
+        message="We couldn't load or update your schedule. Please try again."
+      />
+      {displayMode === 'calendar' ? (
+        loading ? (
+          <LoadingIndicator className="schedule-loading" label="Loading schedule..." />
+        ) : mode === ScheduleView.YEAR ? (
+          <YearCalendar
+            date={calendarDate}
+            eventsByDate={eventsByDate}
+            onSelectMonth={(month) => {
+              setCalendarDate(month)
+              setMode(ScheduleView.MONTH)
+            }}
+          />
+        ) : mode === ScheduleView.QUARTER ? (
+          <div className="schedule-quarter">
+            {scheduleMonths(calendarDate, mode).map((month, index) => (
+              <MonthCalendar
+                key={monthKey(month)}
+                month={month}
+                showHeading
+                highlightCurrent={index === 1}
+                {...calendarProps}
+              />
+            ))}
+          </div>
+        ) : mode === ScheduleView.MONTH ? (
+          <MonthCalendar month={calendarDate} {...calendarProps} />
+        ) : (
+          <div className="schedule-calendar schedule-week">
+            <ScheduleDays month={calendarDate} mode="week" {...calendarProps} />
+          </div>
+        )
+      ) : (
+        <section className="schedule-grid-view" aria-label="Schedule events">
+          {loading ? (
+            <LoadingIndicator className="schedule-loading" label="Loading schedule..." />
+          ) : (
+            !error && (
+              <DataGrid
+                title="Schedule Events"
+                columns={scheduleGridColumns}
+                items={periodEvents}
+                compact
+                rowType="Event"
+                getRowIcon={(event) => EVENT_TYPE_ICONS[event.eventType] || Clock3}
+                rowClassName={(event) =>
+                  event.eventDate < todayKey ? 'schedule-grid-row-past' : undefined
+                }
+                onRowDoubleClick={openEvent}
+                rowActions={(event) => [
+                  { label: 'Open', icon: FolderOpen, onClick: () => openEvent(event) },
+                ]}
+              />
+            )
+          )}
+        </section>
+      )}
+      {dialog && (
+        <ScheduleEventDialog
+          api={api}
+          initialEvent={dialog.event}
+          initialDate={dialog.date}
+          canEdit={canEdit}
+          canCreateGame={canCreateGame}
+          canDelete={canDelete}
+          locationSuggestions={locationSuggestions}
+          onCancel={() => setDialog(null)}
+          onSave={saveEvent}
+          onDelete={() => setEventToDelete(dialog.event)}
+        />
+      )}
+      {eventContextMenu && (
+        <ScheduleEventContextMenu
+          event={eventContextMenu.event}
+          position={eventContextMenu}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          onClose={() => setEventContextMenu(null)}
+          onOpen={openEvent}
+          onDuplicate={setEventToDuplicate}
+          onDelete={(event) => setEventToDelete(event)}
+        />
+      )}
+      {eventToDuplicate && (
+        <DuplicateItemDialog
+          onCancel={() => setEventToDuplicate(null)}
+          onDuplicate={(name) => duplicateEvent(eventToDuplicate, name)}
+        />
+      )}
+      {eventToDelete && (
+        <DeleteConfirmationDialog
+          message={`Are you sure you want to delete "${eventToDelete.kind === 'game' ? eventToDelete.opponent || eventToDelete.name : eventToDelete.name}"? This cannot be undone.`}
+          onCancel={() => setEventToDelete(null)}
+          onConfirm={() => removeEvent(eventToDelete)}
+        />
+      )}
     </main>
   )
 }

@@ -87,10 +87,12 @@ export function createBreadcrumbCache() {
   }
 
   return {
+    /** Read a cached list, coalescing concurrent requests. */
     async read(path, load) {
       if (!listPath.test(path.split('?')[0])) return load()
       if (lists.has(path)) return { ...lists.get(path) }
       if (!pending.has(path)) {
+        /** Load a list and retry if a mutation invalidated the response. */
         const loadList = async () => {
           // Retry reads that overlapped a mutation so stale responses are not cached.
           const startedAt = version
@@ -107,9 +109,13 @@ export function createBreadcrumbCache() {
       return { ...await pending.get(path) }
     },
     apply,
+    /** Remember an owner's display name. */
     setOwner(id, name) { if (id && name) owners.set(id, name) },
+    /** Clear cached lists and notify subscribers. */
     clear() { lists.clear(); notify() },
+    /** Register a cache-change listener and return its unsubscribe function. */
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+    /** Return the version used to track cache changes. */
     getSnapshot() { return version },
   }
 }

@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BookOpen, Check, ChevronDown, ClipboardList, ExternalLink, GripVertical, PanelBottom, Plus, X } from 'lucide-react'
@@ -202,24 +207,30 @@ export function PlayerAssignments({
       aria-label="Player assignments"
       tabIndex={open ? -1 : undefined}
       hidden={!open}
-      style={undocked
-        ? { left: position.x, top: position.y }
-        : open
-          ? {
-              left: popoverPosition.left,
-              top: popoverPosition.top,
-              height: `min(${Math.max(0, fieldHeight - 6)}px, calc(100dvh - 24px))`,
-              maxHeight: 'none',
-              '--assignment-pointer-x': `${popoverPosition.pointerX}px`,
+      style={
+        undocked
+          ? { left: position.x, top: position.y }
+          : open
+            ? {
+                left: popoverPosition.left,
+                top: popoverPosition.top,
+                height: `min(${Math.max(0, fieldHeight - 6)}px, calc(100dvh - 24px))`,
+                maxHeight: 'none',
+                '--assignment-pointer-x': `${popoverPosition.pointerX}px`,
+              }
+            : undefined
+      }
+      onKeyDown={
+        open
+          ? (event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation()
+                onOpenChange(false)
+                anchorRef.current?.focus({ preventScroll: true })
+              }
             }
-          : undefined}
-      onKeyDown={open ? (event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          onOpenChange(false)
-          anchorRef.current?.focus({ preventScroll: true })
-        }
-      } : undefined}
+          : undefined
+      }
     >
       <header className="play-assignments-header">
         {undocked ? (
@@ -232,13 +243,20 @@ export function PlayerAssignments({
             onPointerMove={moveDrag}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
-            onLostPointerCapture={() => { dragRef.current = null }}
+            onLostPointerCapture={() => {
+              dragRef.current = null
+            }}
             onKeyDown={moveWithKeyboard}
           >
             <GripVertical size={16} aria-hidden="true" />
             <span>Player Assignments</span>
           </button>
-        ) : <h2><ClipboardList size={16} aria-hidden="true" />Player Assignments</h2>}
+        ) : (
+          <h2>
+            <ClipboardList size={16} aria-hidden="true" />
+            Player Assignments
+          </h2>
+        )}
         <div className="play-assignments-dock-tools" role="toolbar" aria-label="Assignments docking">
           <div className="play-assignments-cheatsheet-wrap" ref={cheatSheetRef}>
             <button
@@ -255,11 +273,23 @@ export function PlayerAssignments({
               <ChevronDown size={14} aria-hidden="true" />
             </button>
             {cheatSheetOpen && (
-              <div className="play-assignments-cheatsheet play-assignments-cheatsheet-dropdown" role="menu" aria-label="Simulator Rules Cheat Sheet">
+              <div
+                className="play-assignments-cheatsheet play-assignments-cheatsheet-dropdown"
+                role="menu"
+                aria-label="Simulator Rules Cheat Sheet"
+              >
                 <div className="play-assignments-cheatsheet-bar">
                   <span>
-                    <strong>{cheatSheet.unit === 'specialTeams' ? 'Special Teams' : cheatSheet.unit === 'defense' ? 'Defense' : 'Offense'}</strong>
-                    {selectedMarker ? ` · Add to ${selectedMarker.label || selectedMarker.originalLabel || 'selected player'}` : ' · Select a player row'}
+                    <strong>
+                      {cheatSheet.unit === 'specialTeams'
+                        ? 'Special Teams'
+                        : cheatSheet.unit === 'defense'
+                          ? 'Defense'
+                          : 'Offense'}
+                    </strong>
+                    {selectedMarker
+                      ? ` · Add to ${selectedMarker.label || selectedMarker.originalLabel || 'selected player'}`
+                      : ' · Select a player row'}
                   </span>
                   {cheatSheet.role && (
                     <button
@@ -267,7 +297,9 @@ export function PlayerAssignments({
                       className="play-assignments-cheatsheet-filter"
                       onClick={() => setFilterByPosition((current) => !current)}
                     >
-                      {filterByPosition ? `Showing ${cheatSheet.role} (Show all)` : `Showing all (Filter to ${cheatSheet.role})`}
+                      {filterByPosition
+                        ? `Showing ${cheatSheet.role} (Show all)`
+                        : `Showing all (Filter to ${cheatSheet.role})`}
                     </button>
                   )}
                   <button
@@ -302,7 +334,11 @@ export function PlayerAssignments({
                         onSimulatorRulesChange?.(selectedMarker.id, nextRules)
                       }}
                     >
-                      {appliedRules.has(entry.rule) ? <Check size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}
+                      {appliedRules.has(entry.rule) ? (
+                        <Check size={12} aria-hidden="true" />
+                      ) : (
+                        <Plus size={12} aria-hidden="true" />
+                      )}
                       <code>{entry.rule}</code>
                       <span>{entry.description}</span>
                     </button>
@@ -311,15 +347,33 @@ export function PlayerAssignments({
               </div>
             )}
           </div>
-          <button type="button" aria-label="Dock player assignments" title="Keep assignments docked in the play" aria-pressed={!undocked} onClick={() => onUndockedChange(false)}>
+          <button
+            type="button"
+            aria-label="Dock player assignments"
+            title="Keep assignments docked in the play"
+            aria-pressed={!undocked}
+            onClick={() => onUndockedChange(false)}
+          >
             <PanelBottom size={16} aria-hidden="true" />
             <span>Dock</span>
           </button>
-          <button type="button" aria-label="Pop out player assignments" title="Open assignments as a movable panel" aria-pressed={undocked} onClick={undock}>
+          <button
+            type="button"
+            aria-label="Pop out player assignments"
+            title="Open assignments as a movable panel"
+            aria-pressed={undocked}
+            onClick={undock}
+          >
             <ExternalLink size={16} aria-hidden="true" />
             <span>Pop out</span>
           </button>
-          <button className="play-assignments-close" type="button" aria-label="Close player assignments" title="Close assignments" onClick={() => anchorRef.current?.click()}>
+          <button
+            className="play-assignments-close"
+            type="button"
+            aria-label="Close player assignments"
+            title="Close assignments"
+            onClick={() => anchorRef.current?.click()}
+          >
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -332,14 +386,22 @@ export function PlayerAssignments({
             <col />
             <col />
           </colgroup>
-          <thead><tr><th scope="col">Position</th><th scope="col">Alignment</th><th scope="col">Assignment</th><th scope="col">Simulator Rules (AI)</th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">Position</th>
+              <th scope="col">Alignment</th>
+              <th scope="col">Assignment</th>
+              <th scope="col">Simulator Rules (AI)</th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map((marker, index) => {
               const markerTeam = marker.team || 'offense'
               const label = assignmentMarkerLabel(marker, index)
               const isPrimarySide = !activeTeam || markerTeam === activeTeam
-              const prevMarkerTeam = index > 0 ? (rows[index - 1].team || 'offense') : null
-              const showOpposingHeader = !isPrimarySide && (index === 0 || (activeTeam && prevMarkerTeam === activeTeam))
+              const prevMarkerTeam = index > 0 ? rows[index - 1].team || 'offense' : null
+              const showOpposingHeader =
+                !isPrimarySide && (index === 0 || (activeTeam && prevMarkerTeam === activeTeam))
               return (
                 <Fragment key={marker.id}>
                   {showOpposingHeader && (
@@ -349,8 +411,21 @@ export function PlayerAssignments({
                       </th>
                     </tr>
                   )}
-                  <tr data-assignment-marker-id={marker.id} className={!isPrimarySide ? 'is-opposing-side' : undefined}>
-                    <th className={(undocked || open) && marker.id === selectedMarkerId ? 'is-selected' : undefined} scope="row" onClick={() => onSelectMarker(marker.id)}><label htmlFor={`${id}-${marker.id}`}>{label}</label></th>
+                  <tr
+                    data-assignment-marker-id={marker.id}
+                    className={!isPrimarySide ? 'is-opposing-side' : undefined}
+                  >
+                    <th
+                      className={
+                        (undocked || open) && marker.id === selectedMarkerId
+                          ? 'is-selected'
+                          : undefined
+                      }
+                      scope="row"
+                      onClick={() => onSelectMarker(marker.id)}
+                    >
+                      <label htmlFor={`${id}-${marker.id}`}>{label}</label>
+                    </th>
                     <td>
                       <textarea
                         id={`${id}-${marker.id}-alignment`}
@@ -392,7 +467,11 @@ export function PlayerAssignments({
                 </Fragment>
               )
             })}
-            {rows.length === 0 && <tr><td colSpan={4}>No players on this play.</td></tr>}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={4}>No players on this play.</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -526,6 +526,7 @@ test('designer renders primary side on top, disables opposing alignment/assignme
   })
   try {
     const { PlayDesigner } = await server.ssrLoadModule('/src/components/PlayDesigner.jsx')
+    /** Render the designer with overridable record and component properties. */
     const render = (overrides = {}, props = {}) => renderToStaticMarkup(createElement(PlayDesigner, {
       record: { kind: 'play', name: 'Assignments test', parentCategory: 'Offense', initialMarkers: markers, showAssignments: true, ...overrides },
       ...props,

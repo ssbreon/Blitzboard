@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CircleAlert } from 'lucide-react'
@@ -82,23 +87,48 @@ export function ErrorDialogProvider({ children }) {
 
   return <ErrorQueueContext value={enqueue}>
     {children}
-    {current && createPortal(
-      <div className="dialog-overlay error-dialog-overlay" onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-        <section className="dialog-panel error-dialog-panel" role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={messageId}>
-          <h2 id={titleId}><CircleAlert size={22} aria-hidden="true" />Unable to complete request</h2>
-          <DialogCloseButton onClick={dismiss} />
-          <p id={messageId}>{current.error.code === 'RECORD_CHANGED'
-            ? 'This record was changed by someone else. Your edits have not been saved. Reopen the record to load the latest version before trying again.'
-            : current.message}</p>
-          <div className="error-dialog-details" role="region" aria-label="Error details">
-            <h3>Error details</h3>
-            <pre>{details}</pre>
-          </div>
-          <div className="dialog-actions">
-            <button ref={buttonRef} type="button" className="dialog-create primary-button" onClick={dismiss}>OK</button>
-          </div>
-        </section>
-      </div>, document.body,
-    )}
+    {current &&
+      createPortal(
+        <div
+          className="dialog-overlay error-dialog-overlay"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <section
+            className="dialog-panel error-dialog-panel"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={messageId}
+          >
+            <h2 id={titleId}>
+              <CircleAlert size={22} aria-hidden="true" />
+              Unable to complete request
+            </h2>
+            <DialogCloseButton onClick={dismiss} />
+            <p id={messageId}>
+              {current.error.code === 'RECORD_CHANGED'
+                ? 'This record was changed by someone else. Your edits have not been saved. Reopen the record to load the latest version before trying again.'
+                : current.message}
+            </p>
+            <div className="error-dialog-details" role="region" aria-label="Error details">
+              <h3>Error details</h3>
+              <pre>{details}</pre>
+            </div>
+            <div className="dialog-actions">
+              <button
+                ref={buttonRef}
+                type="button"
+                className="dialog-create primary-button"
+                onClick={dismiss}
+              >
+                OK
+              </button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
   </ErrorQueueContext>
 }

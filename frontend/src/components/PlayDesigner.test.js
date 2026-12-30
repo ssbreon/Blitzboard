@@ -16,7 +16,9 @@ test('perspective changes rotate the existing design on both axes and preserve p
   globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
     observe() {}
+    /** Complete the mock observer's lifecycle. */
     disconnect() {}
   }
   const { createRoot } = await import('react-dom/client')
@@ -34,7 +36,9 @@ test('perspective changes rotate the existing design on both axes and preserve p
   const route = { id: 'route', anchorId: 'offense-0', points: [{ dx: 5, dy: 12 }] }
   const line = { id: 'line', origin: { x: 20, y: 25 }, points: [{ dx: 10, dy: 15 }] }
   let saved
+  /** Click a designer control and flush React updates. */
   const click = async (element) => act(async () => element.click())
+  /** Select a field perspective by its label. */
   const choosePerspective = async (label) => {
     if (!document.querySelector('[aria-label="Field layout"]')) await click(document.querySelector('button[aria-label="Layout"]'))
     const column = document.querySelector('[role="group"][aria-label="Perspective"]')
@@ -56,6 +60,7 @@ test('perspective changes rotate the existing design on both axes and preserve p
         updatePlay: async (...args) => { saved = args.find((value) => value?.markers); return { _etag: 'saved' } },
       },
     })))
+    /** Find a field marker by ID. */
     const marker = (id) => document.querySelector(`[data-marker-id="${id}"]`)
     const originalLos = document.querySelector('.play-designer-los-line').style.top
     await choosePerspective('Offense on Top')
@@ -115,7 +120,9 @@ test('drawing history controls follow undoable and redoable paths after saving',
   globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
     observe() {}
+    /** Complete the mock observer's lifecycle. */
     disconnect() {}
   }
   const { createRoot } = await import('react-dom/client')
@@ -139,7 +146,9 @@ test('drawing history controls follow undoable and redoable paths after saving',
     assert.equal(document.querySelector('button[aria-label="Simulate 3D"] .play-designer-tab-sim-label')?.textContent, '3D')
     const field = document.querySelector('#play-designer-field')
     field.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 })
+    /** Click a designer control and flush React updates. */
     const click = async (element) => act(async () => element.click())
+    /** Dispatch a mouse event at field coordinates. */
     const fieldEvent = async (type, x, y) => act(async () => field.dispatchEvent(new dom.window.MouseEvent(type, {
       bubbles: true, cancelable: true, clientX: x, clientY: y,
     })))
@@ -224,7 +233,9 @@ test('arrow keys navigate between a player and its anchored path chain', async (
   globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
     observe() {}
+    /** Complete the mock observer's lifecycle. */
     disconnect() {}
   }
   const { createRoot } = await import('react-dom/client')
@@ -262,6 +273,7 @@ test('arrow keys navigate between a player and its anchored path chain', async (
     marker.setPointerCapture = () => {}
     await act(async () => marker.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true, button: 0 })))
     assert.equal(document.activeElement, field)
+    /** Dispatch a key press and report whether it was prevented. */
     const press = async (key) => {
       const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
       await act(async () => document.activeElement.dispatchEvent(event))
@@ -324,11 +336,13 @@ test('rule cheat sheet reflects the selected player and updated simulator rules'
     const sectionRef = { current: null }
     const anchorRef = { current: null }
     let update
+    /** Render assignments for the selected marker. */
     const render = (selectedMarkerId) => root.render(createElement(PlayerAssignments, {
       id: 'assignments', sectionRef, anchorRef, open: true, undocked: true,
       markers, selectedMarkerId, parentCategory: 'Offense',
       onSimulatorRulesChange: (id, value) => { update = { id, value } },
     }))
+    /** Find the receive-snap rule in the cheat sheet. */
     const item = () => [...document.querySelectorAll('.play-assignments-cheatsheet-item')]
       .find((button) => button.querySelector('code').textContent === 'OFF_SNAP__RECEIVE_SNAP')
 
@@ -370,7 +384,9 @@ test('holding Shift isolates pointer and handle interactions to the currently se
   globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
     observe() {}
+    /** Complete the mock observer's lifecycle. */
     disconnect() {}
   }
   const { createRoot } = await import('react-dom/client')

@@ -122,6 +122,7 @@ export function gamePlanCardKey(item) {
 
 /** Flatten active installs, scripts, and scouting reports into ordered free-flow cards. */
 export function buildGamePlanCards({ installs = [], reports = [] }, savedOrder = [], defaultUnit = '') {
+  /** Convert active records in a group into Game Plan cards. */
   const active = (items, group) => items
     .filter((item) => item.recordStatus !== 'Archived')
     .map((item) => ({

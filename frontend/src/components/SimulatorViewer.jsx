@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Copy, Download, Menu, Pause, Play, RotateCcw } from 'lucide-react'
@@ -182,14 +187,25 @@ export function SimulatorViewer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="simulator-viewer-title"
-      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
     >
       <section className="print-dialog simulator-viewer-dialog">
         <header className="print-dialog-chrome print-dialog-header">
-          <h2 id="simulator-viewer-title"><Play size={20} aria-hidden="true" />3D Play Simulator</h2>
-          <span className="print-dialog-subject">{subjectName || record?.name || 'Untitled Play'}</span>
-          <span className="simulator-viewer-status">{simReady ? `Unity: ${simState}` : 'Awaiting WebGL build'}</span>
-          <span className="simulator-viewer-camera-hint">Drag: Orbit · Shift+Drag: Pan · Scroll: Zoom · 1/2/3: Presets</span>
+          <h2 id="simulator-viewer-title">
+            <Play size={20} aria-hidden="true" />
+            3D Play Simulator
+          </h2>
+          <span className="print-dialog-subject">
+            {subjectName || record?.name || 'Untitled Play'}
+          </span>
+          <span className="simulator-viewer-status">
+            {simReady ? `Unity: ${simState}` : 'Awaiting WebGL build'}
+          </span>
+          <span className="simulator-viewer-camera-hint">
+            Drag: Orbit · Shift+Drag: Pan · Scroll: Zoom · 1/2/3: Presets
+          </span>
           <DialogCloseButton onClick={onClose} />
         </header>
 
@@ -198,12 +214,14 @@ export function SimulatorViewer({
             <div className="simulator-viewer-placeholder">
               <h3>Unity WebGL Build Not Found</h3>
               <p>
-                No compiled WebGL build was found at <code>frontend/public/simulator/index.html</code>.
+                No compiled WebGL build was found at <code>frontend/public/simulator/index.html</code>
+                .
               </p>
               <p>
                 Build your <code>Blitzboard-Simulator</code> Unity project for WebGL into{' '}
-                <code>frontend/public/simulator/</code>, or use <strong>Copy JSON</strong> / <strong>Download JSON</strong> above
-                to test this play directly in Unity Editor Play Mode.
+                <code>frontend/public/simulator/</code>, or use <strong>Copy JSON</strong> /{' '}
+                <strong>Download JSON</strong> above to test this play directly in Unity Editor Play
+                Mode.
               </p>
               <details>
                 <summary>Preview exported JSON payload ({payload.players.length} players)</summary>
@@ -232,10 +250,16 @@ export function SimulatorViewer({
             <button
               type="button"
               className="primary-button"
-              onClick={() => postToUnity(simState === 'playing' ? 'PauseSimulation' : 'PlaySimulation')}
+              onClick={() =>
+                postToUnity(simState === 'playing' ? 'PauseSimulation' : 'PlaySimulation')
+              }
               disabled={!simReady}
             >
-              {simState === 'playing' ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+              {simState === 'playing' ? (
+                <Pause size={15} aria-hidden="true" />
+              ) : (
+                <Play size={15} aria-hidden="true" />
+              )}
               <span>{simState === 'playing' ? 'Pause' : 'Play'}</span>
             </button>
             <button
@@ -257,11 +281,21 @@ export function SimulatorViewer({
               step={0.02}
               value={Math.min(timeline.currentTime, Math.max(0.01, timeline.duration))}
               disabled={!simReady || timeline.duration <= 0}
-              onPointerDown={() => { isScrubbingRef.current = true }}
-              onPointerUp={() => { isScrubbingRef.current = false }}
-              onTouchStart={() => { isScrubbingRef.current = true }}
-              onTouchEnd={() => { isScrubbingRef.current = false }}
-              onBlur={() => { isScrubbingRef.current = false }}
+              onPointerDown={() => {
+                isScrubbingRef.current = true
+              }}
+              onPointerUp={() => {
+                isScrubbingRef.current = false
+              }}
+              onTouchStart={() => {
+                isScrubbingRef.current = true
+              }}
+              onTouchEnd={() => {
+                isScrubbingRef.current = false
+              }}
+              onBlur={() => {
+                isScrubbingRef.current = false
+              }}
               onChange={(event) => {
                 const time = Number(event.target.value)
                 setTimeline((prev) => ({ ...prev, currentTime: time }))
@@ -273,11 +307,21 @@ export function SimulatorViewer({
             </span>
           </div>
           <div className="simulator-viewer-actions">
-            <button type="button" className="secondary-button" onClick={handleCopyJson} title="Copy simulation JSON for Unity Editor">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleCopyJson}
+              title="Copy simulation JSON for Unity Editor"
+            >
               <Copy size={15} aria-hidden="true" />
               <span>{copied ? 'Copied!' : 'Copy JSON'}</span>
             </button>
-            <button type="button" className="secondary-button" onClick={handleDownloadJson} title="Download simulation JSON fixture">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleDownloadJson}
+              title="Download simulation JSON fixture"
+            >
               <Download size={15} aria-hidden="true" />
               <span>Download JSON</span>
             </button>
@@ -295,7 +339,11 @@ export function SimulatorViewer({
               <Menu size={19} aria-hidden="true" />
             </button>
             {optionsMenuOpen && (
-              <div className="toolbar-dropdown data-grid-toolbar-dropdown simulator-viewer-options-dropdown" role="menu" aria-label="Simulator options">
+              <div
+                className="toolbar-dropdown data-grid-toolbar-dropdown simulator-viewer-options-dropdown"
+                role="menu"
+                aria-label="Simulator options"
+              >
                 <div className="data-grid-menu-panes">
                   <div className="data-grid-status-filter" role="group" aria-label="View">
                     <div className="account-menu-section-label">View</div>
@@ -345,7 +393,9 @@ export function SimulatorViewer({
               </div>
             )}
           </div>
-          <button type="button" className="dialog-create primary-button" onClick={onClose}>Close</button>
+          <button type="button" className="dialog-create primary-button" onClick={onClose}>
+            Close
+          </button>
         </footer>
       </section>
     </div>,

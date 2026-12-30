@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import Papa from 'papaparse'
 
 export const ROSTER_FIELDS = [
@@ -7,8 +12,10 @@ export const ROSTER_FIELDS = [
   ['height', 'Height'], ['weight', 'Weight'], ['status', 'Status'],
 ]
 
+/** Create a blank player record with all supported roster fields. */
 export const emptyPlayer = () => Object.fromEntries(ROSTER_FIELDS.map(([key]) => [key, '']))
 
+/** Parse roster CSV data and retain the original row numbers. */
 export function parseRosterCsv(text) {
   const parsed = Papa.parse(text.replace(/^\uFEFF/, ''), { skipEmptyLines: 'greedy' })
   if (parsed.errors.length) throw new Error(`CSV row ${(parsed.errors[0].row ?? 0) + 1}: ${parsed.errors[0].message}`)
@@ -16,6 +23,7 @@ export function parseRosterCsv(text) {
   return { headers: parsed.data[0], rows: parsed.data.slice(1).map((cells, index) => ({ cells, rowNumber: index + 2 })) }
 }
 
+/** Match CSV headers and recognized aliases to roster fields. */
 export function initialRosterMapping(headers) {
   const aliases = { first: 'first_name', last: 'last_name', 'email address': 'email', 'jersey #': 'jersey_number' }
   return Object.fromEntries(ROSTER_FIELDS.map(([key]) => [key, headers.findIndex((header) => {
@@ -24,6 +32,7 @@ export function initialRosterMapping(headers) {
   })]))
 }
 
+/** Return validation errors for an imported player record. */
 export function rosterErrors(player) {
   const errors = []
   if (!player.first_name?.trim()) errors.push('First name is required')
@@ -36,10 +45,12 @@ export function rosterErrors(player) {
   return errors
 }
 
+/** Serialize roster records using the canonical field order. */
 export function exportRosterCsv(rows) {
   return Papa.unparse({ fields: ROSTER_FIELDS.map(([key]) => key), data: rows.map((row) => ROSTER_FIELDS.map(([key]) => row[key] || '')) }, { newline: '\r\n' })
 }
 
+/** Find existing roster entries matching a player ID or full name. */
 export function rosterCandidates(player, roster) {
   return roster.filter((item) => (player.player_id && item.player_id && player.player_id === item.player_id)
     || (player.first_name.trim() && player.last_name.trim() && player.first_name.trim().toLowerCase() === item.first_name.trim().toLowerCase() && player.last_name.trim().toLowerCase() === item.last_name.trim().toLowerCase()))

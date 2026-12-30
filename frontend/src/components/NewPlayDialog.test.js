@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +15,9 @@ test('new play wizard resolves Formation and Front selections for offense, defen
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
     observe() {}
+    /** Complete the mock observer's lifecycle. */
     disconnect() {}
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -18,7 +25,9 @@ test('new play wizard resolves Formation and Front selections for offense, defen
   const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' })
   const root = createRoot(document.getElementById('root'))
   const created = []
+  /** Find a select control by its displayed label. */
   const field = (label) => [...document.querySelectorAll('label')].find((element) => element.querySelector('span')?.textContent === label)?.querySelector('select')
+  /** Change a labeled select control and notify React. */
   const change = async (label, value) => {
     const select = field(label)
     assert.ok(select, `${label} selector exists`)
@@ -27,6 +36,7 @@ test('new play wizard resolves Formation and Front selections for offense, defen
       select.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
     })
   }
+  /** Submit the new-play form. */
   const submit = async () => act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
 
   try {

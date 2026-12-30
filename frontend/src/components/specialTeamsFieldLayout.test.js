@@ -15,7 +15,12 @@ test('wizard and designer lock special teams field zones', async () => {
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.ResizeObserver = class {
+    /** Accept observation without installing a browser observer. */
+    observe() {}
+    /** Complete the mock observer's lifecycle. */
+    disconnect() {}
+  }
   const { createRoot } = await import('react-dom/client')
   const server = await createServer({
     root: fileURLToPath(new URL('../../', import.meta.url)),
@@ -24,10 +29,12 @@ test('wizard and designer lock special teams field zones', async () => {
     appType: 'custom',
   })
   const root = createRoot(document.getElementById('root'))
+  /** Change a select value and dispatch its change event. */
   const selectValue = async (select, value) => {
     select.value = value
     await act(async () => select.dispatchEvent(new dom.window.Event('change', { bubbles: true })))
   }
+  /** Submit the supplied form and flush React updates. */
   const submit = async (form) => {
     await act(async () => form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
   }

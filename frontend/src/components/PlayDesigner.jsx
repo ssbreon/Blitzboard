@@ -71,10 +71,22 @@ import { usePlayDesignerSlides } from './play-designer/usePlayDesignerSlides'
 const TOOL_ICONS = {
   select: <path fill="currentColor" d="M6 3v18l4.6-4.6L13.2 21l2.6-1.4-2.6-4.6L18 13.4z" />,
   block: <path stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" d="M5 19 15 9M11 5l8 8" />,
-  dtb: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"><path strokeDasharray="1 3" d="M5 19 15 9" /><path d="M11 5l8 8" /></g>,
-  route: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M5 19 19 5" /><path d="M13 5h6v6" /></g>,
-  blitz: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"><path strokeDasharray="4 3" d="M5 19 19 5" /><path d="M13 5h6v6" /></g>,
-  coverage: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"><path strokeDasharray="1 3" d="M5 19 19 5" /><path d="M13 5h6v6" /></g>,
+  dtb: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+    <path strokeDasharray="1 3" d="M5 19 15 9" />
+    <path d="M11 5l8 8" />
+  </g>,
+  route: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+    <path d="M5 19 19 5" />
+    <path d="M13 5h6v6" />
+  </g>,
+  blitz: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+    <path strokeDasharray="4 3" d="M5 19 19 5" />
+    <path d="M13 5h6v6" />
+  </g>,
+  coverage: <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+    <path strokeDasharray="1 3" d="M5 19 19 5" />
+    <path d="M13 5h6v6" />
+  </g>,
   motion: <path stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" d="M3 12 7 8l4 8 4-8 6 4" />,
 }
 
@@ -1619,36 +1631,57 @@ export function PlayDesigner({
   }
 
   return (
-    <section className={`play-designer${['play', 'scoutPlay'].includes(record.kind) ? ' has-adjustment-tabs' : ''}${readOnly ? ' is-read-only' : ''}`}>
-      {parentSettingsBreadcrumbTarget && onEditParentSettings && createPortal(
-        <button
-          type="button"
-          className="breadcrumb-settings breadcrumb-settings-icon-only"
-          onClick={onEditParentSettings}
-          disabled={readOnly || saving}
-          title={parentSettingsLabel === 'Playbook' ? 'Edit playbook settings' : `Edit ${parentSettingsLabel} Settings`}
-          aria-label={parentSettingsLabel === 'Playbook' ? 'Edit playbook settings' : `Edit ${parentSettingsLabel} Settings`}
-        >
-          <Pencil size={18} aria-hidden="true" />
-        </button>,
-        parentSettingsBreadcrumbTarget,
+    <section
+      className={`play-designer${['play', 'scoutPlay'].includes(record.kind) ? ' has-adjustment-tabs' : ''}${readOnly ? ' is-read-only' : ''}`}
+    >
+      {parentSettingsBreadcrumbTarget &&
+        onEditParentSettings &&
+        createPortal(
+          <button
+            type="button"
+            className="breadcrumb-settings breadcrumb-settings-icon-only"
+            onClick={onEditParentSettings}
+            disabled={readOnly || saving}
+            title={
+              parentSettingsLabel === 'Playbook'
+                ? 'Edit playbook settings'
+                : `Edit ${parentSettingsLabel} Settings`
+            }
+            aria-label={
+              parentSettingsLabel === 'Playbook'
+                ? 'Edit playbook settings'
+                : `Edit ${parentSettingsLabel} Settings`
+            }
+          >
+            <Pencil size={18} aria-hidden="true" />
+          </button>,
+          parentSettingsBreadcrumbTarget,
+        )}
+      {breadcrumbSettingsTarget &&
+        createPortal(
+          <button
+            type="button"
+            className="breadcrumb-settings breadcrumb-settings-icon-only"
+            onClick={openSettings}
+            disabled={readOnly || saving}
+            title="Edit Play Settings"
+            aria-label="Edit Play Settings"
+          >
+            <Pencil size={18} aria-hidden="true" />
+          </button>,
+          breadcrumbSettingsTarget,
+        )}
+      <ErrorDialog
+        error={error}
+        message="We couldn't complete the play request. Please try again before leaving this play."
+      />
+      {slideToDelete && (
+        <DeleteConfirmationDialog
+          message={`Are you sure you want to delete "${slideToDelete.title || 'Adjustment'}"? This cannot be undone.`}
+          onCancel={() => setSlideToDelete(null)}
+          onConfirm={() => handleDeleteAdjustment(slideToDelete)}
+        />
       )}
-      {breadcrumbSettingsTarget && createPortal(
-        <button type="button" 
-          className="breadcrumb-settings breadcrumb-settings-icon-only" 
-          onClick={openSettings} disabled={readOnly || saving} 
-          title="Edit Play Settings" 
-          aria-label="Edit Play Settings">
-          <Pencil size={18} aria-hidden="true" />
-        </button>,
-        breadcrumbSettingsTarget,
-      )}
-      <ErrorDialog error={error} message="We couldn't complete the play request. Please try again before leaving this play." />
-      {slideToDelete && <DeleteConfirmationDialog
-        message={`Are you sure you want to delete "${slideToDelete.title || 'Adjustment'}"? This cannot be undone.`}
-        onCancel={() => setSlideToDelete(null)}
-        onConfirm={() => handleDeleteAdjustment(slideToDelete)}
-      />}
       {printOpen && (
         <PrintPreviewDialog
           play={{
@@ -1674,21 +1707,41 @@ export function PlayDesigner({
       )}
       {settingsOpen && (
         <div className="dialog-overlay" onClick={() => setSettingsOpen(false)}>
-          <form className="dialog-panel" onClick={(event) => event.stopPropagation()} onSubmit={handleSettingsSave}>
-            <h2><PlayDiagramIcon size={26} strokeWidth={1.8} aria-hidden="true" />Play Settings</h2>
+          <form
+            className="dialog-panel"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={handleSettingsSave}
+          >
+            <h2>
+              <PlayDiagramIcon size={26} strokeWidth={1.8} aria-hidden="true" />
+              Play Settings
+            </h2>
             <DialogCloseButton onClick={() => setSettingsOpen(false)} />
             <label className="dialog-field">
               <span>Play name</span>
-              <input type="text" value={draftName} onChange={(event) => setDraftName(event.target.value)} readOnly={Boolean(activeSlideId)} required />
+              <input
+                type="text"
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                readOnly={Boolean(activeSlideId)}
+                required
+              />
             </label>
             <label className="dialog-field">
               <span>Category</span>
-              <select value={draftCategory} onChange={(event) => {
-                const nextCategory = event.target.value
-                const templates = getTemplatesForGameType(draftGameType, nextCategory)
-                setDraftCategory(nextCategory)
-                setDraftTemplateId(templates.some((template) => template.id === draftTemplateId) ? draftTemplateId : templates[0]?.id || '')
-              }}>
+              <select
+                value={draftCategory}
+                onChange={(event) => {
+                  const nextCategory = event.target.value
+                  const templates = getTemplatesForGameType(draftGameType, nextCategory)
+                  setDraftCategory(nextCategory)
+                  setDraftTemplateId(
+                    templates.some((template) => template.id === draftTemplateId)
+                      ? draftTemplateId
+                      : templates[0]?.id || '',
+                  )
+                }}
+              >
                 {categoryOptions.map((option) => (
                   <option key={option} value={option}>
                     {option}
@@ -1703,25 +1756,44 @@ export function PlayDesigner({
                 onChange={(event) => {
                   const nextGameType = event.target.value
                   setDraftGameType(nextGameType)
-                  setDraftTemplateId(getTemplatesForGameType(nextGameType, draftCategory)[0]?.id || '')
+                  setDraftTemplateId(
+                    getTemplatesForGameType(nextGameType, draftCategory)[0]?.id || '',
+                  )
                 }}
               >
-                {Object.keys(PLAY_TEMPLATES).map((option) => <option key={option} value={option}>{gameTypeLabel(option)}</option>)}
+                {Object.keys(PLAY_TEMPLATES).map((option) => (
+                  <option key={option} value={option}>
+                    {gameTypeLabel(option)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="dialog-field">
               <span>Template</span>
-              <select value={draftTemplateId} required disabled={settingsTemplates.length === 0} onChange={(event) => setDraftTemplateId(event.target.value)}>
+              <select
+                value={draftTemplateId}
+                required
+                disabled={settingsTemplates.length === 0}
+                onChange={(event) => setDraftTemplateId(event.target.value)}
+              >
                 {!draftTemplateId && <option value="">Select template</option>}
                 {settingsTemplateGroups.map(([family, templates]) => (
                   <optgroup key={family} label={templates[0].formationFamilyLabel}>
-                    {templates.map((template) => <option key={template.id} value={template.id}>{template.label}</option>)}
+                    {templates.map((template) => (
+                      <option key={template.id} value={template.id}>
+                        {template.label}
+                      </option>
+                    ))}
                   </optgroup>
                 ))}
               </select>
             </label>
             <div className="dialog-actions">
-              <button type="button" className="dialog-cancel secondary-button" onClick={() => setSettingsOpen(false)}>
+              <button
+                type="button"
+                className="dialog-cancel secondary-button"
+                onClick={() => setSettingsOpen(false)}
+              >
                 Cancel
               </button>
               <button type="submit" className="dialog-create primary-button">
@@ -1733,15 +1805,36 @@ export function PlayDesigner({
       )}
       {editingSlideId && (
         <div className="dialog-overlay" onClick={() => setEditingSlideId(null)}>
-          <form className="dialog-panel" role="dialog" aria-modal="true" aria-labelledby="adjustment-rename-title" onClick={(event) => event.stopPropagation()} onSubmit={handleAdjustmentRename}>
-            <h2 id="adjustment-rename-title"><Pencil size={24} aria-hidden="true" />Edit Adjustment</h2>
+          <form
+            className="dialog-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="adjustment-rename-title"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={handleAdjustmentRename}
+          >
+            <h2 id="adjustment-rename-title">
+              <Pencil size={24} aria-hidden="true" />
+              Edit Adjustment
+            </h2>
             <DialogCloseButton onClick={() => setEditingSlideId(null)} />
             <label className="dialog-field">
               <span>Adjustment name</span>
-              <input type="text" value={adjustmentTitleDraft} maxLength={80} autoFocus required onChange={(event) => setAdjustmentTitleDraft(event.target.value)} />
+              <input
+                type="text"
+                value={adjustmentTitleDraft}
+                maxLength={80}
+                autoFocus
+                required
+                onChange={(event) => setAdjustmentTitleDraft(event.target.value)}
+              />
             </label>
             <div className="dialog-actions">
-              <button type="button" className="dialog-cancel secondary-button" onClick={() => setEditingSlideId(null)}>
+              <button
+                type="button"
+                className="dialog-cancel secondary-button"
+                onClick={() => setEditingSlideId(null)}
+              >
                 Cancel
               </button>
               <button type="submit" className="dialog-create primary-button">
@@ -1752,1091 +1845,1364 @@ export function PlayDesigner({
         </div>
       )}
       <div className="play-designer-canvas">
-      <div ref={menuRef} className="play-designer-toolbar" role="toolbar" aria-label="Drawing tools" onClick={() => finishDrawingPath()}>
-        {toolButton(DRAWING_TOOLS[0])}
-        <div className="play-designer-compact-tools" onKeyDown={(event) => {
-          if (event.key === 'Escape' && toolsOpen) {
-            setToolsOpen(false)
-            toolsButtonRef.current?.focus()
-            event.stopPropagation()
-          }
-        }}>
-        <button
-          ref={toolsButtonRef}
-          type="button"
-          className={`play-layout-button play-designer-tools-toggle${activeTool !== 'select' ? ' active' : ''}`}
-          aria-label="Drawing tool options"
-          title="Drawing tools"
-          aria-expanded={toolsOpen}
-          aria-controls={toolsMenuId}
-          onClick={() => {
-            setMenuOpen(false)
-            setLayoutOpen(false)
-            setToolsOpen((open) => !open)
-          }}
+        <div
+          ref={menuRef}
+          className="play-designer-toolbar"
+          role="toolbar"
+          aria-label="Drawing tools"
+          onClick={() => finishDrawingPath()}
         >
-          <Pencil size={16} aria-hidden="true" />
-          <ChevronDown size={14} aria-hidden="true" />
-        </button>
-        <div id={toolsMenuId} className={`play-designer-tool-strip${toolsOpen ? ' open' : ''}`} onClick={() => setToolsOpen(false)}>
-        <div className="play-designer-drawing-tools" role="group" aria-label="Path tools">
-          {DRAWING_TOOLS.slice(1).filter((tool) => tool.id !== 'line').map(toolButton)}
-          <div className="play-designer-history-tools" role="group" aria-label="Drawing history">
-            <button
-              type="button"
-              className="play-designer-tool"
-              onClick={undoLastDrawing}
-              disabled={!canUndoDrawing}
-              aria-label="Undo"
-              title="Undo"
-            >
-              <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-                <path fill="currentColor" d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" />
-              </svg>
-              <span>Undo</span>
-            </button>
-            <button
-              type="button"
-              className="play-designer-tool"
-              onClick={redoLastDrawing}
-              disabled={!canRedoDrawing}
-              aria-label="Redo"
-              title="Redo"
-            >
-              <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-                <path fill="currentColor" d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" />
-              </svg>
-              <span>Redo</span>
-            </button>
-          </div>
-        </div>
-        <button
-          type="button"
-          className={`play-designer-tool text-tool${activeTool === 'text' ? ' active' : ''}`}
-          onClick={() => startPlacementTool('text')}
-          aria-pressed={activeTool === 'text'}
-          aria-label="Add Text"
-          title="Add Text"
-        >
-          <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-            <path fill="currentColor" d="M5 4h14v2h-6v14h-2V6H5z" />
-          </svg>
-          <span>Add Text</span>
-        </button>
-        <button
-          type="button"
-          className={`play-designer-tool zone-tool${activeTool === 'zone' ? ' active' : ''}`}
-          onClick={() => startPlacementTool('zone')}
-          aria-pressed={activeTool === 'zone'}
-          aria-label="Add Zone"
-          title="Add Zone"
-        >
-          <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-            <ellipse cx="12" cy="12" rx="9" ry="6" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2" />
-          </svg>
-          <span>Add Zone</span>
-        </button>
-        <button
-          type="button"
-          className={`play-designer-tool line-tool${activeTool === 'line' ? ' active' : ''}`}
-          onClick={() => startPlacementTool('line')}
-          aria-pressed={activeTool === 'line'}
-          aria-label="Add Line"
-          title="Add Line"
-        >
-          <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-            <path d="M5 18 12 7 19 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="5" cy="18" r="2.5" fill="currentColor" />
-            <circle cx="19" cy="7" r="2.5" fill="currentColor" />
-          </svg>
-          <span>Add Line</span>
-        </button>
-        </div>
-        </div>
-
-        <div className="toolbar-menu">
-          <button
-            ref={layoutButtonRef}
-            type="button"
-            className="play-layout-button"
-            aria-label="Layout"
-            title="Layout"
-            aria-haspopup="menu"
-            aria-expanded={layoutOpen}
-            onClick={() => {
-              setMenuOpen(false)
-              setToolsOpen(false)
-              setLayoutOpen((open) => !open)
+          {toolButton(DRAWING_TOOLS[0])}
+          <div
+            className="play-designer-compact-tools"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && toolsOpen) {
+                setToolsOpen(false)
+                toolsButtonRef.current?.focus()
+                event.stopPropagation()
+              }
             }}
           >
-            <LayoutGrid size={16} aria-hidden="true" />
-            <span>Layout</span>
-            <ChevronDown size={14} aria-hidden="true" />
-          </button>
-          {layoutOpen && (
-            <div
-              ref={layoutDropdownRef}
-              className="toolbar-dropdown play-layout-dropdown"
-              role="menu"
-              aria-label="Field layout"
-              style={layoutPosition ? { position: 'fixed', left: layoutPosition.left, top: layoutPosition.top, right: 'auto' } : undefined}
+            <button
+              ref={toolsButtonRef}
+              type="button"
+              className={`play-layout-button play-designer-tools-toggle${activeTool !== 'select' ? ' active' : ''}`}
+              aria-label="Drawing tool options"
+              title="Drawing tools"
+              aria-expanded={toolsOpen}
+              aria-controls={toolsMenuId}
+              onClick={() => {
+                setMenuOpen(false)
+                setLayoutOpen(false)
+                setToolsOpen((open) => !open)
+              }}
             >
-              {layoutColumn('Field Decoration', FIELD_DECORATIONS.map((value) => ({ value, label: value })), fieldDecoration, setFieldDecoration)}
-              {layoutColumn('Field Zone', FIELD_ZONES.map((value) => ({ value, label: FIELD_ZONE_LABELS[value], disabled: fieldZoneOptionDisabled(category, value) })), KICKING_PLAY_CATEGORIES.includes(category) ? null : fieldZone, setFieldZone)}
-              {layoutColumn('Perspective', PLAY_PERSPECTIVES.map((value) => ({ value, label: value })), perspective, (value) => {
-                if (value !== perspective) {
-                  flipPlay('horizontal')
-                  flipPlay('vertical')
-                }
-              })}
-              {layoutColumn('Field Orientation', FIELD_ORIENTATIONS.map((value) => ({ value, label: value })), fieldOrientation, setFieldOrientation)}
-              {layoutColumn('Theme', PLAY_THEMES.map(({ id, label }) => ({ value: id, label })), theme, setTheme)}
-            </div>
-          )}
-          {menuOpen && (
+              <Pencil size={16} aria-hidden="true" />
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
             <div
-              ref={actionsDropdownRef}
-              className="toolbar-dropdown data-grid-toolbar-dropdown play-designer-menu-dropdown"
-              role="menu"
-              aria-label="Play options"
-              style={actionsPosition ? { position: 'fixed', left: actionsPosition.left, top: actionsPosition.top, right: 'auto' } : undefined}
+              id={toolsMenuId}
+              className={`play-designer-tool-strip${toolsOpen ? ' open' : ''}`}
+              onClick={() => setToolsOpen(false)}
             >
-              <div className="data-grid-menu-panes">
-                <div className="play-designer-menu-view" role="group" aria-label="View">
-                  <div className="account-menu-section-label">View</div>
+              <div className="play-designer-drawing-tools" role="group" aria-label="Path tools">
+                {DRAWING_TOOLS.slice(1)
+                  .filter((tool) => tool.id !== 'line')
+                  .map(toolButton)}
+                <div
+                  className="play-designer-history-tools"
+                  role="group"
+                  aria-label="Drawing history"
+                >
                   <button
                     type="button"
-                    role="menuitemradio"
-                    className="menu-item-radio"
-                    aria-checked={record.kind === 'scoutPlay' ? !scoutingTendenciesOpen : !assignmentsOpen}
-                    onClick={() => {
-                      setAssignmentsOpen(false)
-                      setScoutingTendenciesOpen(false)
-                      setMenuOpen(false)
-                    }}
+                    className="play-designer-tool"
+                    onClick={undoLastDrawing}
+                    disabled={!canUndoDrawing}
+                    aria-label="Undo"
+                    title="Undo"
                   >
-                    <Pencil size={16} className="data-grid-option-icon" aria-hidden="true" />
-                    <span>Design View</span>
-                    <Check size={16} className="play-designer-view-check" aria-hidden="true" />
+                    <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
+                      <path
+                        fill="currentColor"
+                        d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"
+                      />
+                    </svg>
+                    <span>Undo</span>
                   </button>
-                  {record.kind === 'scoutPlay' ? <button
+                  <button
                     type="button"
-                    role="menuitemradio"
-                    className="menu-item-radio"
-                    aria-checked={scoutingTendenciesOpen}
-                    onClick={() => {
-                      setAssignmentsOpen(false)
-                      setScoutingTendenciesOpen(true)
-                      setMenuOpen(false)
-                    }}
+                    className="play-designer-tool"
+                    onClick={redoLastDrawing}
+                    disabled={!canRedoDrawing}
+                    aria-label="Redo"
+                    title="Redo"
                   >
-                    <ClipboardList size={16} className="data-grid-option-icon" aria-hidden="true" />
-                    <span>Tendencies View</span>
-                    <Check size={16} className="play-designer-view-check" aria-hidden="true" />
-                  </button> : <button
-                    type="button"
-                    role="menuitemradio"
-                    className="menu-item-radio"
-                    aria-checked={assignmentsOpen}
-                    onClick={() => {
-                      setAssignmentsOpen(true)
-                      setMenuOpen(false)
-                    }}
-                  >
-                    <ClipboardList size={16} className="data-grid-option-icon" aria-hidden="true" />
-                    <span>Assignments View</span>
-                    <Check size={16} className="play-designer-view-check" aria-hidden="true" />
-                  </button>}
+                    <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
+                      <path
+                        fill="currentColor"
+                        d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"
+                      />
+                    </svg>
+                    <span>Redo</span>
+                  </button>
                 </div>
-                <div className="data-grid-menu-actions" role="group" aria-label="Actions">
-                  <div className="account-menu-section-label">Actions</div>
-                  <button type="button" role="menuitem" className="menu-item" onClick={() => flipPlay('horizontal')}>
-                    <FlipVertical2 className="menu-item-icon" aria-hidden="true" />
-                    Flip Horizontal
-                  </button>
-                  <button type="button" role="menuitem" className="menu-item" onClick={() => flipPlay('vertical')}>
-                    <FlipHorizontal2 className="menu-item-icon" aria-hidden="true" />
-                    Flip Vertical
-                  </button>
-                  <button type="button" role="menuitem" className="menu-item" onClick={restartPlay}>
-                    <RotateCcw className="menu-item-icon" aria-hidden="true" />
-                    Restart Play
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-item"
-                    onClick={restartAdjustment}
-                    disabled={!activeSlideId || saving || Boolean(removingSlideId)}
-                  >
-                    <Undo2 className="menu-item-icon" aria-hidden="true" />
-                    Restart Adjustment
-                  </button>
-                  {record.kind === 'play' && (
-                    <>
-                      <div className="account-menu-divider" role="separator" />
+              </div>
+              <button
+                type="button"
+                className={`play-designer-tool text-tool${activeTool === 'text' ? ' active' : ''}`}
+                onClick={() => startPlacementTool('text')}
+                aria-pressed={activeTool === 'text'}
+                aria-label="Add Text"
+                title="Add Text"
+              >
+                <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
+                  <path fill="currentColor" d="M5 4h14v2h-6v14h-2V6H5z" />
+                </svg>
+                <span>Add Text</span>
+              </button>
+              <button
+                type="button"
+                className={`play-designer-tool zone-tool${activeTool === 'zone' ? ' active' : ''}`}
+                onClick={() => startPlacementTool('zone')}
+                aria-pressed={activeTool === 'zone'}
+                aria-label="Add Zone"
+                title="Add Zone"
+              >
+                <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
+                  <ellipse
+                    cx="12"
+                    cy="12"
+                    rx="9"
+                    ry="6"
+                    fill="currentColor"
+                    fillOpacity="0.25"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeDasharray="3 2"
+                  />
+                </svg>
+                <span>Add Zone</span>
+              </button>
+              <button
+                type="button"
+                className={`play-designer-tool line-tool${activeTool === 'line' ? ' active' : ''}`}
+                onClick={() => startPlacementTool('line')}
+                aria-pressed={activeTool === 'line'}
+                aria-label="Add Line"
+                title="Add Line"
+              >
+                <svg viewBox="0 0 24 24" role="presentation" aria-hidden="true">
+                  <path
+                    d="M5 18 12 7 19 7"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="5" cy="18" r="2.5" fill="currentColor" />
+                  <circle cx="19" cy="7" r="2.5" fill="currentColor" />
+                </svg>
+                <span>Add Line</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="toolbar-menu">
+            <button
+              ref={layoutButtonRef}
+              type="button"
+              className="play-layout-button"
+              aria-label="Layout"
+              title="Layout"
+              aria-haspopup="menu"
+              aria-expanded={layoutOpen}
+              onClick={() => {
+                setMenuOpen(false)
+                setToolsOpen(false)
+                setLayoutOpen((open) => !open)
+              }}
+            >
+              <LayoutGrid size={16} aria-hidden="true" />
+              <span>Layout</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            {layoutOpen && (
+              <div
+                ref={layoutDropdownRef}
+                className="toolbar-dropdown play-layout-dropdown"
+                role="menu"
+                aria-label="Field layout"
+                style={
+                  layoutPosition
+                    ? {
+                        position: 'fixed',
+                        left: layoutPosition.left,
+                        top: layoutPosition.top,
+                        right: 'auto',
+                      }
+                    : undefined
+                }
+              >
+                {layoutColumn(
+                  'Field Decoration',
+                  FIELD_DECORATIONS.map((value) => ({ value, label: value })),
+                  fieldDecoration,
+                  setFieldDecoration,
+                )}
+                {layoutColumn(
+                  'Field Zone',
+                  FIELD_ZONES.map((value) => ({
+                    value,
+                    label: FIELD_ZONE_LABELS[value],
+                    disabled: fieldZoneOptionDisabled(category, value),
+                  })),
+                  KICKING_PLAY_CATEGORIES.includes(category) ? null : fieldZone,
+                  setFieldZone,
+                )}
+                {layoutColumn(
+                  'Perspective',
+                  PLAY_PERSPECTIVES.map((value) => ({ value, label: value })),
+                  perspective,
+                  (value) => {
+                    if (value !== perspective) {
+                      flipPlay('horizontal')
+                      flipPlay('vertical')
+                    }
+                  },
+                )}
+                {layoutColumn(
+                  'Field Orientation',
+                  FIELD_ORIENTATIONS.map((value) => ({ value, label: value })),
+                  fieldOrientation,
+                  setFieldOrientation,
+                )}
+                {layoutColumn(
+                  'Theme',
+                  PLAY_THEMES.map(({ id, label }) => ({ value: id, label })),
+                  theme,
+                  setTheme,
+                )}
+              </div>
+            )}
+            {menuOpen && (
+              <div
+                ref={actionsDropdownRef}
+                className="toolbar-dropdown data-grid-toolbar-dropdown play-designer-menu-dropdown"
+                role="menu"
+                aria-label="Play options"
+                style={
+                  actionsPosition
+                    ? {
+                        position: 'fixed',
+                        left: actionsPosition.left,
+                        top: actionsPosition.top,
+                        right: 'auto',
+                      }
+                    : undefined
+                }
+              >
+                <div className="data-grid-menu-panes">
+                  <div className="play-designer-menu-view" role="group" aria-label="View">
+                    <div className="account-menu-section-label">View</div>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      className="menu-item-radio"
+                      aria-checked={
+                        record.kind === 'scoutPlay' ? !scoutingTendenciesOpen : !assignmentsOpen
+                      }
+                      onClick={() => {
+                        setAssignmentsOpen(false)
+                        setScoutingTendenciesOpen(false)
+                        setMenuOpen(false)
+                      }}
+                    >
+                      <Pencil size={16} className="data-grid-option-icon" aria-hidden="true" />
+                      <span>Design View</span>
+                      <Check size={16} className="play-designer-view-check" aria-hidden="true" />
+                    </button>
+                    {record.kind === 'scoutPlay' ? (
                       <button
                         type="button"
-                        role="menuitem"
-                        className="menu-item"
+                        role="menuitemradio"
+                        className="menu-item-radio"
+                        aria-checked={scoutingTendenciesOpen}
                         onClick={() => {
+                          setAssignmentsOpen(false)
+                          setScoutingTendenciesOpen(true)
                           setMenuOpen(false)
-                          setSimulatorTitle(activeSlideId ? activeSlideTitle || activeSlide?.title || 'Adjustment' : name || 'Untitled Play')
-                          setSimulatorOpen(true)
                         }}
-                        disabled={saving || Boolean(removingSlideId)}
                       >
-                        <Play className="menu-item-icon" aria-hidden="true" />
-                        Simulate in 3D
+                        <ClipboardList
+                          size={16}
+                          className="data-grid-option-icon"
+                          aria-hidden="true"
+                        />
+                        <span>Tendencies View</span>
+                        <Check size={16} className="play-designer-view-check" aria-hidden="true" />
                       </button>
-                      <div className="account-menu-divider" role="separator" />
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-item"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      setPrintOpen(true)
-                    }}
-                  >
-                    <Printer className="menu-item-icon" aria-hidden="true" />
-                    Print...
-                  </button>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        className="menu-item-radio"
+                        aria-checked={assignmentsOpen}
+                        onClick={() => {
+                          setAssignmentsOpen(true)
+                          setMenuOpen(false)
+                        }}
+                      >
+                        <ClipboardList
+                          size={16}
+                          className="data-grid-option-icon"
+                          aria-hidden="true"
+                        />
+                        <span>Assignments View</span>
+                        <Check size={16} className="play-designer-view-check" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="data-grid-menu-actions" role="group" aria-label="Actions">
+                    <div className="account-menu-section-label">Actions</div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => flipPlay('horizontal')}
+                    >
+                      <FlipVertical2 className="menu-item-icon" aria-hidden="true" />
+                      Flip Horizontal
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => flipPlay('vertical')}
+                    >
+                      <FlipHorizontal2 className="menu-item-icon" aria-hidden="true" />
+                      Flip Vertical
+                    </button>
+                    <button type="button" role="menuitem" className="menu-item" onClick={restartPlay}>
+                      <RotateCcw className="menu-item-icon" aria-hidden="true" />
+                      Restart Play
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={restartAdjustment}
+                      disabled={!activeSlideId || saving || Boolean(removingSlideId)}
+                    >
+                      <Undo2 className="menu-item-icon" aria-hidden="true" />
+                      Restart Adjustment
+                    </button>
+                    {record.kind === 'play' && (
+                      <>
+                        <div className="account-menu-divider" role="separator" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-item"
+                          onClick={() => {
+                            setMenuOpen(false)
+                            setSimulatorTitle(
+                              activeSlideId
+                                ? activeSlideTitle || activeSlide?.title || 'Adjustment'
+                                : name || 'Untitled Play',
+                            )
+                            setSimulatorOpen(true)
+                          }}
+                          disabled={saving || Boolean(removingSlideId)}
+                        >
+                          <Play className="menu-item-icon" aria-hidden="true" />
+                          Simulate in 3D
+                        </button>
+                        <div className="account-menu-divider" role="separator" />
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setPrintOpen(true)
+                      }}
+                    >
+                      <Printer className="menu-item-icon" aria-hidden="true" />
+                      Print...
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
-        <div className="play-designer-toolbar-actions">
-          <button
-            ref={actionsButtonRef}
-            type="button"
-            className="hamburger-button"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            aria-label="More play actions"
-            onClick={() => {
-              setLayoutOpen(false)
-              setToolsOpen(false)
-              setMenuOpen((open) => !open)
-            }}
-          >
-            <svg className="hamburger-icon" viewBox="0 0 24 24" role="presentation" aria-hidden="true">
-              <path fill="currentColor" d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" />
-            </svg>
-          </button>
-          <button type="button" className="play-designer-cancel secondary-button" onClick={handleCancel} disabled={saving || !isDirty}>
-            Cancel
-          </button>
-          <button type="button" className="play-designer-save primary-button" onClick={handleSave} disabled={readOnly || saving || !isDirty}>
-            {saving ? 'Saving...' : 'Save'}
-          </button>
-        </div>
-      </div>
-      {pathAppearanceVisible ? (
-      <div className={`player-appearance-panel${selectedDrawing.type === 'line' ? ' line-appearance-panel' : ''}`} aria-label={`Appearance for ${selectedPathTool.label} path`} onClick={() => finishDrawingPath()}>
-        <span className="player-label-field">{selectedPathTool.label}</span>
-        <div className="player-appearance-group" role="group" aria-label="Path color">
-          <button
-            type="button"
-            className={`player-color-reset${!selectedPath.color ? ' active' : ''}`}
-            onClick={() => updateDrawingAppearance(selectedDrawing.type, selectedPath.id, { color: null })}
-            aria-pressed={!selectedPath.color}
-          >
-            Default color
-          </button>
-          {PLAYER_COLORS.map((color) => (
-            <button
-              key={color}
-              type="button"
-              className={`player-color-swatch${selectedPath.color === color ? ' active' : ''}`}
-              style={{ '--swatch-color': color }}
-              onClick={() => updateDrawingAppearance(selectedDrawing.type, selectedPath.id, { color })}
-              aria-label={`Set path color to ${color}`}
-              aria-pressed={selectedPath.color === color}
-            />
-          ))}
-          <label className="player-custom-color" title="Custom color">
-            <input
-              type="color"
-              value={selectedPath.color || toolColor(selectedPathTool)}
-              onChange={(event) => updateDrawingAppearance(selectedDrawing.type, selectedPath.id, { color: event.target.value })}
-              aria-label="Custom path color"
-            />
-          </label>
-        </div>
-        {selectedDrawing.type === 'line' && (
-          <div className="player-appearance-group" role="group" aria-label="Line style">
-            {['solid', 'dashed', 'dotted'].map((lineStyle) => (
-              <button
-                key={lineStyle}
-                type="button"
-                className={`player-color-reset${(selectedPath.lineStyle || 'solid') === lineStyle ? ' active' : ''}`}
-                onClick={() => updateDrawingAppearance('line', selectedPath.id, { lineStyle })}
-                aria-pressed={(selectedPath.lineStyle || 'solid') === lineStyle}
-                title={`${lineStyle[0].toUpperCase()}${lineStyle.slice(1)} line`}
-              >
-                {lineStyle[0].toUpperCase()}{lineStyle.slice(1)}
-              </button>
-            ))}
-          </div>
-        )}
-        {selectedDrawing.type === 'line' && ['dashed', 'dotted'].includes(selectedPath.lineStyle) && (
-          <label className="player-label-field line-spacing-field">
-            <span>Spacing</span>
-            <input
-              type="range"
-              min="2"
-              max="20"
-              step="1"
-              value={selectedPath.dashSpacing ?? 4}
-              onChange={(event) => updateDrawingAppearance('line', selectedPath.id, { dashSpacing: Number(event.target.value) })}
-              aria-label="Line dash spacing"
-            />
-            <output>{selectedPath.dashSpacing ?? 4}</output>
-          </label>
-        )}
-        {appearanceShortcutHint({ includeSegmentNav: true })}
-      </div>
-      ) : textAppearanceVisible ? (
-      <div ref={textAppearanceRef} className="player-appearance-panel" aria-label="Text appearance" onClick={() => finishDrawingPath()}>
-        <span className="player-label-field">Text</span>
-        <div className="player-appearance-group" role="group" aria-label="Text color">
-          <button
-            type="button"
-            className={`player-color-reset${!selectedText.color ? ' active' : ''}`}
-            onClick={() => updateTextAppearance(selectedText.id, { color: null })}
-            aria-pressed={!selectedText.color}
-          >
-            Default color
-          </button>
-          {PLAYER_COLORS.map((color) => (
-            <button
-              key={color}
-              type="button"
-              className={`player-color-swatch${selectedText.color === color ? ' active' : ''}`}
-              style={{ '--swatch-color': color }}
-              onClick={() => updateTextAppearance(selectedText.id, { color })}
-              aria-label={`Set text color to ${color}`}
-              aria-pressed={selectedText.color === color}
-            />
-          ))}
-          <label className="player-custom-color" title="Custom color">
-            <input
-              type="color"
-              value={selectedText.color || defaultTextColor}
-              onChange={(event) => updateTextAppearance(selectedText.id, { color: event.target.value })}
-              aria-label="Custom text color"
-            />
-          </label>
-        </div>
-        <label className="text-size-field">
-          <span>Size</span>
-          <select
-            value={selectedText.fontSize || ''}
-            onChange={(event) => updateTextAppearance(selectedText.id, { fontSize: Number(event.target.value) || null })}
-            aria-label="Text size"
-          >
-            <option value="">Default</option>
-            {TEXT_FONT_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size}px
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="player-appearance-group" role="group" aria-label="Text style">
-          {TEXT_STYLE_TOGGLES.map((toggle) => (
-            <button
-              key={toggle.id}
-              type="button"
-              className={`text-style-toggle ${toggle.id}${selectedText[toggle.id] ? ' active' : ''}`}
-              onClick={() => updateTextAppearance(selectedText.id, { [toggle.id]: !selectedText[toggle.id] })}
-              aria-label={toggle.label}
-              aria-pressed={Boolean(selectedText[toggle.id])}
-              title={toggle.label}
-            >
-              {toggle.glyph}
-            </button>
-          ))}
-        </div>
-        {appearanceShortcutHint()}
-      </div>
-      ) : zoneAppearanceVisible ? (
-      <div className="player-appearance-panel" aria-label="Zone appearance" onClick={() => finishDrawingPath()}>
-        <span className="player-label-field">Zone</span>
-        <div className="player-appearance-group" role="group" aria-label="Zone fill">
-          {ZONE_FILLS.map((fill) => {
-            const isActive = (selectedZone.fill || DEFAULT_ZONE_FILL) === fill.id
-            return (
-              <button
-                key={fill.id}
-                type="button"
-                className={`player-color-swatch zone-fill-swatch ${fill.id}${isActive ? ' active' : ''}`}
-                style={{ '--swatch-color': fill.color }}
-                onClick={() => updateZoneAppearance(selectedZone.id, { fill: fill.id })}
-                aria-label={`${fill.label} fill`}
-                aria-pressed={isActive}
-                title={fill.label}
-              />
-            )
-          })}
-        </div>
-        <div className="player-appearance-group" role="group" aria-label="Zone shape">
-          {ZONE_SHAPES.map((shape) => {
-            const isActive = (selectedZone.shape || 'oval') === shape.id
-            return (
-              <button
-                key={shape.id}
-                type="button"
-                className={`text-style-toggle box${isActive ? ' active' : ''}`}
-                onClick={() => updateZoneAppearance(selectedZone.id, { shape: shape.id })}
-                aria-pressed={isActive}
-                title={shape.label}
-              >
-                {shape.label}
-              </button>
-            )
-          })}
-        </div>
-        <div className="player-appearance-group" role="group" aria-label="Zone border">
-          <button
-            type="button"
-            className={`text-style-toggle box${selectedZone.border !== false ? ' active' : ''}`}
-            onClick={() => updateZoneAppearance(selectedZone.id, { border: selectedZone.border === false })}
-            aria-pressed={selectedZone.border !== false}
-            title="Show border"
-          >
-            Border
-          </button>
-        </div>
-        {appearanceShortcutHint()}
-      </div>
-      ) : (
-      <div
-        className={`player-appearance-panel${appearanceEnabled ? '' : ' disabled'}`}
-        aria-label={appearanceEnabled ? `Appearance for ${selectedMarker.label || 'player'}` : 'Player appearance'}
-        aria-disabled={!appearanceEnabled}
-        onClick={() => finishDrawingPath()}
-      >
-        <label className="player-label-field">
-          <span>Player</span>
-          <input
-            type="text"
-            value={selectedMarker?.label ?? ''}
-            onChange={(event) => updateMarkerAppearance(selectedMarker.id, { label: event.target.value })}
-            aria-label="Player label"
-            disabled={!appearanceEnabled}
-          />
-        </label>
-        <div className="player-appearance-group" role="group" aria-label="Player shape">
-          {PLAYER_SHAPES.map(({ id, label, Icon }) => {
-            const isActive = appearanceEnabled && (selectedMarker.shape || 'circle') === id
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`text-style-toggle player-shape-toggle${isActive ? ' active' : ''}`}
-                onClick={() => updateMarkerAppearance(selectedMarker.id, { shape: id })}
-                aria-label={`${label} player shape`}
-                aria-pressed={isActive}
-                title={label}
-                disabled={!appearanceEnabled}
-              >
-                <Icon size={16} aria-hidden="true" />
-              </button>
-            )
-          })}
-        </div>
-        <div className="player-appearance-group" role="group" aria-label="Player color">
-          <button
-            type="button"
-            className={`player-color-reset${appearanceEnabled && !selectedMarker.color ? ' active' : ''}`}
-            onClick={() => updateMarkerAppearance(selectedMarker.id, { color: null })}
-            aria-pressed={appearanceEnabled && !selectedMarker.color}
-            disabled={!appearanceEnabled}
-          >
-            Team color
-          </button>
-          {PLAYER_COLORS.map((color) => (
-            <button
-              key={color}
-              type="button"
-              className={`player-color-swatch${appearanceEnabled && selectedMarker.color === color ? ' active' : ''}`}
-              style={{ '--swatch-color': color }}
-              onClick={() => updateMarkerAppearance(selectedMarker.id, { color })}
-              aria-label={`Set player color to ${color}`}
-              aria-pressed={appearanceEnabled && selectedMarker.color === color}
-              disabled={!appearanceEnabled}
-            />
-          ))}
-          <label className="player-custom-color" title="Custom color">
-            <input
-              type="color"
-              value={selectedMarker?.color || (selectedMarker?.team === 'defense' ? '#b91c1c' : '#1d4ed8')}
-              onChange={(event) => updateMarkerAppearance(selectedMarker.id, { color: event.target.value })}
-              aria-label="Custom player color"
-              disabled={!appearanceEnabled}
-            />
-          </label>
-        </div>
-        <div className="player-appearance-group" role="group" aria-label="Player decoration">
-          {PLAYER_DECORATIONS.map((decoration) => {
-            const isActive = appearanceEnabled && (selectedMarker.decoration || 'solid') === decoration.id
-            const previewColor = selectedMarker?.color || (
-              activeTheme.id === 'printerFriendly'
-                ? '#374151'
-                : selectedMarker?.team === 'defense' ? '#b91c1c' : '#1d4ed8'
-            )
-            return (
-              <button
-                key={decoration.id}
-                type="button"
-                className={`player-decoration-option ${decoration.id}${isActive ? ' active' : ''}`}
-                style={decorationPreviewVars(previewColor, activeTheme.id)}
-                onClick={() => updateMarkerAppearance(selectedMarker.id, { decoration: decoration.id })}
-                aria-label={decoration.label}
-                aria-pressed={isActive}
-                title={decoration.label}
-                disabled={!appearanceEnabled}
-              />
-            )
-          })}
-        </div>
-        {(appearanceEnabled || activeTool !== 'select') && appearanceShortcutHint({ includeSegmentNav: appearanceEnabled })}
-      </div>
-      )}
-      <div className="play-designer-field-frame" onClick={(event) => {
-        if (activeTool === 'select' && event.target === event.currentTarget && !(shiftLockActive || (hasSelectedItem && event.shiftKey))) clearSelection()
-      }}>
-      <div
-        ref={fieldRef}
-        id="play-designer-field"
-        className={`play-designer-field${activeTool !== 'select' ? ' drawing' : ''}${shiftLockActive ? ' shift-lock' : ''}${themeClass}${fieldDecorationClass} zone-windowed`}
-        style={fieldWindowStyle(fieldWindow)}
-        onClick={handleFieldClick}
-        onDoubleClick={handleFieldDoubleClick}
-        onContextMenu={handleFieldContextMenu}
-        onPointerDown={handleFieldPointerDown}
-        onPointerMove={handleFieldPointerMove}
-        onPointerUp={handleFieldPointerUp}
-        onPointerLeave={() => { if (!pathDrag) handleFieldPointerUp() }}
-        onPointerCancel={handleFieldPointerUp}
-        onKeyDown={handleKeyDown}
-        tabIndex={0}
-        role="application"
-        aria-label="Play field"
-      >
-        <span className="play-designer-los-line" style={{ top: `${losPercent}%` }} aria-hidden="true" />
-        {endZoneBands.map((band) => (
-          <div
-            key={`${band.top}-${band.height}`}
-            className="play-designer-end-zone"
-            style={{ top: `${band.top}%`, height: `${band.height}%` }}
-            aria-hidden="true"
-          />
-        ))}
-        {goalLinePositions.map((top) => (
-          <span key={top} className="play-designer-goal-line" style={{ top: `${top}%` }} aria-hidden="true" />
-        ))}
-        {showHashMarks && (
-          <div className="play-designer-hash-marks" aria-hidden="true">
-            {hashYPositions.flatMap((top) =>
-              hashXPositions.map((left, index) => (
-                <span
-                  key={`${top}-${left}`}
-                  className={`play-designer-hash-mark${index === 0 || index === hashXPositions.length - 1 ? ' sideline' : ''}`}
-                  style={{ left: `${left}%`, top: `${top}%` }}
-                />
-              )),
             )}
           </div>
-        )}
-        {showYardNumbers &&
-          yardNumbers.map((number) =>
-            yardNumberX.map((left, side) => (
-              <span key={`${number.yard}-${left}`}>
-                <span
-                  className={`play-designer-yard-number ${side === 0 ? 'left' : 'right'}`}
-                  style={{ left: `${left}%`, top: `${number.percent}%` }}
-                  aria-hidden="true"
-                >
-                  {number.label}
-                </span>
-                {number.arrow && (
-                  <span
-                    className={`play-designer-yard-arrow ${number.arrow}`}
-                    style={{ left: `${left}%`, top: `${number.percent}%` }}
-                    aria-hidden="true"
-                  >
-                    {number.arrow === 'up' ? '▲' : '▼'}
-                  </span>
-                )}
-              </span>
-            )),
-          )}
-        {isEmpty && (
-          <p className="play-designer-hint">
-            Drag players to reposition them. Pick a tool, click a player to anchor a line, click to add
-            segments, and double-click to finish.
-          </p>
-        )}
-        {zones.map((zone) => {
-          const isSelected = zone.id === selectedZoneId && activeTool === 'select'
-          return (
-            <div
-              key={zone.id}
-              className={`play-designer-zone${isSelected ? ' selected' : ''}`}
-              style={zoneBoxStyle(zone)}
+          <div className="play-designer-toolbar-actions">
+            <button
+              ref={actionsButtonRef}
+              type="button"
+              className="hamburger-button"
+              aria-haspopup="true"
+              aria-expanded={menuOpen}
+              aria-label="More play actions"
+              onClick={() => {
+                setLayoutOpen(false)
+                setToolsOpen(false)
+                setMenuOpen((open) => !open)
+              }}
             >
-              <div
-                className={`play-designer-zone-shape${zone.shape === 'rectangle' ? ' rectangle' : ''}${zone.border === false ? ' no-border' : ''}`}
-                style={{ background: zoneFillColor(zone) }}
-                onPointerDown={(event) => handleZonePointerDown(event, zone)}
-                onClick={(event) => event.stopPropagation()}
-                aria-label="Zone"
-              />
-              {isSelected &&
-                ZONE_HANDLES.map((handle) => (
-                  <span
-                    key={handle.id}
-                    className={`play-designer-zone-handle ${handle.id}`}
-                    style={{ left: `${handle.left}%`, top: `${handle.top}%` }}
-                    onPointerDown={(event) => handleZonePointerDown(event, zone, handle.id)}
-                    onClick={(event) => event.stopPropagation()}
-                    aria-label={`Resize zone ${handle.id}`}
-                  />
-                ))}
-            </div>
-          )
-        })}
-        {textAnnotations.map((annotation) => {
-          const isSelected = annotation.id === selectedTextId
-          const annotationWidth = textAnnotationWidth(annotation, fieldPxSize.fontFamily ? fieldPxSize : null)
-          return (
-            <div
-              key={annotation.id}
-              className={`play-designer-text-annotation-wrap${isSelected ? ' selected' : ''}`}
-              style={{ left: `${annotation.x}%`, top: `${annotation.y}%` }}
+              <svg
+                className="hamburger-icon"
+                viewBox="0 0 24 24"
+                role="presentation"
+                aria-hidden="true"
+              >
+                <path fill="currentColor" d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="play-designer-cancel secondary-button"
+              onClick={handleCancel}
+              disabled={saving || !isDirty}
             >
-              <textarea
-                className={`play-designer-text-annotation${annotation.box ? ' boxed' : ''}${isSelected ? ' selected' : ''}`}
-                style={{ width: `${annotationWidth}px`, ...textAnnotationStyle(annotation) }}
-                value={annotation.text}
-                rows={(annotation.text || '').split('\n').length}
-                wrap="off"
-                placeholder="Enter text"
-                autoFocus={annotation.id === editingTextId}
-                onChange={(event) =>
-                  setTextAnnotations((current) =>
-                    current.map((item) => (item.id === annotation.id ? { ...item, text: event.target.value } : item)),
-                  )
-                }
-                onPointerDown={(event) => handleTextPointerDown(event, annotation.id)}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  if (isBlockedByShiftLock(event, { textId: annotation.id })) event.currentTarget.blur()
-                }}
-                onKeyDown={(event) => event.stopPropagation()}
-                onBlur={(event) => {
-                  const focusRemainsWithinAnnotation = event.currentTarget.parentElement?.contains(event.relatedTarget)
-                  const focusMovesToTextAppearance = textAppearanceRef.current?.contains(event.relatedTarget)
-                  if (!annotation.text.trim()) {
-                    setTextAnnotations((current) => current.filter((item) => item.id !== annotation.id))
-                    setSelectedTextId((current) => (current === annotation.id ? null : current))
-                    setEditingTextId((current) => (current === annotation.id ? null : current))
-                  } else if (!focusRemainsWithinAnnotation) {
-                    if (!focusMovesToTextAppearance) {
-                      setSelectedTextId((current) => (current === annotation.id ? null : current))
-                    }
-                    setEditingTextId((current) => (current === annotation.id ? null : current))
-                  }
-                }}
-                aria-label="Text annotation"
-              />
-              {isSelected && (
-                <button
-                  type="button"
-                  className="play-designer-text-delete"
-                  aria-label="Delete text annotation"
-                  title="Delete text annotation"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    setTextAnnotations((current) => current.filter((item) => item.id !== annotation.id))
-                    setSelectedTextId(null)
-                    setEditingTextId(null)
-                  }}
-                >
-                  <X size={13} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          )
-        })}
-        <svg className="play-designer-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {allDrawings.map((drawing) => {
-            const anchor = drawingAnchor(drawing)
-            if (!anchor) return null
-            const tool = DRAWING_TOOLS.find((t) => t.id === drawing.type)
-            const points = [
-              { x: anchor.x, y: anchor.y },
-              ...drawing.points.map((p) => ({ x: anchor.x + p.dx, y: anchor.y + p.dy })),
-            ]
-            const renderedPoints = tool.id === 'motion' ? motionPathPoints(points, fieldPxSize) : points
-            const playerStart = drawing.anchorId && !drawing.blockId && !drawing.motionId && !drawing.origin
-              ? fixedSizeEllipse(anchor, fieldPxSize, 14)
-              : null
-            const maskId = `${drawingMaskId}-${drawing.id}`
-            const isSelected = selectedDrawing?.type === drawing.type && selectedDrawing?.id === drawing.id
-            const color = drawing.color || toolColor(tool)
-            const cap = tool.endCap === 'tbar' ? tbarCap(points) : null
-            const arrow = tool.arrow ? arrowCap(points) : null
-            const motionCap = tool.id === 'motion' && points.length > 1
-              ? fixedSizeEllipse(points.at(-1), fieldPxSize, MOTION_CAP_RADIUS_PX)
-              : null
-            return (
-              <g key={drawing.id} className={isSelected ? 'play-designer-drawing selected' : 'play-designer-drawing'} mask={playerStart ? `url(#${maskId})` : undefined}>
-                {playerStart && (
-                  <defs>
-                    <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" style={{ maskType: 'luminance' }}>
-                      <rect width="100" height="100" fill="white" />
-                      <ellipse {...playerStart} fill="black" />
-                    </mask>
-                  </defs>
-                )}
-                {isSelected && (
-                  <g className="play-designer-selection-halo">
-                    <path d={pathData(renderedPoints)} />
-                    {cap && <line x1={cap.x1} y1={cap.y1} x2={cap.x2} y2={cap.y2} />}
-                    {arrow && <polygon points={arrow} />}
-                    {motionCap && <ellipse {...motionCap} />}
-                  </g>
-                )}
-                <path
-                  className={`play-designer-route${tool.id === 'coverage' ? ' coverage' : ''}${isSelected ? ' selected' : ''}`}
-                  d={pathData(tool.id === 'blitz' ? renderedPoints.slice(0, 2) : renderedPoints)}
-                  stroke={color}
-                  strokeDasharray={tool.id === 'blitz' ? BLITZ_FIRST_SEGMENT_DASH : toolDash(tool, drawing) || undefined}
-                  strokeLinecap={tool.id === 'dtb' || (tool.id === 'line' && drawing.lineStyle === 'dotted') ? 'round' : undefined}
-                  strokeLinejoin={tool.id === 'line' ? 'round' : undefined}
-                  onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
-                />
-                <path
-                  className="play-designer-path-hit"
-                  d={pathData(points)}
-                  onPointerDown={(event) => handleDrawingPointerDown(event, drawing.type, drawing)}
-                  onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
-                />
-                {tool.id === 'blitz' && points.length > 2 && (
-                  <path
-                    className={`play-designer-route${isSelected ? ' selected' : ''}`}
-                    d={pathData(points.slice(1))}
-                    stroke={color}
-                    onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
-                  />
-                )}
-                {cap && (
-                  <>
-                    <line
-                      className={`play-designer-block-cap${drawing.type === 'block' && hoveredBlockCapId === drawing.id && BLOCK_ANCHOR_TOOLS.has(activeTool) && !activeChain ? ' anchor-hover' : ''}`}
-                      x1={cap.x1}
-                      y1={cap.y1}
-                      x2={cap.x2}
-                      y2={cap.y2}
-                      stroke={color}
-                      strokeWidth={TBAR_THICKNESS_PX}
-                      vectorEffect="non-scaling-stroke"
-                      onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
-                    />
-                    {drawing.type === 'block' && (
-                      <line
-                        x1={cap.x1}
-                        y1={cap.y1}
-                        x2={cap.x2}
-                        y2={cap.y2}
-                        stroke="transparent"
-                        strokeWidth={16}
-                        vectorEffect="non-scaling-stroke"
-                        pointerEvents={shiftLockActive && !isSelected ? 'none' : 'stroke'}
-                        onPointerEnter={(event) => {
-                          if (isBlockedByShiftLock(event, { drawing: { type: drawing.type, id: drawing.id } })) return
-                          if (BLOCK_ANCHOR_TOOLS.has(activeTool) && !activeChain) setHoveredBlockCapId(drawing.id)
-                        }}
-                        onPointerLeave={() => setHoveredBlockCapId(null)}
-                        onClick={(event) => handleBlockCapClick(event, drawing)}
-                      />
-                    )}
-                  </>
-                )}
-                {arrow && (
-                  <polygon
-                    points={arrow}
-                    fill={color}
-                    onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
-                  />
-                )}
-                {motionCap && <ellipse {...motionCap} fill={color} stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
-              </g>
-            )
-          })}
-          {alignmentGuides.map(({ side, points }) => (
-            <line
-              key={side}
-              className="play-designer-alignment-guide"
-              x1={points[0].x}
-              y1={points[0].y}
-              x2={points[1].x}
-              y2={points[1].y}
-            />
-          ))}
-          {activeChain && chainAnchor && (() => {
-            const tool = DRAWING_TOOLS.find((t) => t.id === activeChain.type)
-            const points = [
-              { x: chainAnchor.x, y: chainAnchor.y },
-              ...activeChain.points.map((p) => ({ x: chainAnchor.x + p.dx, y: chainAnchor.y + p.dy })),
-            ]
-            if (cursorPos) points.push(cursorPos)
-            const renderedPoints = tool.id === 'motion' ? motionPathPoints(points, fieldPxSize) : points
-            const playerStart = activeChain.anchorId && !activeChain.blockId && !activeChain.motionId && !activeChain.origin
-              ? fixedSizeEllipse(chainAnchor, fieldPxSize, 14)
-              : null
-            const maskId = `${drawingMaskId}-preview`
-            const cap = tool.endCap === 'tbar' ? tbarCap(points) : null
-            const arrow = tool.arrow ? arrowCap(points) : null
-            const motionCap = tool.id === 'motion' && points.length > 1
-              ? fixedSizeEllipse(points.at(-1), fieldPxSize, MOTION_CAP_RADIUS_PX)
-              : null
-            return (
-              <g mask={playerStart ? `url(#${maskId})` : undefined}>
-                {playerStart && (
-                  <defs>
-                    <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" style={{ maskType: 'luminance' }}>
-                      <rect width="100" height="100" fill="white" />
-                      <ellipse {...playerStart} fill="black" />
-                    </mask>
-                  </defs>
-                )}
-                <path
-                  d={pathData(tool.id === 'blitz' ? renderedPoints.slice(0, 2) : renderedPoints)}
-                  stroke={toolColor(tool)}
-                  strokeDasharray={tool.id === 'blitz' ? BLITZ_FIRST_SEGMENT_DASH : toolDash(tool) || undefined}
-                  strokeLinecap={tool.id === 'dtb' ? 'round' : undefined}
-                  strokeLinejoin={tool.id === 'line' ? 'round' : undefined}
-                  className="play-designer-route preview"
-                />
-                {tool.id === 'blitz' && points.length > 2 && (
-                  <path
-                    d={pathData(points.slice(1))}
-                    stroke={toolColor(tool)}
-                    className="play-designer-route preview"
-                  />
-                )}
-                {cap && (
-                  <line
-                    x1={cap.x1}
-                    y1={cap.y1}
-                    x2={cap.x2}
-                    y2={cap.y2}
-                    stroke={toolColor(tool)}
-                    strokeWidth={TBAR_THICKNESS_PX}
-                    vectorEffect="non-scaling-stroke"
-                    className="play-designer-route preview"
-                  />
-                )}
-                {arrow && <polygon points={arrow} fill={toolColor(tool)} />}
-                {motionCap && <ellipse {...motionCap} fill={toolColor(tool)} stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
-              </g>
-            )
-          })()}
-        </svg>
-        {!activeChain && MOTION_CAP_ANCHOR_TOOLS.has(activeTool) && (
-          <div className="play-designer-motion-cap-controls">
-            {drawings.motion.map((drawing) => {
-              const anchor = drawingAnchor(drawing)
-              const end = drawing.points.at(-1)
-              if (!anchor || !end) return null
-              const endpoint = { x: anchor.x + end.dx, y: anchor.y + end.dy }
-              return (
-                <button
-                  key={drawing.id}
-                  type="button"
-                  className="play-designer-motion-cap-hit"
-                  style={{ left: `${endpoint.x}%`, top: `${endpoint.y}%` }}
-                  aria-label="Start path from Motion endpoint"
-                  title="Start path from Motion endpoint"
-                  onClick={(event) => handleMotionCapClick(event, drawing)}
-                />
-              )
-            })}
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="play-designer-save primary-button"
+              onClick={handleSave}
+              disabled={readOnly || saving || !isDirty}
+            >
+              {saving ? 'Saving...' : 'Save'}
+            </button>
           </div>
-        )}
-        {pathAppearanceVisible && (() => {
-          const anchor = drawingAnchor(selectedPath)
-          if (!anchor) return null
-          const points = [anchor, ...selectedPath.points.map((point) => ({
-            x: anchor.x + point.dx,
-            y: anchor.y + point.dy,
-          }))]
-          const label = selectedPathTool.label.toLowerCase()
-          return (
-            <div className="play-designer-line-controls">
-              {points.slice(1).map((point, index) => (
-                <span
-                  key={`segment-${index}`}
-                  className="play-designer-line-handle segment"
-                  style={{ left: `${(points[index].x + point.x) / 2}%`, top: `${(points[index].y + point.y) / 2}%` }}
-                  aria-label={`Move ${label} segment ${index + 1}`}
-                  onPointerDown={(event) => handleDrawingPointerDown(event, selectedDrawing.type, selectedPath, [index, index + 1])}
-                  onClick={(event) => handleDrawingClick(event, selectedDrawing.type, selectedPath.id)}
-                />
-              ))}
-              {points.map((point, index) => (index === 0 && selectedDrawing.type !== 'line' ? null : (
-                <span
-                  key={`vertex-${index}`}
-                  className="play-designer-line-handle"
-                  style={{ left: `${point.x}%`, top: `${point.y}%` }}
-                  aria-label={`Reshape ${label} point ${index + 1}`}
-                  onPointerDown={(event) => handleDrawingPointerDown(event, selectedDrawing.type, selectedPath, [index])}
-                  onClick={(event) => handleDrawingClick(event, selectedDrawing.type, selectedPath.id)}
-                />
-              )))}
-            </div>
-          )
-        })()}
-        {markers.map((marker) => {
-          const animation = playerAnimation?.players[marker.id]
-          const progress = playerAnimation?.progress || 0
-          // Smoothstep eases the marker motion at both ends of the animation.
-          const easedProgress = progress * progress * (3 - 2 * progress)
-          const displayMarker = animation
-            ? {
-                ...marker,
-                x: animation.fromX + (animation.toX - animation.fromX) * easedProgress,
-                y: animation.fromY + (animation.toY - animation.fromY) * easedProgress,
-              }
-            : marker
-          const isMarkerSelected = marker.id === selectedId || multiSelectedIds.includes(marker.id)
-          return (
-            <Fragment key={marker.id}>
+        </div>
+        {pathAppearanceVisible ? (
+          <div
+            className={`player-appearance-panel${selectedDrawing.type === 'line' ? ' line-appearance-panel' : ''}`}
+            aria-label={`Appearance for ${selectedPathTool.label} path`}
+            onClick={() => finishDrawingPath()}
+          >
+            <span className="player-label-field">{selectedPathTool.label}</span>
+            <div className="player-appearance-group" role="group" aria-label="Path color">
               <button
                 type="button"
-                data-marker-id={marker.id}
-                className={`play-designer-marker ${marker.team || 'offense'} ${marker.decoration || 'solid'}${marker.shape === 'rectangle' ? ' rectangle' : ''}${marker.color ? ' color-override' : ''}${isMarkerSelected ? ' selected' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}${themeClass}`}
-                style={markerStyleVars(displayMarker, activeTheme.id)}
-                draggable={false}
-                onDragStart={(event) => event.preventDefault()}
-                onPointerDown={(event) => handleMarkerPointerDown(event, marker.id)}
-                onClick={(event) => handleMarkerClick(event, marker.id)}
-                aria-label="Player marker"
+                className={`player-color-reset${!selectedPath.color ? ' active' : ''}`}
+                onClick={() =>
+                  updateDrawingAppearance(selectedDrawing.type, selectedPath.id, { color: null })
+                }
+                aria-pressed={!selectedPath.color}
               >
-                {marker.label}
+                Default color
               </button>
-              <span
-                className={`play-designer-marker-hit${marker.shape === 'rectangle' ? ' rectangle' : ''}${isMarkerSelected ? ' selected' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}`}
-                style={{ left: `${displayMarker.x}%`, top: `${displayMarker.y}%` }}
-                onPointerDown={(event) => handleMarkerPointerDown(event, marker.id)}
-                onClick={(event) => handleMarkerClick(event, marker.id)}
+              {PLAYER_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  className={`player-color-swatch${selectedPath.color === color ? ' active' : ''}`}
+                  style={{ '--swatch-color': color }}
+                  onClick={() =>
+                    updateDrawingAppearance(selectedDrawing.type, selectedPath.id, { color })
+                  }
+                  aria-label={`Set path color to ${color}`}
+                  aria-pressed={selectedPath.color === color}
+                />
+              ))}
+              <label className="player-custom-color" title="Custom color">
+                <input
+                  type="color"
+                  value={selectedPath.color || toolColor(selectedPathTool)}
+                  onChange={(event) =>
+                    updateDrawingAppearance(selectedDrawing.type, selectedPath.id, {
+                      color: event.target.value,
+                    })
+                  }
+                  aria-label="Custom path color"
+                />
+              </label>
+            </div>
+            {selectedDrawing.type === 'line' && (
+              <div className="player-appearance-group" role="group" aria-label="Line style">
+                {['solid', 'dashed', 'dotted'].map((lineStyle) => (
+                  <button
+                    key={lineStyle}
+                    type="button"
+                    className={`player-color-reset${(selectedPath.lineStyle || 'solid') === lineStyle ? ' active' : ''}`}
+                    onClick={() => updateDrawingAppearance('line', selectedPath.id, { lineStyle })}
+                    aria-pressed={(selectedPath.lineStyle || 'solid') === lineStyle}
+                    title={`${lineStyle[0].toUpperCase()}${lineStyle.slice(1)} line`}
+                  >
+                    {lineStyle[0].toUpperCase()}
+                    {lineStyle.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {selectedDrawing.type === 'line' &&
+              ['dashed', 'dotted'].includes(selectedPath.lineStyle) && (
+                <label className="player-label-field line-spacing-field">
+                  <span>Spacing</span>
+                  <input
+                    type="range"
+                    min="2"
+                    max="20"
+                    step="1"
+                    value={selectedPath.dashSpacing ?? 4}
+                    onChange={(event) =>
+                      updateDrawingAppearance('line', selectedPath.id, {
+                        dashSpacing: Number(event.target.value),
+                      })
+                    }
+                    aria-label="Line dash spacing"
+                  />
+                  <output>{selectedPath.dashSpacing ?? 4}</output>
+                </label>
+              )}
+            {appearanceShortcutHint({ includeSegmentNav: true })}
+          </div>
+        ) : textAppearanceVisible ? (
+          <div
+            ref={textAppearanceRef}
+            className="player-appearance-panel"
+            aria-label="Text appearance"
+            onClick={() => finishDrawingPath()}
+          >
+            <span className="player-label-field">Text</span>
+            <div className="player-appearance-group" role="group" aria-label="Text color">
+              <button
+                type="button"
+                className={`player-color-reset${!selectedText.color ? ' active' : ''}`}
+                onClick={() => updateTextAppearance(selectedText.id, { color: null })}
+                aria-pressed={!selectedText.color}
+              >
+                Default color
+              </button>
+              {PLAYER_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  className={`player-color-swatch${selectedText.color === color ? ' active' : ''}`}
+                  style={{ '--swatch-color': color }}
+                  onClick={() => updateTextAppearance(selectedText.id, { color })}
+                  aria-label={`Set text color to ${color}`}
+                  aria-pressed={selectedText.color === color}
+                />
+              ))}
+              <label className="player-custom-color" title="Custom color">
+                <input
+                  type="color"
+                  value={selectedText.color || defaultTextColor}
+                  onChange={(event) =>
+                    updateTextAppearance(selectedText.id, { color: event.target.value })
+                  }
+                  aria-label="Custom text color"
+                />
+              </label>
+            </div>
+            <label className="text-size-field">
+              <span>Size</span>
+              <select
+                value={selectedText.fontSize || ''}
+                onChange={(event) =>
+                  updateTextAppearance(selectedText.id, {
+                    fontSize: Number(event.target.value) || null,
+                  })
+                }
+                aria-label="Text size"
+              >
+                <option value="">Default</option>
+                {TEXT_FONT_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}px
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="player-appearance-group" role="group" aria-label="Text style">
+              {TEXT_STYLE_TOGGLES.map((toggle) => (
+                <button
+                  key={toggle.id}
+                  type="button"
+                  className={`text-style-toggle ${toggle.id}${selectedText[toggle.id] ? ' active' : ''}`}
+                  onClick={() =>
+                    updateTextAppearance(selectedText.id, { [toggle.id]: !selectedText[toggle.id] })
+                  }
+                  aria-label={toggle.label}
+                  aria-pressed={Boolean(selectedText[toggle.id])}
+                  title={toggle.label}
+                >
+                  {toggle.glyph}
+                </button>
+              ))}
+            </div>
+            {appearanceShortcutHint()}
+          </div>
+        ) : zoneAppearanceVisible ? (
+          <div
+            className="player-appearance-panel"
+            aria-label="Zone appearance"
+            onClick={() => finishDrawingPath()}
+          >
+            <span className="player-label-field">Zone</span>
+            <div className="player-appearance-group" role="group" aria-label="Zone fill">
+              {ZONE_FILLS.map((fill) => {
+                const isActive = (selectedZone.fill || DEFAULT_ZONE_FILL) === fill.id
+                return (
+                  <button
+                    key={fill.id}
+                    type="button"
+                    className={`player-color-swatch zone-fill-swatch ${fill.id}${isActive ? ' active' : ''}`}
+                    style={{ '--swatch-color': fill.color }}
+                    onClick={() => updateZoneAppearance(selectedZone.id, { fill: fill.id })}
+                    aria-label={`${fill.label} fill`}
+                    aria-pressed={isActive}
+                    title={fill.label}
+                  />
+                )
+              })}
+            </div>
+            <div className="player-appearance-group" role="group" aria-label="Zone shape">
+              {ZONE_SHAPES.map((shape) => {
+                const isActive = (selectedZone.shape || 'oval') === shape.id
+                return (
+                  <button
+                    key={shape.id}
+                    type="button"
+                    className={`text-style-toggle box${isActive ? ' active' : ''}`}
+                    onClick={() => updateZoneAppearance(selectedZone.id, { shape: shape.id })}
+                    aria-pressed={isActive}
+                    title={shape.label}
+                  >
+                    {shape.label}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="player-appearance-group" role="group" aria-label="Zone border">
+              <button
+                type="button"
+                className={`text-style-toggle box${selectedZone.border !== false ? ' active' : ''}`}
+                onClick={() =>
+                  updateZoneAppearance(selectedZone.id, { border: selectedZone.border === false })
+                }
+                aria-pressed={selectedZone.border !== false}
+                title="Show border"
+              >
+                Border
+              </button>
+            </div>
+            {appearanceShortcutHint()}
+          </div>
+        ) : (
+          <div
+            className={`player-appearance-panel${appearanceEnabled ? '' : ' disabled'}`}
+            aria-label={
+              appearanceEnabled
+                ? `Appearance for ${selectedMarker.label || 'player'}`
+                : 'Player appearance'
+            }
+            aria-disabled={!appearanceEnabled}
+            onClick={() => finishDrawingPath()}
+          >
+            <label className="player-label-field">
+              <span>Player</span>
+              <input
+                type="text"
+                value={selectedMarker?.label ?? ''}
+                onChange={(event) =>
+                  updateMarkerAppearance(selectedMarker.id, { label: event.target.value })
+                }
+                aria-label="Player label"
+                disabled={!appearanceEnabled}
+              />
+            </label>
+            <div className="player-appearance-group" role="group" aria-label="Player shape">
+              {PLAYER_SHAPES.map(({ id, label, Icon }) => {
+                const isActive = appearanceEnabled && (selectedMarker.shape || 'circle') === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`text-style-toggle player-shape-toggle${isActive ? ' active' : ''}`}
+                    onClick={() => updateMarkerAppearance(selectedMarker.id, { shape: id })}
+                    aria-label={`${label} player shape`}
+                    aria-pressed={isActive}
+                    title={label}
+                    disabled={!appearanceEnabled}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </button>
+                )
+              })}
+            </div>
+            <div className="player-appearance-group" role="group" aria-label="Player color">
+              <button
+                type="button"
+                className={`player-color-reset${appearanceEnabled && !selectedMarker.color ? ' active' : ''}`}
+                onClick={() => updateMarkerAppearance(selectedMarker.id, { color: null })}
+                aria-pressed={appearanceEnabled && !selectedMarker.color}
+                disabled={!appearanceEnabled}
+              >
+                Team color
+              </button>
+              {PLAYER_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  className={`player-color-swatch${appearanceEnabled && selectedMarker.color === color ? ' active' : ''}`}
+                  style={{ '--swatch-color': color }}
+                  onClick={() => updateMarkerAppearance(selectedMarker.id, { color })}
+                  aria-label={`Set player color to ${color}`}
+                  aria-pressed={appearanceEnabled && selectedMarker.color === color}
+                  disabled={!appearanceEnabled}
+                />
+              ))}
+              <label className="player-custom-color" title="Custom color">
+                <input
+                  type="color"
+                  value={
+                    selectedMarker?.color ||
+                    (selectedMarker?.team === 'defense' ? '#b91c1c' : '#1d4ed8')
+                  }
+                  onChange={(event) =>
+                    updateMarkerAppearance(selectedMarker.id, { color: event.target.value })
+                  }
+                  aria-label="Custom player color"
+                  disabled={!appearanceEnabled}
+                />
+              </label>
+            </div>
+            <div className="player-appearance-group" role="group" aria-label="Player decoration">
+              {PLAYER_DECORATIONS.map((decoration) => {
+                const isActive =
+                  appearanceEnabled && (selectedMarker.decoration || 'solid') === decoration.id
+                const previewColor =
+                  selectedMarker?.color ||
+                  (activeTheme.id === 'printerFriendly'
+                    ? '#374151'
+                    : selectedMarker?.team === 'defense'
+                      ? '#b91c1c'
+                      : '#1d4ed8')
+                return (
+                  <button
+                    key={decoration.id}
+                    type="button"
+                    className={`player-decoration-option ${decoration.id}${isActive ? ' active' : ''}`}
+                    style={decorationPreviewVars(previewColor, activeTheme.id)}
+                    onClick={() =>
+                      updateMarkerAppearance(selectedMarker.id, { decoration: decoration.id })
+                    }
+                    aria-label={decoration.label}
+                    aria-pressed={isActive}
+                    title={decoration.label}
+                    disabled={!appearanceEnabled}
+                  />
+                )
+              })}
+            </div>
+            {(appearanceEnabled || activeTool !== 'select') &&
+              appearanceShortcutHint({ includeSegmentNav: appearanceEnabled })}
+          </div>
+        )}
+        <div
+          className="play-designer-field-frame"
+          onClick={(event) => {
+            if (
+              activeTool === 'select' &&
+              event.target === event.currentTarget &&
+              !(shiftLockActive || (hasSelectedItem && event.shiftKey))
+            )
+              clearSelection()
+          }}
+        >
+          <div
+            ref={fieldRef}
+            id="play-designer-field"
+            className={`play-designer-field${activeTool !== 'select' ? ' drawing' : ''}${shiftLockActive ? ' shift-lock' : ''}${themeClass}${fieldDecorationClass} zone-windowed`}
+            style={fieldWindowStyle(fieldWindow)}
+            onClick={handleFieldClick}
+            onDoubleClick={handleFieldDoubleClick}
+            onContextMenu={handleFieldContextMenu}
+            onPointerDown={handleFieldPointerDown}
+            onPointerMove={handleFieldPointerMove}
+            onPointerUp={handleFieldPointerUp}
+            onPointerLeave={() => {
+              if (!pathDrag) handleFieldPointerUp()
+            }}
+            onPointerCancel={handleFieldPointerUp}
+            onKeyDown={handleKeyDown}
+            tabIndex={0}
+            role="application"
+            aria-label="Play field"
+          >
+            <span
+              className="play-designer-los-line"
+              style={{ top: `${losPercent}%` }}
+              aria-hidden="true"
+            />
+            {endZoneBands.map((band) => (
+              <div
+                key={`${band.top}-${band.height}`}
+                className="play-designer-end-zone"
+                style={{ top: `${band.top}%`, height: `${band.height}%` }}
                 aria-hidden="true"
               />
-            </Fragment>
-          )
-        })}
-        {marquee?.active && (
-          <div
-            className="play-designer-marquee"
-            style={{
-              left: `${Math.min(marquee.start.x, marquee.end.x)}%`,
-              top: `${Math.min(marquee.start.y, marquee.end.y)}%`,
-              width: `${Math.abs(marquee.end.x - marquee.start.x)}%`,
-              height: `${Math.abs(marquee.end.y - marquee.start.y)}%`,
-            }}
-            aria-hidden="true"
-          />
-        )}
-      </div>
-      </div>
-      </div>
-      <div className="play-designer-details">
-      {['play', 'scoutPlay'].includes(record.kind) && (
-        <>
-          <div
-            className={`play-designer-slides${themeClass}`}
-            style={{ '--field-display-width': `${fieldPxSize.width}px` }}
-            aria-busy={slidesLoading}
-          >
-            <div className="play-designer-sheet-tabs" role="tablist" aria-label="Play adjustments">
-              <div className={`play-designer-tab-item${!activeSlideId ? ' active' : ''}`}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!activeSlideId}
-                  aria-controls="play-designer-field"
-                  className="play-designer-tab"
-                  onClick={() => activateSlide(null)}
-                  disabled={saving || Boolean(removingSlideId)}
-                  title={name || 'Saved play'}
-                >
-                  <span>{name || 'Untitled Play'}</span>
-                </button>
-                {record.kind === 'play' && (
-                  <button
-                    type="button"
-                    className="play-designer-tab-action play-designer-tab-simulate"
-                    aria-expanded={simulatorOpen}
-                    aria-label="Simulate 3D"
-                    title="Simulate 3D"
-                    onClick={() => {
-                      if (activeSlideId) activateSlide(null)
-                      setSimulatorTitle(name || 'Untitled Play')
-                      setSimulatorOpen(true)
-                    }}
-                    disabled={saving || Boolean(removingSlideId)}
-                  >
-                    <Play size={12} aria-hidden="true" />
-                    <span className="play-designer-tab-sim-label">3D</span>
-                  </button>
+            ))}
+            {goalLinePositions.map((top) => (
+              <span
+                key={top}
+                className="play-designer-goal-line"
+                style={{ top: `${top}%` }}
+                aria-hidden="true"
+              />
+            ))}
+            {showHashMarks && (
+              <div className="play-designer-hash-marks" aria-hidden="true">
+                {hashYPositions.flatMap((top) =>
+                  hashXPositions.map((left, index) => (
+                    <span
+                      key={`${top}-${left}`}
+                      className={`play-designer-hash-mark${index === 0 || index === hashXPositions.length - 1 ? ' sideline' : ''}`}
+                      style={{ left: `${left}%`, top: `${top}%` }}
+                    />
+                  )),
                 )}
               </div>
-            {slides.map((slide, index) => {
-              const title = slideDraftTitles[slide.id] || slide.title || `Adjustment ${index + 1}`
-              const isActive = slide.id === activeSlideId
+            )}
+            {showYardNumbers &&
+              yardNumbers.map((number) =>
+                yardNumberX.map((left, side) => (
+                  <span key={`${number.yard}-${left}`}>
+                    <span
+                      className={`play-designer-yard-number ${side === 0 ? 'left' : 'right'}`}
+                      style={{ left: `${left}%`, top: `${number.percent}%` }}
+                      aria-hidden="true"
+                    >
+                      {number.label}
+                    </span>
+                    {number.arrow && (
+                      <span
+                        className={`play-designer-yard-arrow ${number.arrow}`}
+                        style={{ left: `${left}%`, top: `${number.percent}%` }}
+                        aria-hidden="true"
+                      >
+                        {number.arrow === 'up' ? '▲' : '▼'}
+                      </span>
+                    )}
+                  </span>
+                )),
+              )}
+            {isEmpty && (
+              <p className="play-designer-hint">
+                Drag players to reposition them. Pick a tool, click a player to anchor a line, click
+                to add segments, and double-click to finish.
+              </p>
+            )}
+            {zones.map((zone) => {
+              const isSelected = zone.id === selectedZoneId && activeTool === 'select'
               return (
-                <div className={`play-designer-tab-item${isActive ? ' active' : ''}`} key={slide.id}>
+                <div
+                  key={zone.id}
+                  className={`play-designer-zone${isSelected ? ' selected' : ''}`}
+                  style={zoneBoxStyle(zone)}
+                >
+                  <div
+                    className={`play-designer-zone-shape${zone.shape === 'rectangle' ? ' rectangle' : ''}${zone.border === false ? ' no-border' : ''}`}
+                    style={{ background: zoneFillColor(zone) }}
+                    onPointerDown={(event) => handleZonePointerDown(event, zone)}
+                    onClick={(event) => event.stopPropagation()}
+                    aria-label="Zone"
+                  />
+                  {isSelected &&
+                    ZONE_HANDLES.map((handle) => (
+                      <span
+                        key={handle.id}
+                        className={`play-designer-zone-handle ${handle.id}`}
+                        style={{ left: `${handle.left}%`, top: `${handle.top}%` }}
+                        onPointerDown={(event) => handleZonePointerDown(event, zone, handle.id)}
+                        onClick={(event) => event.stopPropagation()}
+                        aria-label={`Resize zone ${handle.id}`}
+                      />
+                    ))}
+                </div>
+              )
+            })}
+            {textAnnotations.map((annotation) => {
+              const isSelected = annotation.id === selectedTextId
+              const annotationWidth = textAnnotationWidth(
+                annotation,
+                fieldPxSize.fontFamily ? fieldPxSize : null,
+              )
+              return (
+                <div
+                  key={annotation.id}
+                  className={`play-designer-text-annotation-wrap${isSelected ? ' selected' : ''}`}
+                  style={{ left: `${annotation.x}%`, top: `${annotation.y}%` }}
+                >
+                  <textarea
+                    className={`play-designer-text-annotation${annotation.box ? ' boxed' : ''}${isSelected ? ' selected' : ''}`}
+                    style={{ width: `${annotationWidth}px`, ...textAnnotationStyle(annotation) }}
+                    value={annotation.text}
+                    rows={(annotation.text || '').split('\n').length}
+                    wrap="off"
+                    placeholder="Enter text"
+                    autoFocus={annotation.id === editingTextId}
+                    onChange={(event) =>
+                      setTextAnnotations((current) =>
+                        current.map((item) =>
+                          item.id === annotation.id ? { ...item, text: event.target.value } : item,
+                        ),
+                      )
+                    }
+                    onPointerDown={(event) => handleTextPointerDown(event, annotation.id)}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      if (isBlockedByShiftLock(event, { textId: annotation.id }))
+                        event.currentTarget.blur()
+                    }}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    onBlur={(event) => {
+                      const focusRemainsWithinAnnotation =
+                        event.currentTarget.parentElement?.contains(event.relatedTarget)
+                      const focusMovesToTextAppearance = textAppearanceRef.current?.contains(
+                        event.relatedTarget,
+                      )
+                      if (!annotation.text.trim()) {
+                        setTextAnnotations((current) =>
+                          current.filter((item) => item.id !== annotation.id),
+                        )
+                        setSelectedTextId((current) => (current === annotation.id ? null : current))
+                        setEditingTextId((current) => (current === annotation.id ? null : current))
+                      } else if (!focusRemainsWithinAnnotation) {
+                        if (!focusMovesToTextAppearance) {
+                          setSelectedTextId((current) => (current === annotation.id ? null : current))
+                        }
+                        setEditingTextId((current) => (current === annotation.id ? null : current))
+                      }
+                    }}
+                    aria-label="Text annotation"
+                  />
+                  {isSelected && (
+                    <button
+                      type="button"
+                      className="play-designer-text-delete"
+                      aria-label="Delete text annotation"
+                      title="Delete text annotation"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setTextAnnotations((current) =>
+                          current.filter((item) => item.id !== annotation.id),
+                        )
+                        setSelectedTextId(null)
+                        setEditingTextId(null)
+                      }}
+                    >
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+            <svg
+              className="play-designer-routes"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              {allDrawings.map((drawing) => {
+                const anchor = drawingAnchor(drawing)
+                if (!anchor) return null
+                const tool = DRAWING_TOOLS.find((t) => t.id === drawing.type)
+                const points = [
+                  { x: anchor.x, y: anchor.y },
+                  ...drawing.points.map((p) => ({ x: anchor.x + p.dx, y: anchor.y + p.dy })),
+                ]
+                const renderedPoints =
+                  tool.id === 'motion' ? motionPathPoints(points, fieldPxSize) : points
+                const playerStart =
+                  drawing.anchorId && !drawing.blockId && !drawing.motionId && !drawing.origin
+                    ? fixedSizeEllipse(anchor, fieldPxSize, 14)
+                    : null
+                const maskId = `${drawingMaskId}-${drawing.id}`
+                const isSelected =
+                  selectedDrawing?.type === drawing.type && selectedDrawing?.id === drawing.id
+                const color = drawing.color || toolColor(tool)
+                const cap = tool.endCap === 'tbar' ? tbarCap(points) : null
+                const arrow = tool.arrow ? arrowCap(points) : null
+                const motionCap =
+                  tool.id === 'motion' && points.length > 1
+                    ? fixedSizeEllipse(points.at(-1), fieldPxSize, MOTION_CAP_RADIUS_PX)
+                    : null
+                return (
+                  <g
+                    key={drawing.id}
+                    className={
+                      isSelected ? 'play-designer-drawing selected' : 'play-designer-drawing'
+                    }
+                    mask={playerStart ? `url(#${maskId})` : undefined}
+                  >
+                    {playerStart && (
+                      <defs>
+                        <mask
+                          id={maskId}
+                          maskUnits="userSpaceOnUse"
+                          x="0"
+                          y="0"
+                          width="100"
+                          height="100"
+                          style={{ maskType: 'luminance' }}
+                        >
+                          <rect width="100" height="100" fill="white" />
+                          <ellipse {...playerStart} fill="black" />
+                        </mask>
+                      </defs>
+                    )}
+                    {isSelected && (
+                      <g className="play-designer-selection-halo">
+                        <path d={pathData(renderedPoints)} />
+                        {cap && <line x1={cap.x1} y1={cap.y1} x2={cap.x2} y2={cap.y2} />}
+                        {arrow && <polygon points={arrow} />}
+                        {motionCap && <ellipse {...motionCap} />}
+                      </g>
+                    )}
+                    <path
+                      className={`play-designer-route${tool.id === 'coverage' ? ' coverage' : ''}${isSelected ? ' selected' : ''}`}
+                      d={pathData(tool.id === 'blitz' ? renderedPoints.slice(0, 2) : renderedPoints)}
+                      stroke={color}
+                      strokeDasharray={
+                        tool.id === 'blitz'
+                          ? BLITZ_FIRST_SEGMENT_DASH
+                          : toolDash(tool, drawing) || undefined
+                      }
+                      strokeLinecap={
+                        tool.id === 'dtb' || (tool.id === 'line' && drawing.lineStyle === 'dotted')
+                          ? 'round'
+                          : undefined
+                      }
+                      strokeLinejoin={tool.id === 'line' ? 'round' : undefined}
+                      onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
+                    />
+                    <path
+                      className="play-designer-path-hit"
+                      d={pathData(points)}
+                      onPointerDown={(event) =>
+                        handleDrawingPointerDown(event, drawing.type, drawing)
+                      }
+                      onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
+                    />
+                    {tool.id === 'blitz' && points.length > 2 && (
+                      <path
+                        className={`play-designer-route${isSelected ? ' selected' : ''}`}
+                        d={pathData(points.slice(1))}
+                        stroke={color}
+                        onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
+                      />
+                    )}
+                    {cap && (
+                      <>
+                        <line
+                          className={`play-designer-block-cap${drawing.type === 'block' && hoveredBlockCapId === drawing.id && BLOCK_ANCHOR_TOOLS.has(activeTool) && !activeChain ? ' anchor-hover' : ''}`}
+                          x1={cap.x1}
+                          y1={cap.y1}
+                          x2={cap.x2}
+                          y2={cap.y2}
+                          stroke={color}
+                          strokeWidth={TBAR_THICKNESS_PX}
+                          vectorEffect="non-scaling-stroke"
+                          onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
+                        />
+                        {drawing.type === 'block' && (
+                          <line
+                            x1={cap.x1}
+                            y1={cap.y1}
+                            x2={cap.x2}
+                            y2={cap.y2}
+                            stroke="transparent"
+                            strokeWidth={16}
+                            vectorEffect="non-scaling-stroke"
+                            pointerEvents={shiftLockActive && !isSelected ? 'none' : 'stroke'}
+                            onPointerEnter={(event) => {
+                              if (
+                                isBlockedByShiftLock(event, {
+                                  drawing: { type: drawing.type, id: drawing.id },
+                                })
+                              )
+                                return
+                              if (BLOCK_ANCHOR_TOOLS.has(activeTool) && !activeChain)
+                                setHoveredBlockCapId(drawing.id)
+                            }}
+                            onPointerLeave={() => setHoveredBlockCapId(null)}
+                            onClick={(event) => handleBlockCapClick(event, drawing)}
+                          />
+                        )}
+                      </>
+                    )}
+                    {arrow && (
+                      <polygon
+                        points={arrow}
+                        fill={color}
+                        onClick={(event) => handleDrawingClick(event, drawing.type, drawing.id)}
+                      />
+                    )}
+                    {motionCap && (
+                      <ellipse
+                        {...motionCap}
+                        fill={color}
+                        stroke="#fff"
+                        strokeWidth="1.5"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                  </g>
+                )
+              })}
+              {alignmentGuides.map(({ side, points }) => (
+                <line
+                  key={side}
+                  className="play-designer-alignment-guide"
+                  x1={points[0].x}
+                  y1={points[0].y}
+                  x2={points[1].x}
+                  y2={points[1].y}
+                />
+              ))}
+              {activeChain &&
+                chainAnchor &&
+                (() => {
+                  const tool = DRAWING_TOOLS.find((t) => t.id === activeChain.type)
+                  const points = [
+                    { x: chainAnchor.x, y: chainAnchor.y },
+                    ...activeChain.points.map((p) => ({
+                      x: chainAnchor.x + p.dx,
+                      y: chainAnchor.y + p.dy,
+                    })),
+                  ]
+                  if (cursorPos) points.push(cursorPos)
+                  const renderedPoints =
+                    tool.id === 'motion' ? motionPathPoints(points, fieldPxSize) : points
+                  const playerStart =
+                    activeChain.anchorId &&
+                    !activeChain.blockId &&
+                    !activeChain.motionId &&
+                    !activeChain.origin
+                      ? fixedSizeEllipse(chainAnchor, fieldPxSize, 14)
+                      : null
+                  const maskId = `${drawingMaskId}-preview`
+                  const cap = tool.endCap === 'tbar' ? tbarCap(points) : null
+                  const arrow = tool.arrow ? arrowCap(points) : null
+                  const motionCap =
+                    tool.id === 'motion' && points.length > 1
+                      ? fixedSizeEllipse(points.at(-1), fieldPxSize, MOTION_CAP_RADIUS_PX)
+                      : null
+                  return (
+                    <g mask={playerStart ? `url(#${maskId})` : undefined}>
+                      {playerStart && (
+                        <defs>
+                          <mask
+                            id={maskId}
+                            maskUnits="userSpaceOnUse"
+                            x="0"
+                            y="0"
+                            width="100"
+                            height="100"
+                            style={{ maskType: 'luminance' }}
+                          >
+                            <rect width="100" height="100" fill="white" />
+                            <ellipse {...playerStart} fill="black" />
+                          </mask>
+                        </defs>
+                      )}
+                      <path
+                        d={pathData(
+                          tool.id === 'blitz' ? renderedPoints.slice(0, 2) : renderedPoints,
+                        )}
+                        stroke={toolColor(tool)}
+                        strokeDasharray={
+                          tool.id === 'blitz' ? BLITZ_FIRST_SEGMENT_DASH : toolDash(tool) || undefined
+                        }
+                        strokeLinecap={tool.id === 'dtb' ? 'round' : undefined}
+                        strokeLinejoin={tool.id === 'line' ? 'round' : undefined}
+                        className="play-designer-route preview"
+                      />
+                      {tool.id === 'blitz' && points.length > 2 && (
+                        <path
+                          d={pathData(points.slice(1))}
+                          stroke={toolColor(tool)}
+                          className="play-designer-route preview"
+                        />
+                      )}
+                      {cap && (
+                        <line
+                          x1={cap.x1}
+                          y1={cap.y1}
+                          x2={cap.x2}
+                          y2={cap.y2}
+                          stroke={toolColor(tool)}
+                          strokeWidth={TBAR_THICKNESS_PX}
+                          vectorEffect="non-scaling-stroke"
+                          className="play-designer-route preview"
+                        />
+                      )}
+                      {arrow && <polygon points={arrow} fill={toolColor(tool)} />}
+                      {motionCap && (
+                        <ellipse
+                          {...motionCap}
+                          fill={toolColor(tool)}
+                          stroke="#fff"
+                          strokeWidth="1.5"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      )}
+                    </g>
+                  )
+                })()}
+            </svg>
+            {!activeChain && MOTION_CAP_ANCHOR_TOOLS.has(activeTool) && (
+              <div className="play-designer-motion-cap-controls">
+                {drawings.motion.map((drawing) => {
+                  const anchor = drawingAnchor(drawing)
+                  const end = drawing.points.at(-1)
+                  if (!anchor || !end) return null
+                  const endpoint = { x: anchor.x + end.dx, y: anchor.y + end.dy }
+                  return (
+                    <button
+                      key={drawing.id}
+                      type="button"
+                      className="play-designer-motion-cap-hit"
+                      style={{ left: `${endpoint.x}%`, top: `${endpoint.y}%` }}
+                      aria-label="Start path from Motion endpoint"
+                      title="Start path from Motion endpoint"
+                      onClick={(event) => handleMotionCapClick(event, drawing)}
+                    />
+                  )
+                })}
+              </div>
+            )}
+            {pathAppearanceVisible &&
+              (() => {
+                const anchor = drawingAnchor(selectedPath)
+                if (!anchor) return null
+                const points = [
+                  anchor,
+                  ...selectedPath.points.map((point) => ({
+                    x: anchor.x + point.dx,
+                    y: anchor.y + point.dy,
+                  })),
+                ]
+                const label = selectedPathTool.label.toLowerCase()
+                return (
+                  <div className="play-designer-line-controls">
+                    {points.slice(1).map((point, index) => (
+                      <span
+                        key={`segment-${index}`}
+                        className="play-designer-line-handle segment"
+                        style={{
+                          left: `${(points[index].x + point.x) / 2}%`,
+                          top: `${(points[index].y + point.y) / 2}%`,
+                        }}
+                        aria-label={`Move ${label} segment ${index + 1}`}
+                        onPointerDown={(event) =>
+                          handleDrawingPointerDown(event, selectedDrawing.type, selectedPath, [
+                            index,
+                            index + 1,
+                          ])
+                        }
+                        onClick={(event) =>
+                          handleDrawingClick(event, selectedDrawing.type, selectedPath.id)
+                        }
+                      />
+                    ))}
+                    {points.map((point, index) =>
+                      index === 0 && selectedDrawing.type !== 'line' ? null : (
+                        <span
+                          key={`vertex-${index}`}
+                          className="play-designer-line-handle"
+                          style={{ left: `${point.x}%`, top: `${point.y}%` }}
+                          aria-label={`Reshape ${label} point ${index + 1}`}
+                          onPointerDown={(event) =>
+                            handleDrawingPointerDown(event, selectedDrawing.type, selectedPath, [
+                              index,
+                            ])
+                          }
+                          onClick={(event) =>
+                            handleDrawingClick(event, selectedDrawing.type, selectedPath.id)
+                          }
+                        />
+                      ),
+                    )}
+                  </div>
+                )
+              })()}
+            {markers.map((marker) => {
+              const animation = playerAnimation?.players[marker.id]
+              const progress = playerAnimation?.progress || 0
+              // Smoothstep eases the marker motion at both ends of the animation.
+              const easedProgress = progress * progress * (3 - 2 * progress)
+              const displayMarker = animation
+                ? {
+                    ...marker,
+                    x: animation.fromX + (animation.toX - animation.fromX) * easedProgress,
+                    y: animation.fromY + (animation.toY - animation.fromY) * easedProgress,
+                  }
+                : marker
+              const isMarkerSelected =
+                marker.id === selectedId || multiSelectedIds.includes(marker.id)
+              return (
+                <Fragment key={marker.id}>
+                  <button
+                    type="button"
+                    data-marker-id={marker.id}
+                    className={`play-designer-marker ${marker.team || 'offense'} ${marker.decoration || 'solid'}${marker.shape === 'rectangle' ? ' rectangle' : ''}${marker.color ? ' color-override' : ''}${isMarkerSelected ? ' selected' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}${themeClass}`}
+                    style={markerStyleVars(displayMarker, activeTheme.id)}
+                    draggable={false}
+                    onDragStart={(event) => event.preventDefault()}
+                    onPointerDown={(event) => handleMarkerPointerDown(event, marker.id)}
+                    onClick={(event) => handleMarkerClick(event, marker.id)}
+                    aria-label="Player marker"
+                  >
+                    {marker.label}
+                  </button>
+                  <span
+                    className={`play-designer-marker-hit${marker.shape === 'rectangle' ? ' rectangle' : ''}${isMarkerSelected ? ' selected' : ''}${PATH_ANCHOR_TOOLS.has(activeTool) ? ' anchorable' : ''}`}
+                    style={{ left: `${displayMarker.x}%`, top: `${displayMarker.y}%` }}
+                    onPointerDown={(event) => handleMarkerPointerDown(event, marker.id)}
+                    onClick={(event) => handleMarkerClick(event, marker.id)}
+                    aria-hidden="true"
+                  />
+                </Fragment>
+              )
+            })}
+            {marquee?.active && (
+              <div
+                className="play-designer-marquee"
+                style={{
+                  left: `${Math.min(marquee.start.x, marquee.end.x)}%`,
+                  top: `${Math.min(marquee.start.y, marquee.end.y)}%`,
+                  width: `${Math.abs(marquee.end.x - marquee.start.x)}%`,
+                  height: `${Math.abs(marquee.end.y - marquee.start.y)}%`,
+                }}
+                aria-hidden="true"
+              />
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="play-designer-details">
+        {['play', 'scoutPlay'].includes(record.kind) && (
+          <>
+            <div
+              className={`play-designer-slides${themeClass}`}
+              style={{ '--field-display-width': `${fieldPxSize.width}px` }}
+              aria-busy={slidesLoading}
+            >
+              <div className="play-designer-sheet-tabs" role="tablist" aria-label="Play adjustments">
+                <div className={`play-designer-tab-item${!activeSlideId ? ' active' : ''}`}>
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={isActive}
+                    aria-selected={!activeSlideId}
                     aria-controls="play-designer-field"
                     className="play-designer-tab"
-                    onClick={() => activateSlide(slide.id)}
+                    onClick={() => activateSlide(null)}
                     disabled={saving || Boolean(removingSlideId)}
-                    title={title}
+                    title={name || 'Saved play'}
                   >
-                    <span>{title}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="play-designer-tab-action"
-                    aria-label={`Run ${title}`}
-                    title={`Run ${title}`}
-                    onClick={() => runAdjustment(slide)}
-                    disabled={saving || Boolean(removingSlideId)}
-                  >
-                    <ArrowRightLeft size={14} aria-hidden="true" />
+                    <span>{name || 'Untitled Play'}</span>
                   </button>
                   {record.kind === 'play' && (
                     <button
                       type="button"
                       className="play-designer-tab-action play-designer-tab-simulate"
                       aria-expanded={simulatorOpen}
-                      aria-label={`Simulate 3D ${title}`}
-                      title={`Simulate 3D ${title}`}
+                      aria-label="Simulate 3D"
+                      title="Simulate 3D"
                       onClick={() => {
-                        if (!isActive) activateSlide(slide.id)
-                        setSimulatorTitle(title)
+                        if (activeSlideId) activateSlide(null)
+                        setSimulatorTitle(name || 'Untitled Play')
                         setSimulatorOpen(true)
                       }}
                       disabled={saving || Boolean(removingSlideId)}
@@ -2845,131 +3211,206 @@ export function PlayDesigner({
                       <span className="play-designer-tab-sim-label">3D</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="play-designer-tab-action play-designer-tab-edit"
-                    aria-label={`Rename ${title}`}
-                    title={`Rename ${title}`}
-                    onClick={() => openAdjustmentRename(slide)}
-                    disabled={readOnly || saving || Boolean(removingSlideId)}
-                  >
-                    <Pencil size={13} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="play-designer-tab-action remove"
-                    aria-label={`Delete ${title}`}
-                    title={`Delete ${title}`}
-                    onClick={() => setSlideToDelete(slide)}
-                    disabled={readOnly || !canDelete || saving || removingSlideId === slide.id}
-                  >
-                    <X size={15} aria-hidden="true" />
-                  </button>
                 </div>
-              )
-            })}
-              <button
-                type="button"
-                className="play-designer-tab play-designer-add-adjustment"
-                onClick={handleAddAdjustment}
-                disabled={readOnly || slidesLoading || slidesLoadError || saving || slides.length >= MAX_ADJUSTMENT_SLIDES}
-                title={slides.length >= MAX_ADJUSTMENT_SLIDES ? 'Maximum of 3 adjustments' : 'Add an adjustment slide'}
-                aria-label={slides.length >= MAX_ADJUSTMENT_SLIDES ? 'Maximum of 3 adjustments reached' : 'Add Adjustment'}
-              >
-                <Plus size={15} aria-hidden="true" />
-                <span>Add Adjustment</span>
-              </button>
+                {slides.map((slide, index) => {
+                  const title = slideDraftTitles[slide.id] || slide.title || `Adjustment ${index + 1}`
+                  const isActive = slide.id === activeSlideId
+                  return (
+                    <div
+                      className={`play-designer-tab-item${isActive ? ' active' : ''}`}
+                      key={slide.id}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-controls="play-designer-field"
+                        className="play-designer-tab"
+                        onClick={() => activateSlide(slide.id)}
+                        disabled={saving || Boolean(removingSlideId)}
+                        title={title}
+                      >
+                        <span>{title}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="play-designer-tab-action"
+                        aria-label={`Run ${title}`}
+                        title={`Run ${title}`}
+                        onClick={() => runAdjustment(slide)}
+                        disabled={saving || Boolean(removingSlideId)}
+                      >
+                        <ArrowRightLeft size={14} aria-hidden="true" />
+                      </button>
+                      {record.kind === 'play' && (
+                        <button
+                          type="button"
+                          className="play-designer-tab-action play-designer-tab-simulate"
+                          aria-expanded={simulatorOpen}
+                          aria-label={`Simulate 3D ${title}`}
+                          title={`Simulate 3D ${title}`}
+                          onClick={() => {
+                            if (!isActive) activateSlide(slide.id)
+                            setSimulatorTitle(title)
+                            setSimulatorOpen(true)
+                          }}
+                          disabled={saving || Boolean(removingSlideId)}
+                        >
+                          <Play size={12} aria-hidden="true" />
+                          <span className="play-designer-tab-sim-label">3D</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="play-designer-tab-action play-designer-tab-edit"
+                        aria-label={`Rename ${title}`}
+                        title={`Rename ${title}`}
+                        onClick={() => openAdjustmentRename(slide)}
+                        disabled={readOnly || saving || Boolean(removingSlideId)}
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="play-designer-tab-action remove"
+                        aria-label={`Delete ${title}`}
+                        title={`Delete ${title}`}
+                        onClick={() => setSlideToDelete(slide)}
+                        disabled={readOnly || !canDelete || saving || removingSlideId === slide.id}
+                      >
+                        <X size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )
+                })}
+                <button
+                  type="button"
+                  className="play-designer-tab play-designer-add-adjustment"
+                  onClick={handleAddAdjustment}
+                  disabled={
+                    readOnly ||
+                    slidesLoading ||
+                    slidesLoadError ||
+                    saving ||
+                    slides.length >= MAX_ADJUSTMENT_SLIDES
+                  }
+                  title={
+                    slides.length >= MAX_ADJUSTMENT_SLIDES
+                      ? 'Maximum of 3 adjustments'
+                      : 'Add an adjustment slide'
+                  }
+                  aria-label={
+                    slides.length >= MAX_ADJUSTMENT_SLIDES
+                      ? 'Maximum of 3 adjustments reached'
+                      : 'Add Adjustment'
+                  }
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  <span>Add Adjustment</span>
+                </button>
+              </div>
+              {assignmentsAvailable && (
+                <button
+                  type="button"
+                  className="play-designer-assignments-toggle"
+                  ref={assignmentsAnchorRef}
+                  aria-controls={assignmentsId}
+                  aria-expanded={assignmentsOpen}
+                  aria-label={
+                    assignmentsOpen ? 'Close player assignments' : 'Open player assignments'
+                  }
+                  title={assignmentsOpen ? 'Close player assignments' : 'Open player assignments'}
+                  onClick={navigateAssignments}
+                >
+                  <ClipboardList size={16} aria-hidden="true" />
+                  <span>Player Assignments</span>
+                  {assignmentsUndocked && <ExternalLink size={16} aria-hidden="true" />}
+                </button>
+              )}
+              {record.kind === 'scoutPlay' && (
+                <button
+                  type="button"
+                  className="play-designer-scouting-toggle"
+                  ref={scoutingTendenciesAnchorRef}
+                  aria-controls={scoutingTendenciesId}
+                  aria-expanded={scoutingTendenciesOpen}
+                  aria-label={
+                    scoutingTendenciesOpen ? 'Close Scouting Tendencies' : 'Open Scouting Tendencies'
+                  }
+                  title={
+                    scoutingTendenciesOpen ? 'Close Scouting Tendencies' : 'Open Scouting Tendencies'
+                  }
+                  onClick={() => setScoutingTendenciesOpen((current) => !current)}
+                >
+                  <ClipboardList size={16} aria-hidden="true" />
+                  <span>Scouting Tendencies</span>
+                  {scoutingTendenciesUndocked && <ExternalLink size={16} aria-hidden="true" />}
+                </button>
+              )}
             </div>
-            {assignmentsAvailable && (
-              <button
-                type="button"
-                className="play-designer-assignments-toggle"
-                ref={assignmentsAnchorRef}
-                aria-controls={assignmentsId}
-                aria-expanded={assignmentsOpen}
-                aria-label={assignmentsOpen ? 'Close player assignments' : 'Open player assignments'}
-                title={assignmentsOpen ? 'Close player assignments' : 'Open player assignments'}
-                onClick={navigateAssignments}
-              >
-                <ClipboardList size={16} aria-hidden="true" />
-                <span>Player Assignments</span>
-                {assignmentsUndocked && <ExternalLink size={16} aria-hidden="true" />}
-              </button>
-            )}
-            {record.kind === 'scoutPlay' && (
-              <button
-                type="button"
-                className="play-designer-scouting-toggle"
-                ref={scoutingTendenciesAnchorRef}
-                aria-controls={scoutingTendenciesId}
-                aria-expanded={scoutingTendenciesOpen}
-                aria-label={scoutingTendenciesOpen ? 'Close Scouting Tendencies' : 'Open Scouting Tendencies'}
-                title={scoutingTendenciesOpen ? 'Close Scouting Tendencies' : 'Open Scouting Tendencies'}
-                onClick={() => setScoutingTendenciesOpen((current) => !current)}
-              >
-                <ClipboardList size={16} aria-hidden="true" />
-                <span>Scouting Tendencies</span>
-                {scoutingTendenciesUndocked && <ExternalLink size={16} aria-hidden="true" />}
-              </button>
-            )}
-          </div>
-        </>
-      )}
-      {record.kind === 'play' && (
-        <SimulatorViewer
-          open={simulatorOpen}
-          onClose={() => setSimulatorOpen(false)}
-          subjectName={simulatorTitle}
-          record={record}
-          category={category}
-          fieldZone={fieldZoneForCategory(category, fieldZone)}
-          perspective={perspective}
-          losPercent={losPercent}
-          losYards={fieldWindow.los}
-          fieldLengthYards={fieldWindow.yards}
-          markers={markers}
-          drawings={drawings}
-        />
-      )}
-      {assignmentsAvailable && (
-        <PlayerAssignments
-          id={assignmentsId}
-          sectionRef={assignmentsRef}
-          anchorRef={assignmentsAnchorRef}
-          fieldHeight={fieldPxSize.height}
-          open={assignmentsOpen}
-          markers={markers}
-          selectedMarkerId={selectedId}
-          onSelectMarker={selectAssignmentMarker}
-          parentCategory={record.parentCategory}
-          category={category}
-          perspective={perspective}
-          readOnly={readOnly}
-          saving={saving}
-          undocked={assignmentsUndocked}
-          onUndockedChange={handleAssignmentsUndockedChange}
-          onOpenChange={setAssignmentsOpen}
-          onChange={(markerId, value) => setMarkers((current) => updatePlayerAssignment(current, markerId, value))}
-          onAlignmentChange={(markerId, value) => setMarkers((current) => updatePlayerAlignment(current, markerId, value))}
-          onSimulatorRulesChange={(markerId, value) => setMarkers((current) => updatePlayerSimulatorRules(current, markerId, value))}
-        />
-      )}
-      {record.kind === 'scoutPlay' && (
-        <ScoutingTendencies
-          id={scoutingTendenciesId}
-          sectionRef={scoutingTendenciesRef}
-          anchorRef={scoutingTendenciesAnchorRef}
-          fieldHeight={fieldPxSize.height}
-          open={scoutingTendenciesOpen}
-          rows={scoutingTendencies}
-          readOnly={readOnly}
-          saving={saving}
-          undocked={scoutingTendenciesUndocked}
-          onUndockedChange={handleScoutingTendenciesUndockedChange}
-          onOpenChange={setScoutingTendenciesOpen}
-          onChange={changeScoutingTendency}
-        />
-      )}
+          </>
+        )}
+        {record.kind === 'play' && (
+          <SimulatorViewer
+            open={simulatorOpen}
+            onClose={() => setSimulatorOpen(false)}
+            subjectName={simulatorTitle}
+            record={record}
+            category={category}
+            fieldZone={fieldZoneForCategory(category, fieldZone)}
+            perspective={perspective}
+            losPercent={losPercent}
+            losYards={fieldWindow.los}
+            fieldLengthYards={fieldWindow.yards}
+            markers={markers}
+            drawings={drawings}
+          />
+        )}
+        {assignmentsAvailable && (
+          <PlayerAssignments
+            id={assignmentsId}
+            sectionRef={assignmentsRef}
+            anchorRef={assignmentsAnchorRef}
+            fieldHeight={fieldPxSize.height}
+            open={assignmentsOpen}
+            markers={markers}
+            selectedMarkerId={selectedId}
+            onSelectMarker={selectAssignmentMarker}
+            parentCategory={record.parentCategory}
+            category={category}
+            perspective={perspective}
+            readOnly={readOnly}
+            saving={saving}
+            undocked={assignmentsUndocked}
+            onUndockedChange={handleAssignmentsUndockedChange}
+            onOpenChange={setAssignmentsOpen}
+            onChange={(markerId, value) =>
+              setMarkers((current) => updatePlayerAssignment(current, markerId, value))
+            }
+            onAlignmentChange={(markerId, value) =>
+              setMarkers((current) => updatePlayerAlignment(current, markerId, value))
+            }
+            onSimulatorRulesChange={(markerId, value) =>
+              setMarkers((current) => updatePlayerSimulatorRules(current, markerId, value))
+            }
+          />
+        )}
+        {record.kind === 'scoutPlay' && (
+          <ScoutingTendencies
+            id={scoutingTendenciesId}
+            sectionRef={scoutingTendenciesRef}
+            anchorRef={scoutingTendenciesAnchorRef}
+            fieldHeight={fieldPxSize.height}
+            open={scoutingTendenciesOpen}
+            rows={scoutingTendencies}
+            readOnly={readOnly}
+            saving={saving}
+            undocked={scoutingTendenciesUndocked}
+            onUndockedChange={handleScoutingTendenciesUndockedChange}
+            onOpenChange={setScoutingTendenciesOpen}
+            onChange={changeScoutingTendency}
+          />
+        )}
       </div>
     </section>
   )

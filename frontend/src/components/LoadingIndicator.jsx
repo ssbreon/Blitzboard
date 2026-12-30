@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 

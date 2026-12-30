@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 /** Render the compact play-diagram mark used by play-related controls. */
 export function PlayDiagramIcon({ size = 24, strokeWidth = 2, ...props }) {
   return (

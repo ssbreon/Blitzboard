@@ -57,15 +57,18 @@ test('account views retain drafts, register guards, and save their own changes',
   try {
     const { AccountViews } = await server.ssrLoadModule('/src/components/account/AccountView.jsx')
     const { ErrorDialogProvider } = await server.ssrLoadModule('/src/components/ErrorDialog.jsx')
+    /** Render the requested account view with the test workspace. */
     async function render(view) {
       await act(async () => root.render(createElement(ErrorDialogProvider, null, createElement(AccountViews, {
         key: view, view, user, workspace, api, onUserUpdated: () => {}, onWorkspaceUpdated: () => {},
         onGuardChange: (value) => { guard = value }, onSaved: () => { saved += 1 }, onDismiss: () => {},
       }))))
     }
+    /** Click an account control and flush React updates. */
     async function click(selector) {
       await act(async () => document.querySelector(selector).click())
     }
+    /** Update a form control through its native value setter. */
     async function setValue(selector, value) {
       const element = document.querySelector(selector)
       const prototype = element.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype
@@ -177,6 +180,7 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.equal(staffRows[0].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), expectedOwnerDate)
     assert.equal(staffRows[1].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), new Date('2026-12-05T12:34:56Z').toLocaleString(undefined, staffFormat))
     assert.equal(staffRows[2].querySelectorAll('td')[staffHeaders.indexOf('Date Joined')].textContent.trim(), '--')
+    /** Open the ownership confirmation for the Legacy staff member. */
     async function openMakeOwner() {
       await click('[aria-label="Staff actions for Legacy"]')
       await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === 'Make Owner').click())
@@ -195,6 +199,7 @@ test('account views retain drafts, register guards, and save their own changes',
     assert.equal(transferAttempts, 2)
     assert.equal(document.querySelector('.delete-confirmation-panel'), null)
     assert.equal(staffItems.find((member) => member.userId === 'legacy').role, 'owner')
+    /** Open the removal confirmation for the Coach staff member. */
     async function openRemoveCoach() {
       await click('[aria-label="Staff actions for Coach"]')
       await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === 'Remove').click())
@@ -439,6 +444,7 @@ test('account views retain drafts, register guards, and save their own changes',
       previewToken = token
       return new Promise((resolve) => { resolvePreview = resolve })
     }
+    /** Render an invitation dialog for the given token. */
     async function renderInvitation(token) {
       await act(async () => root.render(createElement(ErrorDialogProvider, null, createElement(TeamInvitationDialog, {
         key: token, api, token, user, saving: false, onAccept: async () => { acceptCount += 1 }, onCancel: () => {}, onRequestCode: async () => true,

@@ -1,3 +1,8 @@
+/*
+ * Blitzboard Studio
+ * Copyright (c) 2027 Seventh Star Technologies LLC
+ * All Rights Reserved
+ */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BookOpen, BookOpenCheck, CalendarDays, ClipboardList, ScanSearch, Search, X } from 'lucide-react'
 import { DataGrid } from './DataGrid'
@@ -84,26 +89,109 @@ export function GlobalSearch({ api, onOpen, disabled }) {
     onOpen(row)
   }
 
-  return <div className="global-search" ref={containerRef} onBlur={(event) => {
-    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget.closest('.error-dialog-panel')) setOpen(false)
-  }} onKeyDown={(event) => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); inputRef.current?.focus(); setOpen(false) }
-    if (event.key === 'ArrowDown' && event.target === inputRef.current && open && term && !waitingForDebounce && !loading) {
-      event.preventDefault()
-      containerRef.current?.querySelector('.global-search-results')?.focus()
-    }
-  }}>
+  return <div
+    className="global-search"
+    ref={containerRef}
+    onBlur={(event) => {
+      if (
+        event.relatedTarget &&
+        !event.currentTarget.contains(event.relatedTarget) &&
+        !event.relatedTarget.closest('.error-dialog-panel')
+      )
+        setOpen(false)
+    }}
+    onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        inputRef.current?.focus()
+        setOpen(false)
+      }
+      if (
+        event.key === 'ArrowDown' &&
+        event.target === inputRef.current &&
+        open &&
+        term &&
+        !waitingForDebounce &&
+        !loading
+      ) {
+        event.preventDefault()
+        containerRef.current?.querySelector('.global-search-results')?.focus()
+      }
+    }}
+  >
     <div className="global-search-input">
       <Search size={17} aria-hidden="true" />
-      <input id="global-search-input-field" ref={inputRef} type="search" maxLength={256} aria-label="Global search" aria-expanded={showResults} aria-controls="global-search-results" aria-haspopup="dialog" placeholder="Search" value={query} disabled={disabled} onFocus={() => { if (open) return; setResult({ query: '', items: [], loading: false, error: null }); setOpen(true) }} onChange={(event) => { setQuery(event.target.value); setOpen(true) }} />
-      {query && <button type="button" title="Clear search" aria-label="Clear search" onClick={() => { setQuery(''); setOpen(false); inputRef.current?.focus() }}><X size={16} aria-hidden="true" /></button>}
+      <input
+        id="global-search-input-field"
+        ref={inputRef}
+        type="search"
+        maxLength={256}
+        aria-label="Global search"
+        aria-expanded={showResults}
+        aria-controls="global-search-results"
+        aria-haspopup="dialog"
+        placeholder="Search"
+        value={query}
+        disabled={disabled}
+        onFocus={() => {
+          if (open) return
+          setResult({ query: '', items: [], loading: false, error: null })
+          setOpen(true)
+        }}
+        onChange={(event) => {
+          setQuery(event.target.value)
+          setOpen(true)
+        }}
+      />
+      {query && (
+        <button
+          type="button"
+          title="Clear search"
+          aria-label="Clear search"
+          onClick={() => {
+            setQuery('')
+            setOpen(false)
+            inputRef.current?.focus()
+          }}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
     </div>
     <ErrorDialog error={result.error} message="We couldn't search right now. Please try again." />
-    {open && term && loading && !result.error && <LoadingIndicator compact label="Searching..." className="global-search-loading-anchor" />}
-    {showResults && <div id="global-search-results" ref={resultsRef} className="global-search-results" role="dialog" aria-label="Search results" tabIndex={-1}>
-      <p className="sr-only" role="status">{result.items.length} results</p>
-      {result.truncated && <p className="data-grid-status" role="status">Showing the first {result.limit} of {result.total} matches. Refine your search.</p>}
-      <DataGrid key={searchKey} title="Search results" columns={COLUMNS} items={result.items} compact suppressOpenHint getRowIcon={(row) => ICONS[row.type] || BookOpen} onRowClick={openRow} busy={disabled} />
-    </div>}
+    {open && term && loading && !result.error && (
+      <LoadingIndicator compact label="Searching..." className="global-search-loading-anchor" />
+    )}
+    {showResults && (
+      <div
+        id="global-search-results"
+        ref={resultsRef}
+        className="global-search-results"
+        role="dialog"
+        aria-label="Search results"
+        tabIndex={-1}
+      >
+        <p className="sr-only" role="status">
+          {result.items.length} results
+        </p>
+        {result.truncated && (
+          <p className="data-grid-status" role="status">
+            Showing the first {result.limit} of {result.total} matches. Refine your search.
+          </p>
+        )}
+        <DataGrid
+          key={searchKey}
+          title="Search results"
+          columns={COLUMNS}
+          items={result.items}
+          compact
+          suppressOpenHint
+          getRowIcon={(row) => ICONS[row.type] || BookOpen}
+          onRowClick={openRow}
+          busy={disabled}
+        />
+      </div>
+    )}
   </div>
 }

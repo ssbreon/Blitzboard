@@ -17,6 +17,7 @@ const settings = {
   VITE_ENTRA_API_SCOPE: 'api://33333333-3333-4333-8333-333333333333/access_as_user',
 }
 
+/** Create a controllable Entra client and session for authentication tests. */
 function fixture({ accounts = [], callback = null, tokenError = null } = {}) {
   let active = null, config, initializationCount = 0, login, logout
   const silentRequests = []
@@ -120,7 +121,9 @@ test('API client uses MSAL identity, bearer headers, and bounded pending invitat
   const server = await createServer({
     root: fileURLToPath(new URL('../../', import.meta.url)),
     define: { 'import.meta.env.VITE_AUTH_MODE': JSON.stringify('entra'), 'import.meta.env.DEV': false },
-    plugins: [{ name: 'mock-entra-session', enforce: 'pre', load(id) {
+    plugins: [{ name: 'mock-entra-session', enforce: 'pre',
+      /** Replace the Entra module with the test session. */
+      load(id) {
       if (id.replaceAll('\\', '/').endsWith('/src/api/entra.js')) return 'export const createEntraSession = () => globalThis.__entraTestSession'
     } }],
     optimizeDeps: { noDiscovery: true, include: [] },

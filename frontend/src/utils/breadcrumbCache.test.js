@@ -10,6 +10,7 @@ import { createBreadcrumbCache } from './breadcrumbCache.js'
 test('breadcrumb lists reuse rows and patch edits, append additions, and retain deleted slots', async () => {
   const cache = createBreadcrumbCache()
   let requests = 0
+  /** Count list requests and return the initial cached row. */
   const load = async () => { requests += 1; return { items: [{ id: 'one', name: 'Original', page: 1 }] } }
   await cache.read('/playbooks/book/rows?summary=true', load)
   cache.apply('/playbooks/book/plays/one', 'PATCH', { name: 'Edited' }, { id: 'one', name: 'Edited' })
@@ -86,6 +87,7 @@ test('concurrent reads share a request and do not cache a response predating a m
   const cache = createBreadcrumbCache()
   let resolve
   let requests = 0
+  /** Hold the first request open and return fresh data on retry. */
   const load = () => {
     requests += 1
     return requests === 1 ? new Promise((done) => { resolve = done }) : Promise.resolve({ items: [{ id: 'one', name: 'Fresh' }] })
