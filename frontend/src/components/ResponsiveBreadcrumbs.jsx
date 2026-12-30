@@ -8,7 +8,8 @@ import { Ellipsis } from 'lucide-react'
 
 /** Keep the breadcrumb trail compact and move overflow items into a keyboard menu. */
 export function ResponsiveBreadcrumbs({ children }) {
-  const items = Children.toArray(children)
+  // Pinned items lead the trail; keys are assigned first so reordering does not remount them.
+  const items = Children.toArray(children).sort((a, b) => Boolean(b.props['data-pinned']) - Boolean(a.props['data-pinned']))
   const barRef = useRef(null)
   const tabsRef = useRef(null)
   const overflowRef = useRef(null)

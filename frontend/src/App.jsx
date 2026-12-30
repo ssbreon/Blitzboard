@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, Bus, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, Unlink, UserRound, Users, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, Bus, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Pin, PinOff, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, Unlink, UserRound, Users, X } from 'lucide-react'
 import { api } from './api'
 import { clearPendingInvitation, createApi, getAuthenticationError, isDevelopmentAuth, isEntraAuth, isSignedOut, pendingInvitation, resetSession, selectedDevelopmentPlan, signIn, signOut } from './api/client'
 import { AccountViews } from './components/account/AccountView'
@@ -17,6 +17,7 @@ import { LoadingIndicator } from './components/LoadingIndicator'
 import { FreePlanUpgradeBanner } from './components/FreePlanUpgradeBanner'
 import { CategoryBadge } from './components/CategoryBadge'
 import { ResponsiveBreadcrumbs } from './components/ResponsiveBreadcrumbs'
+import { BreadcrumbContextMenu } from './components/BreadcrumbContextMenu'
 import { DataGrid } from './components/DataGrid'
 import { GlobalSearch } from './components/GlobalSearch'
 import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog'
@@ -168,12 +169,24 @@ function readStoredBreadcrumb(key) {
   try { return JSON.parse(sessionStorage.getItem(key)) } catch { return null }
 }
 
+// The pin outlives the browser session; storage may be unavailable or malformed.
+function readStoredPin(key) {
+  try { return JSON.parse(localStorage.getItem(key)) } catch { return null }
+}
+
 // Pair an icon with breadcrumb text while keeping the label accessible.
 function BreadcrumbLabel({ icon: Icon, children }) {
   return <>
     <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
     <span className="breadcrumb-label-text">{children}</span>
   </>
+}
+
+const PINNED_ICONS = { gamePlan: CalendarDays, playbook: BookOpen, cardPlaybook: BookOpen, practice: ClipboardList, boardBus: Bus }
+
+// Mark a pinned breadcrumb tab.
+function PinMarker() {
+  return <Pin className="breadcrumb-pin-icon" size={15} strokeWidth={2.6} aria-label="Pinned" />
 }
 
 // Summarize the selected game's key details above its workspace.
@@ -2102,6 +2115,20 @@ export function WorkspaceApp({
     return null
   })
   const [boardBus, setBoardBus] = useState(() => storedBreadcrumb?.view === 'teamSchedule' && typeof storedBreadcrumb?.boardBus?.id === 'string' ? storedBreadcrumb.boardBus : null)
+  // Scoped by user so a shared browser does not expose another coach's pin.
+  const pinKey = `blitzboard:pin:${authUser.userId}:${workspace.id}`
+  const [pin, setPin] = useState(() => {
+    const saved = readStoredPin(pinKey)
+    return typeof saved?.id === 'string' && Object.hasOwn(PINNED_ICONS, saved.kind) ? saved : null
+  })
+  const [crumbContextMenu, setCrumbContextMenu] = useState(null)
+  const closeCrumbContextMenu = useCallback(() => setCrumbContextMenu(null), [])
+  useEffect(() => {
+    try {
+      if (pin) localStorage.setItem(pinKey, JSON.stringify(pin))
+      else localStorage.removeItem(pinKey)
+    } catch { return }
+  }, [pinKey, pin])
   const handleBoardBusLoaded = useCallback((event) => {
     setBoardBus((current) => current?.id === event.id && current.name !== event.name ? { ...current, name: event.name } : current)
   }, [])
@@ -2919,6 +2946,103 @@ export function WorkspaceApp({
     setPractice({ id: practiceEvent.id, name: practiceEvent.name, source: 'install' })
   }
 
+  // Only the breadcrumb directly below Playbooks or Team Schedule can be pinned.
+  const secondCrumb = parent
+    ? { kind: parent.kind, id: parent.id, name: parent.name, opponent: parent.opponent, gameDate: parent.gameDate }
+    : practice ? { kind: 'practice', id: practice.id, name: practice.name }
+      : boardBus ? { kind: 'boardBus', id: boardBus.id, name: boardBus.name }
+        : cardPlaybook ? { kind: 'cardPlaybook', id: cardPlaybook.id, name: cardPlaybook.name, gameCardId: cardPlaybook.gameCardId }
+          : null
+  const pinIsCurrent = Boolean(pin) && secondCrumb?.kind === pin.kind && secondCrumb.id === pin.id
+  // Keep the pinned label in step with renames.
+  if (pinIsCurrent && JSON.stringify(secondCrumb) !== JSON.stringify(pin)) setPin(secondCrumb)
+
+  // Leave every record and show the owning top-level view.
+  function returnToRoot() {
+    setSlideshow(false)
+    setDesigner(null)
+    setParent(null)
+    setGameCard(null)
+    setCardPlaybook(null)
+    setPractice(null)
+    setBoardBus(null)
+    setView(parent?.kind === 'playbook' && (!practice || practice.source === 'install') ? 'playbooks' : 'teamSchedule')
+  }
+
+  // Return from a game-card item to the breadcrumb above it.
+  function closeCardPlaybook() {
+    setDesigner(null)
+    setSlideshow(false)
+    setGameCard(null)
+    setCardPlaybook(null)
+    if (practice?.source === 'install') setPractice(null)
+  }
+
+  // Reload the pinned record before navigating so deleted records drop their pin.
+  function openPinned() {
+    const target = pin
+    requestLeave(async () => {
+      let record = null
+      try {
+        if (target.kind === 'gamePlan') record = await api.getGamePlan(target.id)
+        else if (target.kind === 'playbook' || target.kind === 'cardPlaybook') record = await api.getPlaybook(target.id)
+        else record = await api.getScheduleEvent(target.id)
+      } catch (failure) {
+        if (failure.status === 404) setPin(null)
+        setStatusError({ ...failure, message: `Unable to open pinned item: ${failure.message}` })
+        return
+      }
+      returnToRoot()
+      setAccountDialog(null)
+      setParentSettingsRequestId(null)
+      setView(target.kind === 'playbook' ? 'playbooks' : 'teamSchedule')
+      if (target.kind === 'gamePlan' || target.kind === 'playbook') setParent({ ...record, kind: target.kind })
+      else if (target.kind === 'practice') setPractice({ id: record.id, name: record.name, source: 'schedule' })
+      else if (target.kind === 'boardBus') setBoardBus({ id: record.id, name: record.name })
+      else {
+        setGameCard(GAME_CARD_VIEWS.find((item) => item.id === record.gameCardId) || null)
+        setCardPlaybook({ ...record, kind: 'playbook' })
+      }
+    }, 'Open pinned item')
+  }
+
+  // Build the right-click menu for a breadcrumb below the top level.
+  function crumbMenu({ crumb, close }) {
+    return (event) => {
+      event.preventDefault()
+      const item = event.currentTarget
+      const bounds = item.getBoundingClientRect()
+      const pinned = crumb && pin?.kind === crumb.kind && pin.id === crumb.id
+      // Pinned tabs hide their edit button, so the menu clicks it instead.
+      const editButton = pinned ? item.querySelector('.breadcrumb-settings-target button') : null
+      setCrumbContextMenu({
+        // Keyboard-invoked context menus report no pointer position.
+        position: { left: event.clientX || bounds.left, top: event.clientY || bounds.bottom, trigger: item.querySelector(':scope > button') || item },
+        actions: [
+          ...(crumb ? [pinned
+            ? { label: 'Unpin', icon: PinOff, onClick: () => setPin(null) }
+            : { label: 'Pin', icon: Pin, disabled: Boolean(pin), onClick: () => setPin(crumb) }] : []),
+          ...(editButton ? [{ label: 'Edit', icon: Pencil, disabled: editButton.disabled, onClick: () => editButton.click() }] : []),
+          { label: 'Close', icon: X, disabled: busy, onClick: close },
+        ],
+      })
+    }
+  }
+
+  // Closing a pinned tab also removes its pin once any unsaved-change prompt is accepted.
+  const closeSecondCrumb = () => requestLeave(() => {
+    if (pinIsCurrent) setPin(null)
+    returnToRoot()
+  }, 'Close breadcrumb')
+  const secondCrumbProps = {
+    'data-pinned': pinIsCurrent || undefined,
+    className: pinIsCurrent ? 'breadcrumb-pinned' : undefined,
+    // The current page is not a button; keep its menu reachable by keyboard.
+    tabIndex: pinIsCurrent ? 0 : undefined,
+    onContextMenu: crumbMenu({ crumb: secondCrumb, close: closeSecondCrumb }),
+  }
+  const PinnedIcon = pin ? PINNED_ICONS[pin.kind] : null
+
   return (
     <BreadcrumbCacheContext value={api.breadcrumbCache}>
       <AppBar
@@ -2966,6 +3090,20 @@ export function WorkspaceApp({
       />
 
       <ResponsiveBreadcrumbs>
+        {pin && !pinIsCurrent && (
+          <li
+            data-pinned
+            className="breadcrumb-pinned"
+            onContextMenu={crumbMenu({ crumb: pin, close: () => setPin(null) })}
+          >
+            <button type="button" disabled={busy || restoring} onClick={openPinned}>
+              <BreadcrumbLabel icon={PinnedIcon}>
+                {pin.kind === 'gamePlan' ? gameBreadcrumbLabel(pin) : pin.name}
+              </BreadcrumbLabel>
+            </button>
+            <PinMarker />
+          </li>
+        )}
         <li>
           {parent || practice || boardBus ? (
             <button
@@ -2973,20 +3111,7 @@ export function WorkspaceApp({
               disabled={busy}
               onClick={() =>
                 requestLeave(
-                  () => {
-                    setSlideshow(false)
-                    setDesigner(null)
-                    setParent(null)
-                    setGameCard(null)
-                    setCardPlaybook(null)
-                    setPractice(null)
-                    setBoardBus(null)
-                    setView(
-                      parent?.kind === 'playbook' && (!practice || practice.source === 'install')
-                        ? 'playbooks'
-                        : 'teamSchedule',
-                    )
-                  },
+                  returnToRoot,
                   parent?.kind === 'playbook' && (!practice || practice.source === 'install')
                     ? 'Leave playbook'
                     : 'Return to Team Schedule',
@@ -3014,7 +3139,7 @@ export function WorkspaceApp({
           )}
         </li>
         {parent && (
-          <li>
+          <li {...secondCrumbProps}>
             {parent.kind === 'gamePlan' && practice?.source === 'install' ? (
               <button
                 type="button"
@@ -3099,10 +3224,22 @@ export function WorkspaceApp({
                 (parent.kind === 'playbook' && (!parent.gameCardId || isInstallRecord(parent)))) && (
                 <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
               )}
+            {pinIsCurrent && <PinMarker />}
           </li>
         )}
         {practice && !(practice.source === 'install' && cardPlaybook) && (
-          <li>
+          <li
+            {...(parent
+              ? {
+                  onContextMenu: crumbMenu({
+                    close: () => requestLeave(() => {
+                      closeCardPlaybook()
+                      setPractice(null)
+                    }, 'Close breadcrumb'),
+                  }),
+                }
+              : secondCrumbProps)}
+          >
             {designer || slideshow || cardPlaybook ? (
               <button
                 type="button"
@@ -3130,18 +3267,24 @@ export function WorkspaceApp({
             {!designer && !slideshow && !cardPlaybook && (
               <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
             )}
+            {!parent && pinIsCurrent && <PinMarker />}
           </li>
         )}
         {boardBus && (
-          <li>
+          <li {...secondCrumbProps}>
             <span aria-current="page">
               <BreadcrumbLabel icon={Bus}>{boardBus.name || 'Board Bus'}</BreadcrumbLabel>
             </span>
             <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
+            {pinIsCurrent && <PinMarker />}
           </li>
         )}
         {cardPlaybook && (
-          <li>
+          <li
+            {...(secondCrumb.kind === 'cardPlaybook'
+              ? secondCrumbProps
+              : { onContextMenu: crumbMenu({ close: () => requestLeave(closeCardPlaybook, 'Close breadcrumb') }) })}
+          >
               {practice?.source === 'install' ? (
                 <button
                   type="button"
@@ -3171,10 +3314,11 @@ export function WorkspaceApp({
             {!slideshow && (
               <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
             )}
+            {secondCrumb.kind === 'cardPlaybook' && pinIsCurrent && <PinMarker />}
           </li>
         )}
         {practice?.source === 'install' && cardPlaybook && (
-          <li>
+          <li onContextMenu={crumbMenu({ close: () => requestLeave(() => setPractice(null), 'Close breadcrumb') })}>
             <span aria-current="page">
               <BreadcrumbLabel icon={ClipboardList}>
                 {practice.name || 'Practice Sheet'}
@@ -3186,7 +3330,7 @@ export function WorkspaceApp({
           </li>
         )}
         {slideshow && (
-          <li>
+          <li onContextMenu={crumbMenu({ close: () => requestLeave(() => setSlideshow(false), 'Close breadcrumb') })}>
             <span aria-current="page">
               <BreadcrumbLabel icon={Presentation}>
                 {slideshow === true ? 'Slideshow' : `${slideshow.name} Slideshow`}
@@ -3195,7 +3339,7 @@ export function WorkspaceApp({
           </li>
         )}
         {designer && (
-          <li>
+          <li onContextMenu={crumbMenu({ close: () => requestLeave(() => setDesigner(null), 'Close breadcrumb') })}>
             <span aria-current="page">
               <BreadcrumbLabel icon={designer.kind === 'scoutPlay' ? ScanSearch : PlayDiagramIcon}>
                 {designer.name}
@@ -3206,6 +3350,7 @@ export function WorkspaceApp({
           </li>
         )}
       </ResponsiveBreadcrumbs>
+      {crumbContextMenu && <BreadcrumbContextMenu {...crumbContextMenu} onClose={closeCrumbContextMenu} />}
       {loadingPlay && <LoadingIndicator className="play-opening-loading" label="Loading play..." />}
 
       {!writable && (

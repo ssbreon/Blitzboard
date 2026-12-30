@@ -4383,6 +4383,36 @@ html.is-drilling-through * {
   background: #426f9d;
 }
 
+.breadcrumb-bar li.breadcrumb-pinned {
+  margin-right: 6px;
+  padding-right: 0;
+  background: var(--breadcrumb-pinned);
+}
+
+.breadcrumb-bar li.breadcrumb-pinned:has(> [aria-current='page']) {
+  background: var(--breadcrumb-pinned-active);
+}
+
+/* The pin overlaps this padding, so it sits by the label and stays clickable. */
+.breadcrumb-bar li.breadcrumb-pinned > button,
+.breadcrumb-bar li.breadcrumb-pinned > span {
+  padding-right: 32px;
+}
+
+/* Edit is offered in the context menu instead. */
+.breadcrumb-bar li.breadcrumb-pinned > .breadcrumb-settings-target {
+  display: none;
+}
+
+.breadcrumb-bar .breadcrumb-pin-icon {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  margin: 0 10px 0 -22px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
 .breadcrumb-bar li:last-child:has(.breadcrumb-settings-target:not(:empty)) {
   max-width: min(70vw, 600px);
 }

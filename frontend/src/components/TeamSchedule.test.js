@@ -344,6 +344,7 @@ test('practice script breadcrumb restores through its practice and returns to th
   globalThis.window = dom.window
   globalThis.document = dom.window.document
   globalThis.sessionStorage = dom.window.sessionStorage
+  globalThis.localStorage = dom.window.localStorage
   globalThis.MutationObserver = dom.window.MutationObserver
   globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
   globalThis.ResizeObserver = class {
@@ -383,7 +384,7 @@ test('practice script breadcrumb restores through its practice and returns to th
       api, requestLeave: (action) => action(), onGuardChange: () => {}, onWorkspaceUpdated: () => {},
     }
     await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
-    const breadcrumbs = document.querySelector('.responsive-breadcrumbs') || document.querySelector('nav[aria-label="Breadcrumb"]')
+    let breadcrumbs = document.querySelector('.responsive-breadcrumbs') || document.querySelector('nav[aria-label="Breadcrumb"]')
     assert.ok(breadcrumbs)
     assert.match(breadcrumbs.textContent, /Team Schedule.*Tuesday Practice.*Team Script/)
     const practiceButton = [...breadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Tuesday Practice'))
@@ -393,6 +394,31 @@ test('practice script breadcrumb restores through its practice and returns to th
     assert.ok(document.querySelector('.practice-sheet'))
     await act(async () => document.querySelector('button[title="Open Practice Script: Team Script"]').click())
     assert.match(breadcrumbs.textContent, /Team Schedule.*Tuesday Practice.*Team Script/)
+    /** Right-click a breadcrumb and choose a menu action. */
+    const chooseCrumbAction = async (crumb, label) => {
+      const item = [...breadcrumbs.querySelectorAll('li')].find((entry) => entry.textContent.includes(crumb))
+      await act(async () => item.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })))
+      await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((button) => button.textContent === label).click())
+    }
+    await chooseCrumbAction('Tuesday Practice', 'Pin')
+    assert.match(breadcrumbs.textContent, /Tuesday Practice.*Team Schedule.*Team Script/)
+    await chooseCrumbAction('Team Script', 'Close')
+    await chooseCrumbAction('Tuesday Practice', 'Unpin')
+    assert.match(breadcrumbs.textContent, /Team Schedule.*Tuesday Practice/)
+    await chooseCrumbAction('Tuesday Practice', 'Pin')
+    await act(async () => [...breadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Team Schedule')).click())
+    assert.match(breadcrumbs.textContent, /Tuesday Practice.*Team Schedule/)
+    await act(async () => breadcrumbs.querySelector('.breadcrumb-pinned button').click())
+    assert.ok(document.querySelector('.practice-sheet'))
+    assert.equal(breadcrumbs.textContent.match(/Tuesday Practice/g).length, 1)
+    await act(async () => root.render(null))
+    sessionStorage.clear()
+    await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
+    breadcrumbs = document.querySelector('nav[aria-label="Breadcrumb"]')
+    await act(async () => breadcrumbs.querySelector('.breadcrumb-pinned button').click())
+    assert.ok(document.querySelector('.practice-sheet'))
+    await chooseCrumbAction('Tuesday Practice', 'Close')
+    assert.ok(!breadcrumbs.textContent.includes('Tuesday Practice'))
     await act(async () => root.render(null))
     sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
       view: 'teamSchedule', parent: { kind: 'gamePlan', id: game.id },
@@ -443,6 +469,11 @@ test('practice script breadcrumb restores through its practice and returns to th
     await act(async () => [...installBreadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Unlinked Install')).click())
     assert.match(installBreadcrumbs.textContent, /Playbooks.*Unlinked Install/)
     assert.ok(!installBreadcrumbs.textContent.includes('Tuesday Practice'))
+    breadcrumbs = installBreadcrumbs
+    await chooseCrumbAction('Unlinked Install', 'Pin')
+    await chooseCrumbAction('Unlinked Install', 'Edit')
+    assert.ok(document.querySelector('.dialog-panel'))
+    await chooseCrumbAction('Unlinked Install', 'Unpin')
     assert.ok(document.querySelector('.breadcrumb-view:not([hidden]) .schedule-install-library'))
     await act(async () => root.render(null))
     sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
