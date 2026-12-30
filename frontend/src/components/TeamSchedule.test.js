@@ -434,8 +434,16 @@ test('practice script breadcrumb restores through its practice and returns to th
     api.listPlaybooks = async () => ({ items: [script, install] })
     await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
     await act(async () => document.querySelector('button[title="Open Install: Unlinked Install"]').click())
-    assert.match(document.querySelector('nav[aria-label="Breadcrumb"]').textContent, /Playbooks.*Unlinked Install/)
-    assert.ok(!document.querySelector('nav[aria-label="Breadcrumb"]').textContent.includes('Falcons'))
+    const installBreadcrumbs = document.querySelector('nav[aria-label="Breadcrumb"]')
+    assert.match(installBreadcrumbs.textContent, /Playbooks.*Unlinked Install/)
+    assert.ok(!installBreadcrumbs.textContent.includes('Falcons'))
+    await act(async () => document.querySelector('button[title="Open Tuesday Practice"]').click())
+    assert.match(installBreadcrumbs.textContent, /Playbooks.*Unlinked Install.*Tuesday Practice/)
+    assert.ok(document.querySelector('.practice-sheet'))
+    await act(async () => [...installBreadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Unlinked Install')).click())
+    assert.match(installBreadcrumbs.textContent, /Playbooks.*Unlinked Install/)
+    assert.ok(!installBreadcrumbs.textContent.includes('Tuesday Practice'))
+    assert.ok(document.querySelector('.breadcrumb-view:not([hidden]) .schedule-install-library'))
     await act(async () => root.render(null))
     sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
       view: 'teamSchedule', parent: null, practice: { id: practice.id, name: practice.name, source: 'schedule' },
@@ -452,6 +460,21 @@ test('practice script breadcrumb restores through its practice and returns to th
     api.listPlaybooks = async () => ({ items: [install, ...copies] })
     api.createPlaybook = async (payload) => { const copy = { ...payload, id: 'install-copy' }; copies.push(copy); return copy }
     api.updateGamePlan = async (_, payload) => { Object.assign(game, payload); return { ...game } }
+    sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({
+      view: 'teamSchedule', parent: { kind: 'gamePlan', id: game.id }, gamePlanTab: 'installs',
+      gameCardId: 'offense-installs', cardPlaybookId: install.id,
+    }))
+    await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
+    const gamePlanInstallBreadcrumbs = document.querySelector('nav[aria-label="Breadcrumb"]')
+    assert.match(gamePlanInstallBreadcrumbs.textContent, /Team Schedule.*Falcons.*Unlinked Install/)
+    await act(async () => document.querySelector('button[title="Open Tuesday Practice"]').click())
+    assert.match(gamePlanInstallBreadcrumbs.textContent, /Team Schedule.*Falcons.*Unlinked Install.*Tuesday Practice/)
+    assert.ok(document.querySelector('.practice-sheet'))
+    await act(async () => [...gamePlanInstallBreadcrumbs.querySelectorAll('button')].find((button) => button.textContent.includes('Unlinked Install')).click())
+    assert.match(gamePlanInstallBreadcrumbs.textContent, /Team Schedule.*Falcons.*Unlinked Install/)
+    assert.ok(!gamePlanInstallBreadcrumbs.textContent.includes('Tuesday Practice'))
+    assert.ok(document.querySelector('.breadcrumb-view:not([hidden]) .schedule-install-library'))
+    await act(async () => root.render(null))
     sessionStorage.setItem('blitzboard:breadcrumb:workspace-1', JSON.stringify({ view: 'teamSchedule', parent: { kind: 'gamePlan', id: game.id } }))
     await act(async () => root.render(createElement(WorkspaceApp, workspaceProps)))
     await act(async () => document.querySelector('[aria-label="Actions for Unlinked Install"]').click())

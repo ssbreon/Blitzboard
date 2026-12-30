@@ -4679,24 +4679,6 @@ html.is-drilling-through * {
   font-size: 13px;
 }
 
-.install-practices-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--form-border);
-  background: var(--form-bg);
-}
-
-.install-practices-label {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text);
-  letter-spacing: 0.02em;
-}
-
 .gp-item-linked-open {
   display: inline-flex;
   align-items: center;
@@ -7631,16 +7613,51 @@ html.is-drilling-through * {
 }
 
 .schedule-install-library {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
   min-width: 0;
   min-height: 0;
 }
 
-.schedule-install-library > .data-grid {
+.schedule-install-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.schedule-install-main > .data-grid {
   flex: 1;
   min-height: 0;
+}
+
+.schedule-install-sidebar .schedule-install-practice-links {
+  display: grid;
+  gap: 10px;
+  padding-top: 0;
+}
+
+.gp-overview-sidebar.schedule-install-sidebar .gp-event-card.schedule-install-practice-card {
+  cursor: default;
+  font-weight: normal;
+  text-align: left;
+}
+
+.schedule-install-sidebar .schedule-install-practice-card .gp-event-copy {
+  text-align: left;
+}
+
+@media (max-width: 760px) {
+  .schedule-install-library {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: auto;
+  }
+
+  .schedule-install-main {
+    min-height: 320px;
+  }
 }
 
 .schedule-game-card {

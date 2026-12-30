@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, Bus, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, Bus, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, Unlink, UserRound, Users, X } from 'lucide-react'
 import { api } from './api'
 import { clearPendingInvitation, createApi, getAuthenticationError, isDevelopmentAuth, isEntraAuth, isSignedOut, pendingInvitation, resetSession, selectedDevelopmentPlan, signIn, signOut } from './api/client'
 import { AccountViews } from './components/account/AccountView'
@@ -1699,146 +1699,164 @@ function PlaysDrillthroughView({
             </section>
           ) : installMode ? (
             <section className="schedule-install-library">
-              <div className="install-practices-bar" aria-label="Attached practices">
-                <span className="install-practices-label">Attached Practices</span>
-                <div className="gp-item-card-links">
-                  {attachedPracticeIds.map((eventId) => {
-                    const practiceEvent = practiceEventsById.get(eventId)
-                    const label = practiceEvent
-                      ? `${practiceEvent.eventDate ? `${new Date(`${practiceEvent.eventDate}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ` : ''}${practiceEvent.name}`
-                      : 'Linked Practice'
-                    const canOpenPractice = Boolean(practiceEvent && onOpenPractice)
-                    return (
-                      <span key={eventId} className="gp-item-linked-pill">
-                        {canOpenPractice ? (
-                          <button
-                            type="button"
-                            className="gp-item-linked-open"
-                            disabled={busy || practiceSaving}
-                            title={`Open ${practiceEvent.name}`}
-                            onClick={() =>
-                              requestLeave(
-                                () => onOpenPractice(practiceEvent),
-                                `Open ${practiceEvent.name}`,
-                              )
-                            }
-                          >
-                            <CalendarDays size={13} aria-hidden="true" />
-                            <span>{label}</span>
-                          </button>
-                        ) : (
-                          <>
-                            <CalendarDays size={13} aria-hidden="true" />
-                            <span>{label}</span>
-                          </>
-                        )}
-                        {!readOnly && (
-                          <button
-                            type="button"
-                            className="gp-item-unlink-button"
-                            aria-label={`Detach from ${practiceEvent?.name || 'practice'}`}
-                            title={`Detach from ${practiceEvent?.name || 'practice'}`}
-                            disabled={busy || practiceSaving}
-                            onClick={() =>
-                              updateInstallPractices(
-                                attachedPracticeIds.filter((id) => id !== eventId),
-                              )
-                            }
-                          >
-                            <X size={12} aria-hidden="true" />
-                          </button>
-                        )}
-                      </span>
-                    )
-                  })}
-                  {!attachedPracticeIds.length && (
-                    <span className="playbooks-practices-unlinked">
-                      Off-season (not attached to a practice)
-                    </span>
-                  )}
-                  {!readOnly && typeof api.listScheduleEvents === 'function' && (
-                    <button
-                      type="button"
-                      className="secondary-button gp-item-link-button"
-                      disabled={busy || practiceSaving}
-                      onClick={() => {
-                        setDraftPracticeEventIds(new Set(attachedPracticeIds))
-                        setPracticePickerOpen(true)
-                      }}
-                    >
-                      <Link size={13} aria-hidden="true" />
-                      <span>Attach Practice</span>
-                    </button>
-                  )}
-                </div>
+              <div className="schedule-install-main">
+                <ErrorDialog
+                  error={playbooksError}
+                  message="We couldn't load your playbooks. Please try again."
+                />
+                <ErrorDialog
+                  error={playbookPlaysError}
+                  message="We couldn't load the selected plays. Please try again."
+                />
+                <ErrorDialog
+                  error={installGroupingsError}
+                  message="We couldn't load the install groupings. Please try again."
+                />
+                <ErrorDialog
+                  error={installError}
+                  message="We couldn't update the install. Please try again."
+                />
+                {playbooksLoading || playsLoading ? (
+                  <LoadingIndicator
+                    compact
+                    className="schedule-muted"
+                    label="Loading installed plays..."
+                  />
+                ) : (
+                  <DataGrid
+                    key={`install-library-${parentRecord.id}`}
+                    title={`${parentRecord.name} plays`}
+                    columns={[
+                      { key: 'name', header: 'Play Name' },
+                      ADJUSTMENTS_COLUMN,
+                      { key: 'sourcePlaybookName', header: 'Playbook' },
+                      {
+                        key: 'formation',
+                        header: 'Formation',
+                        render: (_, play) => formationLabel(play),
+                      },
+                      { key: 'category', header: 'Category' },
+                    ]}
+                    items={installGridItems}
+                    showPage
+                    onReorder={readOnly ? undefined : reorderInstallPlays}
+                    canReorderRows={(source, target) =>
+                      source?.rowType !== 'grouping' &&
+                      target?.rowType !== 'grouping' &&
+                      source?.installGroupingId === target?.installGroupingId
+                    }
+                    onNew={() => {
+                      setInstallPickerGroupingId(null)
+                      setInstallPickerOpen(true)
+                    }}
+                    newLabel="Add Plays"
+                    newIcon={PlayDiagramIcon}
+                    newIconPlus
+                    onSecondaryNew={onNewGrouping}
+                    secondaryNewLabel="New Grouping"
+                    secondaryNewIcon={Folder}
+                    secondaryNewIconPlus
+                    busy={busy || installSaving}
+                    menuItems={[
+                      ...(onSlideshow
+                        ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }]
+                        : []),
+                      { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
+                    ]}
+                    rowActions={installRowActions}
+                    onRowDoubleClick={onOpenPlay}
+                  />
+                )}
               </div>
-              <ErrorDialog
-                error={playbooksError}
-                message="We couldn't load your playbooks. Please try again."
-              />
-              <ErrorDialog
-                error={playbookPlaysError}
-                message="We couldn't load the selected plays. Please try again."
-              />
-              <ErrorDialog
-                error={installGroupingsError}
-                message="We couldn't load the install groupings. Please try again."
-              />
-              <ErrorDialog
-                error={installError}
-                message="We couldn't update the install. Please try again."
-              />
-              {playbooksLoading || playsLoading ? (
-                <LoadingIndicator
-                  compact
-                  className="schedule-muted"
-                  label="Loading installed plays..."
-                />
-              ) : (
-                <DataGrid
-                  key={`install-library-${parentRecord.id}`}
-                  title={`${parentRecord.name} plays`}
-                  columns={[
-                    { key: 'name', header: 'Play Name' },
-                    ADJUSTMENTS_COLUMN,
-                    { key: 'sourcePlaybookName', header: 'Playbook' },
-                    {
-                      key: 'formation',
-                      header: 'Formation',
-                      render: (_, play) => formationLabel(play),
-                    },
-                    { key: 'category', header: 'Category' },
-                  ]}
-                  items={installGridItems}
-                  showPage
-                  onReorder={readOnly ? undefined : reorderInstallPlays}
-                  canReorderRows={(source, target) =>
-                    source?.rowType !== 'grouping' &&
-                    target?.rowType !== 'grouping' &&
-                    source?.installGroupingId === target?.installGroupingId
-                  }
-                  onNew={() => {
-                    setInstallPickerGroupingId(null)
-                    setInstallPickerOpen(true)
-                  }}
-                  newLabel="Add Plays"
-                  newIcon={PlayDiagramIcon}
-                  newIconPlus
-                  onSecondaryNew={onNewGrouping}
-                  secondaryNewLabel="New Grouping"
-                  secondaryNewIcon={Folder}
-                  secondaryNewIconPlus
-                  busy={busy || installSaving}
-                  menuItems={[
-                    ...(onSlideshow
-                      ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }]
-                      : []),
-                    { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
-                  ]}
-                  rowActions={installRowActions}
-                  onRowDoubleClick={onOpenPlay}
-                />
-              )}
+              <aside className="gp-overview-sidebar schedule-install-sidebar" aria-label="Attached practices">
+                <section className="gp-section">
+                  <header>
+                    <p className="gp-eyebrow">Attached Practices</p>
+                    {!readOnly && typeof api.listScheduleEvents === 'function' && (
+                      <button
+                        type="button"
+                        className="secondary-button gp-item-link-button"
+                        disabled={busy || practiceSaving}
+                        onClick={() => {
+                          setDraftPracticeEventIds(new Set(attachedPracticeIds))
+                          setPracticePickerOpen(true)
+                        }}
+                      >
+                        <Link size={13} aria-hidden="true" />
+                        <span>Attach Practice</span>
+                      </button>
+                    )}
+                  </header>
+                  <div className="gp-item-card-links schedule-install-practice-links">
+                    {attachedPracticeIds.map((eventId) => {
+                      const practiceEvent = practiceEventsById.get(eventId)
+                      const canOpenPractice = Boolean(practiceEvent && onOpenPractice)
+                      const practiceDate = practiceEvent?.eventDate
+                        ? new Date(`${practiceEvent.eventDate}T00:00`).toLocaleDateString(
+                            undefined,
+                            { month: 'short', day: 'numeric' },
+                          )
+                        : 'Date not set'
+                      return (
+                        <article
+                          key={eventId}
+                          className="gp-event-card gp-linked-event-card gp-schedule-event schedule-event-practice schedule-install-practice-card"
+                        >
+                          {canOpenPractice ? (
+                            <button
+                              type="button"
+                              className="gp-linked-event-open"
+                              disabled={busy || practiceSaving}
+                              title={`Open ${practiceEvent.name}`}
+                              onClick={() =>
+                                requestLeave(
+                                  () => onOpenPractice(practiceEvent),
+                                  `Open ${practiceEvent.name}`,
+                                )
+                              }
+                            >
+                              <CalendarDays size={20} aria-hidden="true" />
+                              <span className="gp-event-copy">
+                                <small>{practiceDate}</small>
+                                <strong>{practiceEvent.name}</strong>
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="gp-linked-event-open">
+                              <CalendarDays size={20} aria-hidden="true" />
+                              <span className="gp-event-copy">
+                                <small>{practiceDate}</small>
+                                <strong>Linked Practice</strong>
+                              </span>
+                            </div>
+                          )}
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              className="gp-item-unlink-button"
+                              aria-label={`Detach from ${practiceEvent?.name || 'practice'}`}
+                              title={`Detach from ${practiceEvent?.name || 'practice'}`}
+                              disabled={busy || practiceSaving}
+                              onClick={() =>
+                                updateInstallPractices(
+                                  attachedPracticeIds.filter((id) => id !== eventId),
+                                )
+                              }
+                            >
+                              <Unlink size={14} aria-hidden="true" />
+                            </button>
+                          )}
+                        </article>
+                      )
+                    })}
+                    {!attachedPracticeIds.length && (
+                      <span className="playbooks-practices-unlinked">
+                        Off-season (not attached to a practice)
+                      </span>
+                    )}
+                  </div>
+                </section>
+              </aside>
               {installPickerOpen && (
                 <AddPlaysDialog
                   api={api}
@@ -2078,6 +2096,7 @@ export function WorkspaceApp({
   const [practice, setPractice] = useState(() => {
     const saved = storedBreadcrumb?.practice
     if (typeof saved?.id !== 'string') return null
+    if (saved.source === 'install' && storedBreadcrumb.view === 'teamSchedule') return saved
     if (saved.source === 'schedule' && storedBreadcrumb.view === 'teamSchedule' && !storedBreadcrumb.parent) return saved
     if (saved.source === 'game' && storedBreadcrumb.parent?.kind === 'gamePlan') return saved
     return null
@@ -2811,7 +2830,7 @@ export function WorkspaceApp({
       setParent(parentRecord)
       let collection = parentRecord
       const card = GAME_CARD_VIEWS.find((item) => item.id === gameCardId)
-      if (card && cardPlaybookId && (parentRecord?.kind === 'gamePlan' || storedBreadcrumb.practice?.source === 'schedule')) {
+      if (card && cardPlaybookId && (parentRecord?.kind === 'gamePlan' || ['schedule', 'install'].includes(storedBreadcrumb.practice?.source))) {
         collection = { ...(await api.getPlaybook(cardPlaybookId)), kind: 'playbook' }
         if (!isActive()) return
         setGameCard(card)
@@ -2896,15 +2915,8 @@ export function WorkspaceApp({
   function handleOpenInstallPractice(practiceEvent) {
     setDesigner(null)
     setSlideshow(false)
-    setCardPlaybook(null)
-    setGameCard(null)
-    if (parent?.kind === 'gamePlan' && practiceEvent.gamePlanIds?.includes(parent.id)) {
-      setPractice({ id: practiceEvent.id, name: practiceEvent.name, source: 'game' })
-      return
-    }
-    setParent(null)
     setView('teamSchedule')
-    setPractice({ id: practiceEvent.id, name: practiceEvent.name, source: 'schedule' })
+    setPractice({ id: practiceEvent.id, name: practiceEvent.name, source: 'install' })
   }
 
   return (
@@ -2969,18 +2981,28 @@ export function WorkspaceApp({
                     setCardPlaybook(null)
                     setPractice(null)
                     setBoardBus(null)
-                    setView(parent?.kind === 'playbook' && !practice ? 'playbooks' : 'teamSchedule')
+                    setView(
+                      parent?.kind === 'playbook' && (!practice || practice.source === 'install')
+                        ? 'playbooks'
+                        : 'teamSchedule',
+                    )
                   },
-                  parent?.kind === 'playbook' && !practice
+                  parent?.kind === 'playbook' && (!practice || practice.source === 'install')
                     ? 'Leave playbook'
                     : 'Return to Team Schedule',
                 )
               }
             >
               <BreadcrumbLabel
-                icon={parent?.kind === 'playbook' && !practice ? LibraryBig : CalendarDays}
+                icon={
+                  parent?.kind === 'playbook' && (!practice || practice.source === 'install')
+                    ? LibraryBig
+                    : CalendarDays
+                }
               >
-                {parent?.kind === 'playbook' && !practice ? 'Playbooks' : 'Team Schedule'}
+                {parent?.kind === 'playbook' && (!practice || practice.source === 'install')
+                  ? 'Playbooks'
+                  : 'Team Schedule'}
               </BreadcrumbLabel>
             </button>
           ) : (
@@ -2993,7 +3015,21 @@ export function WorkspaceApp({
         </li>
         {parent && (
           <li>
-            {parent.kind === 'gamePlan' && practice?.source === 'game' ? (
+            {parent.kind === 'gamePlan' && practice?.source === 'install' ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestLeave(() => {
+                    setPractice(null)
+                    setGameCard(null)
+                    setCardPlaybook(null)
+                  }, 'Return to Game Plan')
+                }
+              >
+                <BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel>
+              </button>
+            ) : parent.kind === 'gamePlan' && practice?.source === 'game' ? (
               <button
                 type="button"
                 disabled={busy}
@@ -3008,6 +3044,14 @@ export function WorkspaceApp({
                 }
               >
                 <BreadcrumbLabel icon={CalendarDays}>{gameBreadcrumbLabel(parent)}</BreadcrumbLabel>
+              </button>
+            ) : parent.kind === 'playbook' && practice?.source === 'install' ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => requestLeave(() => setPractice(null), 'Return to Install')}
+              >
+                <BreadcrumbLabel icon={BookOpen}>{parent.name}</BreadcrumbLabel>
               </button>
             ) : parent.kind === 'gamePlan' && gameCard ? (
               <button
@@ -3057,7 +3101,7 @@ export function WorkspaceApp({
               )}
           </li>
         )}
-        {practice && (
+        {practice && !(practice.source === 'install' && cardPlaybook) && (
           <li>
             {designer || slideshow || cardPlaybook ? (
               <button
@@ -3098,7 +3142,15 @@ export function WorkspaceApp({
         )}
         {cardPlaybook && (
           <li>
-            {designer || slideshow ? (
+              {practice?.source === 'install' ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => requestLeave(() => setPractice(null), 'Return to Install')}
+                >
+                  <BreadcrumbLabel icon={BookOpen}>{cardPlaybook.name}</BreadcrumbLabel>
+                </button>
+              ) : designer || slideshow ? (
               <button
                 type="button"
                 disabled={busy}
@@ -3117,6 +3169,18 @@ export function WorkspaceApp({
               </span>
             )}
             {!slideshow && (
+              <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
+            )}
+          </li>
+        )}
+        {practice?.source === 'install' && cardPlaybook && (
+          <li>
+            <span aria-current="page">
+              <BreadcrumbLabel icon={ClipboardList}>
+                {practice.name || 'Practice Sheet'}
+              </BreadcrumbLabel>
+            </span>
+            {!designer && !slideshow && (
               <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
             )}
           </li>
@@ -3353,9 +3417,9 @@ export function WorkspaceApp({
         />
       )}
       {!restoring && cardPlaybook && (
-        <BreadcrumbView active={!designer && !slideshow}>
+        <BreadcrumbView active={!designer && !slideshow && practice?.source !== 'install'}>
           <PlaysDrillthroughView
-            active={!designer && !slideshow}
+            active={!designer && !slideshow && practice?.source !== 'install'}
             key={`card-playbook-${cardPlaybook.id}`}
             reloadToken={playsReloadToken + cacheVersion}
             busy={statusSaving}
@@ -3439,9 +3503,9 @@ export function WorkspaceApp({
         </BreadcrumbView>
       )}
       {!restoring && parent?.kind === 'playbook' && (
-        <BreadcrumbView active={!designer && !slideshow}>
+        <BreadcrumbView active={!designer && !slideshow && practice?.source !== 'install'}>
           <PlaysDrillthroughView
-            active={!designer && !slideshow}
+            active={!designer && !slideshow && practice?.source !== 'install'}
             key={`plays-${parent.id}`}
             reloadToken={playsReloadToken + cacheVersion}
             busy={statusSaving}
@@ -3533,7 +3597,7 @@ export function WorkspaceApp({
         </BreadcrumbView>
       )}
       {!restoring && parent?.kind === 'gamePlan' && (
-        <BreadcrumbView active={!designer && !cardPlaybook && !slideshow}>
+        <BreadcrumbView active={!designer && !cardPlaybook && !slideshow && practice?.source !== 'install'}>
           <PlaysDrillthroughView
             active={!designer && !cardPlaybook && !slideshow && !practice}
             key={`scoutPlays-${parent.id}`}
@@ -3638,7 +3702,12 @@ export function WorkspaceApp({
         </BreadcrumbView>
       )}
       {!restoring && (
-        <BreadcrumbView active={!boardBus && !parent && !cardPlaybook && !designer && !slideshow}>
+        <BreadcrumbView
+          active={
+            !boardBus && ((!parent && !cardPlaybook) || practice?.source === 'install') &&
+            !designer && !slideshow
+          }
+        >
           {view === 'teamSchedule' && (
             <>
               {showFreePlanUpgrade && (
@@ -3667,10 +3736,14 @@ export function WorkspaceApp({
                   setParent({ ...game, kind: 'gamePlan' })
                 }}
                 onWorkspaceUpdated={() => api.workspace().then(onWorkspaceUpdated)}
-                practiceId={practice?.source === 'schedule' ? practice.id : null}
+                practiceId={
+                  practice?.source === 'schedule' || practice?.source === 'install'
+                    ? practice.id
+                    : null
+                }
                 requestLeave={requestLeave}
                 practiceBreadcrumbSettingsTarget={
-                  practice && !designer && !slideshow && !cardPlaybook
+                  practice && !designer && !slideshow && (!cardPlaybook || practice.source === 'install')
                     ? breadcrumbSettingsTarget
                     : null
                 }
