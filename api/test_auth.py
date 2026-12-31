@@ -1713,7 +1713,16 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(response_json(call_api("GET", path, "local-coach"))["attendance"], attendance)
         for invalid in (None, {"entries": {}}, {"entries": {"player-1": "late"}, "complete": True}, {"entries": [], "complete": False}):
             self.assertEqual(call_api("PATCH", path, "local-coach", {"attendance": invalid}).status_code, 400)
-        self.assertEqual(call_api("POST", "schedule-events", "local-coach", {**payload, "eventType": "Other", "attendance": attendance}).status_code, 400)
+        self.assertEqual(call_api("POST", "schedule-events", "local-coach", {**payload, "eventType": "Board Bus", "attendance": attendance}).status_code, 400)
+        for event_type in ("Film Review", "Team Meal", "Team Meeting", "Scrimmage", "7v7", "Other"):
+            with self.subTest(eventType=event_type):
+                extra = {"opponent": "Central High"} if event_type in ("Scrimmage", "7v7") else {}
+                created = call_api("POST", "schedule-events", "local-coach", {**payload, "name": event_type, "eventType": event_type, "attendance": attendance, **extra})
+                self.assertEqual(created.status_code, 201)
+                self.assertEqual(response_json(created)["attendance"], attendance)
+                if extra:
+                    self.assertEqual(response_json(created)["opponent"], "Central High")
+        self.assertEqual(call_api("POST", "schedule-events", "local-coach", {**payload, "eventType": "Other", "opponent": "Central High"}).status_code, 400)
 
     def test_board_bus_rosters_are_saved_and_only_valid_on_board_bus_events(self):
         payload = {"name": "Board Bus", "eventType": "Board Bus", "eventDate": "2026-10-13", "addBusRosters": "No", "busRosters": ["", "", ""]}

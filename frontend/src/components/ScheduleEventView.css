@@ -1,0 +1,11 @@
+.schedule-event-view { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; overflow: hidden; background: var(--gray-gutter); color: var(--text-h); text-align: left; }
+.schedule-event-section { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; background: var(--form-bg); }
+.schedule-event-header-film-review { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/film-review-header.jpg'); }
+.schedule-event-header-team-meal { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/team-meal-header.jpg'); }
+.schedule-event-header-team-meeting { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/team-meeting-header.jpg'); }
+.schedule-event-header-scrimmage { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/scrimmage-header.jpg'); }
+.schedule-event-header-7v7 { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/7v7-header.jpg'); }
+.schedule-event-header-other { background-image: linear-gradient(rgba(10, 25, 47, .42), rgba(10, 25, 47, .42)), linear-gradient(#0A192F, #0A192F), url('/other-event-header.jpg'); }
+.schedule-event-header .practice-sheet-header-meta-overlay span { display: inline-flex; align-items: center; gap: 5px; }
+.schedule-event-body { display: flex; flex: 1; min-height: 0; align-items: flex-start; padding: 20px 24px; overflow: auto; background: var(--form-bg); }
+.schedule-event-attendance-button { display: inline-flex; align-items: center; gap: 8px; }

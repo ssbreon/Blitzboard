@@ -15,13 +15,13 @@ import { ToolbarPlusIcon } from './ToolbarPlusIcon'
 import { ErrorDialog } from './ErrorDialog'
 import { LoadingIndicator } from './LoadingIndicator'
 import { PracticeSheet } from './PracticeSheet'
-import { ScheduleView, buildCalendarDays, defaultRelatedGameId, duplicateScheduleEventPayload, practiceGamePlans, practiceGamePlanRange, scheduleMonths, schedulePeriod, scheduleLoadPeriod, shiftScheduleDate } from '../utils/scheduleCalendar'
+import { ScheduleView, buildCalendarDays, defaultRelatedGameId, duplicateScheduleEventPayload, isSimpleScheduleEvent, practiceGamePlans, practiceGamePlanRange, scheduleMonths, schedulePeriod, scheduleLoadPeriod, shiftScheduleDate } from '../utils/scheduleCalendar'
 import { EVENT_TYPE_ICONS } from '../utils/scheduleEventIcons'
 import { generatedPracticeScriptPayload } from '../utils/gamePlanWorkspace'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const SCHEDULE_VIEWS = Object.values(ScheduleView)
-const EVENT_INDICATORS = { Practice: '\u25cf', Game: '\u25a0', 'Team Meeting': '\u25b2', 'Team Meal': '\u25b2', 'Film Review': '\u25c6', 'Board Bus': '\u25cb', Other: '\u25cb' }
+const EVENT_INDICATORS = { Practice: '\u25cf', Game: '\u25a0', 'Team Meeting': '\u25b2', 'Team Meal': '\u25b2', 'Film Review': '\u25c6', 'Board Bus': '\u25cb', Scrimmage: '\u25c8', '7v7': '\u25b6', Other: '\u25cb' }
 
 // Restore the last selected schedule view, using the month view as a safe fallback.
 function savedScheduleView() {
@@ -32,7 +32,7 @@ function savedScheduleView() {
     return ScheduleView.MONTH
   }
 }
-const EVENT_TYPES = ['Practice', 'Film Review', 'Team Meeting', 'Team Meal', 'Board Bus', 'Other']
+const EVENT_TYPES = ['Practice', 'Scrimmage', '7v7', 'Film Review', 'Team Meeting', 'Team Meal', 'Board Bus', 'Other']
 const PRACTICE_DRESSES = ['Full Pads', 'Half Pads', 'Uppers', 'Helmets', 'Athletic']
 const pad = (value) => String(value).padStart(2, '0')
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -67,7 +67,7 @@ const calendarTime = (event) => {
 const scheduleGridColumns = [
   { key: 'eventDate', header: 'Date', render: (value) => value ? parseDate(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—' },
   { key: 'startTime', header: 'Time', render: (value) => value ? calendarTime({ startTime: value }) : '—' },
-  { key: 'name', header: 'Event', render: (value, event) => event.kind === 'game' ? gameEventLabel(event) : value },
+  { key: 'name', header: 'Event', render: (value, event) => event.kind === 'game' ? gameEventLabel(event) : event.opponent ? `${value} (vs. ${event.opponent})` : value },
   { key: 'result', header: 'Result', render: (value, event) => event.kind === 'game' && value ? <span className={gameResultClass(value)}>{value}</span> : '—' },
   { key: 'eventType', header: 'Type', render: (value, event) => <CategoryBadge value={event.kind === 'game' && event.gameSite ? `${value} - ${event.gameSite}` : value} /> },
   { key: 'location', header: 'Location', render: (value) => value || '—' },
@@ -97,15 +97,17 @@ export function ScheduleEventDialog({
   const [location, setLocation] = useState(initialEvent?.location || '')
   const [gameSite, setGameSite] = useState(initialEvent?.gameSite || '')
   const [notes, setNotes] = useState(initialEvent?.notes || '')
+  const [opponent, setOpponent] = useState(initialEvent?.opponent || '')
   const [dress, setDress] = useState(initialEvent?.dress || '')
   const [practiceScriptUnit, setPracticeScriptUnit] = useState('No')
   const [relatedGames, setRelatedGames] = useState([])
   const [relatedGameId, setRelatedGameId] = useState(initialEvent?.gamePlanIds?.[0] || '')
-  const [loadingRelatedGames, setLoadingRelatedGames] = useState(eventType !== 'Game')
+  const isGame = eventType === 'Game'
+  const hasOpponent = eventType === 'Scrimmage' || eventType === '7v7'
+  const showRelatedGame = !isGame && !hasOpponent
+  const [loadingRelatedGames, setLoadingRelatedGames] = useState(showRelatedGame)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-  const isGame = eventType === 'Game'
-  const showRelatedGame = !isGame
   const relatedLookupKey = showRelatedGame ? `${eventDate}|${initialEvent?.id || ''}` : ''
   const [prevRelatedLookupKey, setPrevRelatedLookupKey] = useState(relatedLookupKey)
   if (relatedLookupKey !== prevRelatedLookupKey) {
@@ -145,7 +147,7 @@ export function ScheduleEventDialog({
       const gamePlanIds = relatedGameId
         ? [relatedGameId, ...currentGamePlanIds.filter((id) => id !== currentRelatedGameId && id !== relatedGameId)]
         : currentGamePlanIds.filter((id) => id !== currentRelatedGameId)
-      await onSave({ eventType, name: name.trim(), eventDate, startTime, endTime, location: location.trim(), gameSite, ...(!isGame && { notes: notes.trim() }), ...(eventType === 'Practice' && { dress }), ...(showRelatedGame && { gamePlanIds }), ...(eventType === 'Practice' && !initialEvent && { practiceScriptUnit }) })
+      await onSave({ eventType, name: name.trim(), eventDate, startTime, endTime, location: location.trim(), gameSite, ...(!isGame && { notes: notes.trim() }), ...(hasOpponent && { opponent: opponent.trim() }), ...(eventType === 'Practice' && { dress }), ...(showRelatedGame && { gamePlanIds }), ...(eventType === 'Practice' && !initialEvent && { practiceScriptUnit }) })
     } catch (failure) {
       setError(failure)
     } finally {
@@ -185,6 +187,9 @@ export function ScheduleEventDialog({
                     setPracticeScriptUnit('No')
                     setDress('')
                   }
+                  if (event.target.value !== 'Scrimmage' && event.target.value !== '7v7') {
+                    setOpponent('')
+                  }
                 }}
                 disabled={!canEdit || saving || Boolean(initialEvent)}
               >
@@ -198,7 +203,7 @@ export function ScheduleEventDialog({
                 ))}
               </select>
             </label>
-            <div className={isGame ? 'schedule-field-row' : undefined}>
+            <div className={isGame || hasOpponent ? 'schedule-field-row' : undefined}>
               <label className="schedule-field">
                 <span>{isGame ? 'Opponent' : 'Event name'}</span>
                 <input
@@ -209,6 +214,16 @@ export function ScheduleEventDialog({
                   autoFocus
                 />
               </label>
+              {hasOpponent && (
+                <label className="schedule-field">
+                  <span>Opponent</span>
+                  <input
+                    value={opponent}
+                    onChange={(event) => setOpponent(event.target.value)}
+                    disabled={!canEdit || saving}
+                  />
+                </label>
+              )}
               {isGame && (
                 <label className="schedule-field">
                   <span>Game Site</span>
@@ -389,12 +404,14 @@ export function ScheduleEventDialog({
 function CalendarEventPill({ event, canEdit, movingEventKey, onOpenEvent, onContextMenu, onDragEvent, onDragEnd }) {
   const eventKey = `${event.kind}-${event.id}`
   const eventClass = `schedule-event schedule-event-${event.kind === 'game' ? 'game' : event.eventType.toLowerCase().replaceAll(' ', '-')}`
-  const showNotes = ['Practice', 'Film Review', 'Board Bus', 'Other'].includes(event.eventType)
+  const showNotes = ['Practice', 'Film Review', 'Board Bus', 'Scrimmage', '7v7', 'Other'].includes(event.eventType)
   const MealIcon = EVENT_TYPE_ICONS['Team Meal']
   const FilmIcon = EVENT_TYPE_ICONS['Film Review']
   const PracticeIcon = EVENT_TYPE_ICONS.Practice
   const BusIcon = EVENT_TYPE_ICONS['Board Bus']
-  const eventIcon = event.eventType === 'Film Review' ? <FilmIcon size={14} aria-hidden="true" /> : event.eventType === 'Practice' ? <PracticeIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meal' ? <MealIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meeting' ? <UsersRound size={14} aria-hidden="true" /> : event.eventType === 'Board Bus' ? <BusIcon size={14} aria-hidden="true" /> : <Clock3 size={14} aria-hidden="true" />
+  const ScrimmageIcon = EVENT_TYPE_ICONS.Scrimmage
+  const SevenOnSevenIcon = EVENT_TYPE_ICONS['7v7']
+  const eventIcon = event.eventType === 'Film Review' ? <FilmIcon size={14} aria-hidden="true" /> : event.eventType === 'Practice' ? <PracticeIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meal' ? <MealIcon size={14} aria-hidden="true" /> : event.eventType === 'Team Meeting' ? <UsersRound size={14} aria-hidden="true" /> : event.eventType === 'Board Bus' ? <BusIcon size={14} aria-hidden="true" /> : event.eventType === 'Scrimmage' ? <ScrimmageIcon size={14} aria-hidden="true" /> : event.eventType === '7v7' ? <SevenOnSevenIcon size={14} aria-hidden="true" /> : <Clock3 size={14} aria-hidden="true" />
   const isMoving = movingEventKey === eventKey
   const linkedIndicator = event.kind !== 'game' && event.gamePlanIds?.length > 0 ? <span
     className="schedule-event-link-indicator"
@@ -440,6 +457,11 @@ function CalendarEventPill({ event, canEdit, movingEventKey, onOpenEvent, onCont
                 <span className="schedule-event-name">{event.name}</span>
                 {linkedIndicator}
               </span>
+              {event.opponent?.trim() && (
+                <span className="schedule-event-opponent" title={`vs. ${event.opponent}`}>
+                  vs. {event.opponent}
+                </span>
+              )}
               {event.notes?.trim() && (
                 <span className="schedule-event-notes" title={event.notes}>
                   {event.notes}
@@ -728,6 +750,7 @@ export function TeamSchedule({
   practiceBreadcrumbSettingsTarget,
   onOpenPractice,
   onOpenBoardBus,
+  onOpenScheduleEvent,
   onClosePractice,
   onGuardChange,
   requestLeave,
@@ -849,6 +872,7 @@ export function TeamSchedule({
     if (event.kind === 'game') onOpenGame(event)
     else if (event.eventType === 'Practice') onOpenPractice(event)
     else if (event.eventType === 'Board Bus' && onOpenBoardBus) onOpenBoardBus(event)
+    else if (isSimpleScheduleEvent(event.eventType) && onOpenScheduleEvent) onOpenScheduleEvent(event)
     else setDialog({ event })
   }
 
@@ -887,7 +911,7 @@ export function TeamSchedule({
       if (dialog.event?.kind === 'game') await api.updateGamePlan(dialog.event.id, payload)
       else await onCreateGame(payload)
     } else {
-      const payload = { name: values.name, eventType: values.eventType, eventDate: values.eventDate, startTime: values.startTime, endTime: values.endTime, location: values.location, notes: values.notes, ...(values.eventType === 'Practice' && { dress: values.dress }), ...(values.gamePlanIds && { gamePlanIds: values.gamePlanIds }) }
+      const payload = { name: values.name, eventType: values.eventType, eventDate: values.eventDate, startTime: values.startTime, endTime: values.endTime, location: values.location, notes: values.notes, ...((values.eventType === 'Scrimmage' || values.eventType === '7v7') && { opponent: values.opponent }), ...(values.eventType === 'Practice' && { dress: values.dress }), ...(values.gamePlanIds && { gamePlanIds: values.gamePlanIds }) }
       if (dialog.event?.kind === 'event') {
         await api.updateScheduleEvent(dialog.event.id, payload)
         if (dialog.event.id === practiceId) setPracticeRevision((value) => value + 1)

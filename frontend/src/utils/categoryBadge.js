@@ -24,6 +24,8 @@ const CATEGORY_COLORS = {
   'Team Meeting': { hue: 275, saturation: '62%' },
   'Team Meal': { hue: 275, saturation: '62%' },
   'Board Bus': { hue: 46, saturation: '95%' },
+  Scrimmage: { hue: 20, saturation: '86%' },
+  '7v7': { hue: 185, saturation: '75%' },
   Other: { hue: 220, saturation: '8%' },
 }
 

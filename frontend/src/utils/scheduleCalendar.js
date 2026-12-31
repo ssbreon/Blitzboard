@@ -4,6 +4,10 @@
  * All Rights Reserved
  */
 export const ScheduleView = Object.freeze({ WEEK: 'week', MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' })
+export const SIMPLE_SCHEDULE_EVENT_TYPES = Object.freeze(['Film Review', 'Team Meal', 'Team Meeting', 'Scrimmage', '7v7', 'Other'])
+
+/** Return whether an event type uses the simple attendance-only detail view. */
+export const isSimpleScheduleEvent = (eventType) => SIMPLE_SCHEDULE_EVENT_TYPES.includes(eventType)
 /** Pad a date component to two digits. */
 const pad = (value) => String(value).padStart(2, '0')
 /** Format a local date as a calendar key. */
@@ -20,6 +24,7 @@ export function duplicateScheduleEventPayload(event, name) {
     location: event.location || '',
     notes: event.notes || '',
     ...(event.eventType === 'Practice' && event.dress ? { dress: event.dress } : {}),
+    ...((event.eventType === 'Scrimmage' || event.eventType === '7v7') && event.opponent ? { opponent: event.opponent } : {}),
     ...(event.gamePlanIds?.length ? { gamePlanIds: [...event.gamePlanIds] } : {}),
     ...(event.eventType === 'Practice' && event.practiceSheet ? { practiceSheet: structuredClone(event.practiceSheet) } : {}),
     ...(event.eventType === 'Board Bus' && event.busSeats ? { busSeats: structuredClone(event.busSeats) } : {}),

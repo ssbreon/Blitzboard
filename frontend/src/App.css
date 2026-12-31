@@ -6753,6 +6753,8 @@ html.is-drilling-through * {
 .schedule-indicator-team-meal { color: #687386; }
 .schedule-indicator-film-review { color: #a55c0a; }
 .schedule-indicator-board-bus { color: #765b00; }
+.schedule-indicator-scrimmage { color: #b44309; }
+.schedule-indicator-7v7 { color: #0e6b74; }
 .schedule-indicator-other { color: var(--text-h); }
 
 @media (max-width: 1100px) {
@@ -7062,12 +7064,28 @@ html.is-drilling-through * {
   color: #765b00;
 }
 
+.schedule-event-scrimmage,
+.gp-overview-sidebar .gp-event-card.gp-schedule-event.schedule-event-scrimmage {
+  background: #fff1e6;
+  border-color: #b44309;
+  color: #b44309;
+}
+
+.schedule-event-7v7,
+.gp-overview-sidebar .gp-event-card.gp-schedule-event.schedule-event-7v7 {
+  background: #e6f7f8;
+  border-color: #0e6b74;
+  color: #0e6b74;
+}
+
 .schedule-event-film-review {
   font-weight: 650;
 }
 
 .schedule-event-other .schedule-event-label,
-.schedule-event-board-bus .schedule-event-label {
+.schedule-event-board-bus .schedule-event-label,
+.schedule-event-scrimmage .schedule-event-label,
+.schedule-event-7v7 .schedule-event-label {
   font-weight: 650;
 }
 
@@ -7093,7 +7111,9 @@ html.is-drilling-through * {
 }
 
 .schedule-event-other .schedule-event-time,
-.schedule-event-board-bus .schedule-event-time {
+.schedule-event-board-bus .schedule-event-time,
+.schedule-event-scrimmage .schedule-event-time,
+.schedule-event-7v7 .schedule-event-time {
   font-weight: 650;
 }
 
@@ -7152,6 +7172,7 @@ html.is-drilling-through * {
   flex: none;
 }
 
+.schedule-event-opponent,
 .schedule-event-notes,
 .schedule-event-location {
   box-sizing: border-box;

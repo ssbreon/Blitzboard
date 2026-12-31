@@ -677,14 +677,14 @@ def update_record(entity_type, item_id, payload):
 
 def validate_schedule_event(payload, partial=False):
     """Return a validation message for invalid schedule-event fields, if any."""
-    allowed_types = {"Practice", "Film Review", "Team Meeting", "Team Meal", "Board Bus", "Other"}
+    allowed_types = {"Practice", "Film Review", "Team Meeting", "Team Meal", "Board Bus", "Scrimmage", "7v7", "Other"}
     allowed_dresses = {"Full Pads", "Half Pads", "Uppers", "Helmets", "Athletic"}
     if not partial and not {"name", "eventType", "eventDate"}.issubset(payload):
         return "name, eventType, and eventDate are required"
     if "name" in payload and (not isinstance(payload["name"], str) or not payload["name"].strip()):
         return "name must be a non-empty string"
     if "eventType" in payload and payload["eventType"] not in allowed_types:
-        return "eventType must be Practice, Film Review, Team Meeting, Team Meal, Board Bus, or Other"
+        return "eventType must be Practice, Film Review, Team Meeting, Team Meal, Board Bus, Scrimmage, 7v7, or Other"
     if ("addBusRosters" in payload or "busRosters" in payload or "busSeats" in payload) and payload.get("eventType") != "Board Bus":
         return "Bus rosters are only valid for Board Bus events"
     if "addBusRosters" in payload and payload["addBusRosters"] not in ("Yes", "No"):
@@ -709,8 +709,8 @@ def validate_schedule_event(payload, partial=False):
                     return "Each person may occupy only one bus seat"
                 occupants.add(key)
     if "attendance" in payload:
-        if payload.get("eventType") != "Practice":
-            return "attendance is only valid for Practice events"
+        if payload.get("eventType") not in {"Practice", "Film Review", "Team Meeting", "Team Meal", "Scrimmage", "7v7", "Other"}:
+            return "attendance is only valid for Practice, Film Review, Team Meeting, Team Meal, Scrimmage, 7v7, and Other events"
         attendance = payload["attendance"]
         entries = attendance.get("entries") if isinstance(attendance, dict) else None
         if (not isinstance(entries, dict) or set(attendance) != {"entries", "complete"}
@@ -728,6 +728,10 @@ def validate_schedule_event(payload, partial=False):
             return "eventDate must be a valid date in YYYY-MM-DD format"
         if parsed_date.isoformat() != payload["eventDate"]:
             return "eventDate must be a valid date in YYYY-MM-DD format"
+    if "opponent" in payload and not isinstance(payload["opponent"], str):
+        return "opponent must be a string"
+    if payload.get("opponent") and payload.get("eventType") not in {"Scrimmage", "7v7"}:
+        return "opponent is only valid for Scrimmage and 7v7 events"
     for key in ("startTime", "endTime", "location", "notes"):
         if key in payload and not isinstance(payload[key], str):
             return f"{key} must be a string"
@@ -941,7 +945,7 @@ def dispatch(req, user, workspace, role):
 
     if path == ["schedule-events"]:
         if method == "GET":
-            fields = ("id", "name", "eventType", "eventDate", "startTime", "workspaceId", "ownerId") if req.params.get("scheduleSummary") == "true" else None
+            fields = ("id", "name", "eventType", "eventDate", "startTime", "opponent", "workspaceId", "ownerId") if req.params.get("scheduleSummary") == "true" else None
             records = storage.list("scheduleEvents", owner_id=owner_id, fields=fields, **schedule_range(req))
             return response({"items": records})
         if method == "POST":

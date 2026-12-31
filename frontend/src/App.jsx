@@ -33,6 +33,8 @@ import { PlaybookSlideshow } from './components/PlaybookSlideshow'
 import { PrintPreviewDialog } from './components/PrintPreviewDialog'
 import { TeamSchedule } from './components/TeamSchedule'
 import { BoardBusView } from './components/BoardBusView'
+import { ScheduleEventView } from './components/ScheduleEventView'
+import { EVENT_TYPE_ICONS } from './utils/scheduleEventIcons'
 import { GamePlanWorkspace } from './components/GamePlanWorkspace'
 import { PracticeScriptPlayGrid } from './components/PracticeScriptPlayGrid'
 import { applyPlayerLabelOption, buildMarkersFromTemplate, DEFAULT_PLAY_TEMPLATE, findPlayTemplate } from './utils/formations'
@@ -182,7 +184,7 @@ function BreadcrumbLabel({ icon: Icon, children }) {
   </>
 }
 
-const PINNED_ICONS = { gamePlan: CalendarDays, playbook: BookOpen, cardPlaybook: BookOpen, practice: ClipboardList, boardBus: Bus }
+const PINNED_ICONS = { gamePlan: CalendarDays, playbook: BookOpen, cardPlaybook: BookOpen, practice: ClipboardList, boardBus: Bus, scheduleEvent: CalendarDays }
 
 // Mark a pinned breadcrumb tab.
 function PinMarker() {
@@ -2115,6 +2117,7 @@ export function WorkspaceApp({
     return null
   })
   const [boardBus, setBoardBus] = useState(() => storedBreadcrumb?.view === 'teamSchedule' && typeof storedBreadcrumb?.boardBus?.id === 'string' ? storedBreadcrumb.boardBus : null)
+  const [scheduleEvent, setScheduleEvent] = useState(() => storedBreadcrumb?.view === 'teamSchedule' && typeof storedBreadcrumb?.scheduleEvent?.id === 'string' ? storedBreadcrumb.scheduleEvent : null)
   // Scoped by user so a shared browser does not expose another coach's pin.
   const pinKey = `blitzboard:pin:${authUser.userId}:${workspace.id}`
   const [pin, setPin] = useState(() => {
@@ -2131,6 +2134,11 @@ export function WorkspaceApp({
   }, [pinKey, pin])
   const handleBoardBusLoaded = useCallback((event) => {
     setBoardBus((current) => current?.id === event.id && current.name !== event.name ? { ...current, name: event.name } : current)
+  }, [])
+  const handleScheduleEventLoaded = useCallback((event) => {
+    setScheduleEvent((current) => current?.id === event.id && (current.name !== event.name || current.eventType !== event.eventType)
+      ? { ...current, name: event.name, eventType: event.eventType }
+      : current)
   }, [])
   const [practiceSheetRevisionToken, setPracticeSheetRevisionToken] = useState(0)
   const handlePracticeLoaded = useCallback((event) => {
@@ -2168,7 +2176,7 @@ export function WorkspaceApp({
   const [duplicateRequest, setDuplicateRequest] = useState(null)
 
   const writable = workspace.capabilities.edit
-  const showFreePlanUpgrade = workspace.subscription.kind === 'free' && !parent && !designer && !slideshow && !cardPlaybook && !boardBus
+  const showFreePlanUpgrade = workspace.subscription.kind === 'free' && !parent && !designer && !slideshow && !cardPlaybook && !boardBus && !scheduleEvent
   const defaults = workspace.kind === 'team'
     ? { ...authUser.preferences, ...workspace.defaults }
     : authUser.preferences
@@ -2766,6 +2774,7 @@ export function WorkspaceApp({
           : isReport ? await api.getScoutPlay(collection.id, result.id) : null
         setAccountDialog(null)
         setBoardBus(null)
+        setScheduleEvent(null)
         setPractice(scriptPractice ? { id: scriptPractice.id, name: scriptPractice.name, source: 'schedule' } : null)
         setParentSettingsRequestId(null)
         setSlideshow(false)
@@ -2896,6 +2905,7 @@ export function WorkspaceApp({
     parent: parent ? { kind: parent.kind, id: parent.id } : null,
     practice,
     boardBus,
+    scheduleEvent,
     gameCardId: gameCard?.id ?? null,
     cardPlaybookId: cardPlaybook?.id ?? null,
     slideshow,
@@ -2951,8 +2961,9 @@ export function WorkspaceApp({
     ? { kind: parent.kind, id: parent.id, name: parent.name, opponent: parent.opponent, gameDate: parent.gameDate }
     : practice ? { kind: 'practice', id: practice.id, name: practice.name }
       : boardBus ? { kind: 'boardBus', id: boardBus.id, name: boardBus.name }
-        : cardPlaybook ? { kind: 'cardPlaybook', id: cardPlaybook.id, name: cardPlaybook.name, gameCardId: cardPlaybook.gameCardId }
-          : null
+        : scheduleEvent ? { kind: 'scheduleEvent', id: scheduleEvent.id, name: scheduleEvent.name, eventType: scheduleEvent.eventType }
+          : cardPlaybook ? { kind: 'cardPlaybook', id: cardPlaybook.id, name: cardPlaybook.name, gameCardId: cardPlaybook.gameCardId }
+            : null
   const pinIsCurrent = Boolean(pin) && secondCrumb?.kind === pin.kind && secondCrumb.id === pin.id
   // Keep the pinned label in step with renames.
   if (pinIsCurrent && JSON.stringify(secondCrumb) !== JSON.stringify(pin)) setPin(secondCrumb)
@@ -2966,6 +2977,7 @@ export function WorkspaceApp({
     setCardPlaybook(null)
     setPractice(null)
     setBoardBus(null)
+    setScheduleEvent(null)
     setView(parent?.kind === 'playbook' && (!practice || practice.source === 'install') ? 'playbooks' : 'teamSchedule')
   }
 
@@ -2999,6 +3011,7 @@ export function WorkspaceApp({
       if (target.kind === 'gamePlan' || target.kind === 'playbook') setParent({ ...record, kind: target.kind })
       else if (target.kind === 'practice') setPractice({ id: record.id, name: record.name, source: 'schedule' })
       else if (target.kind === 'boardBus') setBoardBus({ id: record.id, name: record.name })
+      else if (target.kind === 'scheduleEvent') setScheduleEvent({ id: record.id, name: record.name, eventType: record.eventType })
       else {
         setGameCard(GAME_CARD_VIEWS.find((item) => item.id === record.gameCardId) || null)
         setCardPlaybook({ ...record, kind: 'playbook' })
@@ -3041,7 +3054,7 @@ export function WorkspaceApp({
     tabIndex: pinIsCurrent ? 0 : undefined,
     onContextMenu: crumbMenu({ crumb: secondCrumb, close: closeSecondCrumb }),
   }
-  const PinnedIcon = pin ? PINNED_ICONS[pin.kind] : null
+  const PinnedIcon = pin ? ((pin.kind === 'scheduleEvent' ? EVENT_TYPE_ICONS[pin.eventType] : null) || PINNED_ICONS[pin.kind]) : null
 
   return (
     <BreadcrumbCacheContext value={api.breadcrumbCache}>
@@ -3065,6 +3078,7 @@ export function WorkspaceApp({
             () => {
               setPractice(null)
               setBoardBus(null)
+              setScheduleEvent(null)
               setSlideshow(false)
               if (['settings', 'profile', 'billing', 'team'].includes(nextView)) {
                 setDesigner(null)
@@ -3105,7 +3119,7 @@ export function WorkspaceApp({
           </li>
         )}
         <li>
-          {parent || practice || boardBus ? (
+          {parent || practice || boardBus || scheduleEvent ? (
             <button
               type="button"
               disabled={busy}
@@ -3274,6 +3288,17 @@ export function WorkspaceApp({
           <li {...secondCrumbProps}>
             <span aria-current="page">
               <BreadcrumbLabel icon={Bus}>{boardBus.name || 'Board Bus'}</BreadcrumbLabel>
+            </span>
+            <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
+            {pinIsCurrent && <PinMarker />}
+          </li>
+        )}
+        {scheduleEvent && (
+          <li {...secondCrumbProps}>
+            <span aria-current="page">
+              <BreadcrumbLabel icon={EVENT_TYPE_ICONS[scheduleEvent.eventType] || CalendarDays}>
+                {scheduleEvent.name || scheduleEvent.eventType || 'Event'}
+              </BreadcrumbLabel>
             </span>
             <div className="breadcrumb-settings-target" ref={setBreadcrumbSettingsTarget} />
             {pinIsCurrent && <PinMarker />}
@@ -3846,10 +3871,29 @@ export function WorkspaceApp({
           />
         </BreadcrumbView>
       )}
+      {!restoring && scheduleEvent && (
+        <BreadcrumbView active={!parent && !designer && !slideshow}>
+          <ScheduleEventView
+            key={scheduleEvent.id}
+            api={api}
+            eventId={scheduleEvent.id}
+            workspaceKind={workspace.kind}
+            canEdit={writable}
+            canDelete={workspace.capabilities.delete}
+            onEventLoaded={handleScheduleEventLoaded}
+            onDeleted={() => {
+              if (pinIsCurrent) setPin(null)
+              returnToRoot()
+            }}
+            requestLeave={requestLeave}
+            locationSuggestions={workspace.suggestionLists?.location || []}
+          />
+        </BreadcrumbView>
+      )}
       {!restoring && (
         <BreadcrumbView
           active={
-            !boardBus && ((!parent && !cardPlaybook) || practice?.source === 'install') &&
+            !boardBus && !scheduleEvent && ((!parent && !cardPlaybook) || practice?.source === 'install') &&
             !designer && !slideshow
           }
         >
@@ -3899,6 +3943,12 @@ export function WorkspaceApp({
                   requestLeave(
                     () => setBoardBus({ id: event.id, name: event.name }),
                     'Open Board Bus',
+                  )
+                }
+                onOpenScheduleEvent={(event) =>
+                  requestLeave(
+                    () => setScheduleEvent({ id: event.id, name: event.name, eventType: event.eventType }),
+                    `Open ${event.eventType}`,
                   )
                 }
                 onClosePractice={() => setPractice(null)}
