@@ -4,8 +4,9 @@
  * All Rights Reserved
  */
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardList, RefreshCw, X } from 'lucide-react'
 import { buildMarkersFromTemplate, DEFAULT_PLAY_TEMPLATE, findPlayTemplate } from '../utils/formations'
+import { assignmentMarkerLabel, assignmentPlayers, assignmentTeam } from '../utils/playerAssignments'
 import { defaultPlayPerspective, fieldWindowForPlay, fitMarkersToWindow } from '../utils/playGeometry'
 import { loadSlideshowDetails, loadSlideshowRows } from '../utils/slideshow'
 import { PlayFieldView } from './PlayFieldView'
@@ -19,6 +20,7 @@ export function PlaybookSlideshow({ api, collection, onPlayViewed }) {
   const [adjustmentId, setAdjustmentId] = useState(null)
   const [error, setError] = useState(null)
   const [retry, setRetry] = useState(0)
+  const [assignmentsOpen, setAssignmentsOpen] = useState(false)
   const recordedPlayIdsRef = useRef(new Set())
   const row = plays?.[index]
 
@@ -76,6 +78,20 @@ export function PlaybookSlideshow({ api, collection, onPlayViewed }) {
     perspective: adjustment?.perspective || details.play.perspective || defaultPlayPerspective(collection.category),
   }
 
+  const parentCategory = play?.parentCategory || collection?.category
+  const effectivePerspective = play?.perspective || defaultPlayPerspective(collection?.category)
+  const isPlaybookOrInstall = collection?.kind !== 'scoutPlay' && !collection?.gameCardId?.endsWith('-scout')
+  const assignmentsAvailable = Boolean(
+    isPlaybookOrInstall
+    && !error
+    && plays?.length > 0
+    && assignmentTeam(parentCategory, effectivePerspective),
+  )
+  const showAssignmentsPanel = Boolean(assignmentsOpen && assignmentsAvailable && play)
+  const assignmentRows = showAssignmentsPanel
+    ? assignmentPlayers(play.markers, parentCategory, effectivePerspective)
+    : []
+
   // Clear selection-specific state before changing the active play.
   function navigate(nextIndex) {
     setDetails(null)
@@ -132,6 +148,20 @@ export function PlaybookSlideshow({ api, collection, onPlayViewed }) {
             </span>
           )}
         </div>
+        {assignmentsAvailable && (
+          <button
+            type="button"
+            className="slideshow-assignments-toggle"
+            aria-controls="slideshow-assignments"
+            aria-expanded={assignmentsOpen}
+            aria-pressed={assignmentsOpen}
+            title={assignmentsOpen ? 'Hide Player Assignments' : 'Show Player Assignments'}
+            onClick={() => setAssignmentsOpen((open) => !open)}
+          >
+            <ClipboardList size={14} aria-hidden="true" />
+            <span>Player Assignments</span>
+          </button>
+        )}
         <button
           type="button"
           className="slideshow-nav"
@@ -157,17 +187,85 @@ export function PlaybookSlideshow({ api, collection, onPlayViewed }) {
       ) : !details ? (
         <LoadingIndicator className="slideshow-status" label="Loading play..." />
       ) : (
-        <div
-          className="slideshow-canvas"
-          id="slideshow-field"
-          role={details.adjustments.length ? 'tabpanel' : undefined}
-          aria-labelledby={
-            details.adjustments.length
-              ? `slideshow-tab-${adjustment ? details.adjustments.indexOf(adjustment) + 1 : 0}`
-              : undefined
-          }
-        >
-          <PlayFieldView play={play} />
+        <div className={`slideshow-stage${showAssignmentsPanel ? ' has-assignments' : ''}`}>
+          <div
+            className="slideshow-canvas"
+            id="slideshow-field"
+            role={details.adjustments.length ? 'tabpanel' : undefined}
+            aria-labelledby={
+              details.adjustments.length
+                ? `slideshow-tab-${adjustment ? details.adjustments.indexOf(adjustment) + 1 : 0}`
+                : undefined
+            }
+          >
+            <PlayFieldView play={play} />
+          </div>
+          {showAssignmentsPanel && (
+            <aside
+              id="slideshow-assignments"
+              className="slideshow-assignments"
+              aria-label="Player assignments"
+            >
+              <header className="slideshow-assignments-header">
+                <h2>
+                  <ClipboardList size={15} aria-hidden="true" />
+                  <span>Player Assignments</span>
+                </h2>
+                <button
+                  type="button"
+                  className="slideshow-assignments-close"
+                  aria-label="Hide player assignments"
+                  title="Hide Player Assignments"
+                  onClick={() => setAssignmentsOpen(false)}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </header>
+              <div className="slideshow-assignments-body">
+                <table className="slideshow-assignments-table" aria-label="Player Assignments">
+                  <colgroup>
+                    <col />
+                    <col />
+                    <col />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col">Position</th>
+                      <th scope="col">Alignment</th>
+                      <th scope="col">Assignment</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {assignmentRows.map((marker, markerIndex) => {
+                      const label = assignmentMarkerLabel(marker, markerIndex)
+                      const alignment =
+                        typeof marker.alignment === 'string' && marker.alignment.trim()
+                          ? marker.alignment.trimEnd()
+                          : ''
+                      const assignment =
+                        typeof marker.assignment === 'string' && marker.assignment.trim()
+                          ? marker.assignment.trimEnd()
+                          : ''
+                      return (
+                        <tr key={marker.id || markerIndex}>
+                          <th scope="row">{label}</th>
+                          <td className={!alignment ? 'is-empty' : undefined}>{alignment || '—'}</td>
+                          <td className={!assignment ? 'is-empty' : undefined}>{assignment || '—'}</td>
+                        </tr>
+                      )
+                    })}
+                    {assignmentRows.length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="slideshow-assignments-empty">
+                          No players on this play.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </aside>
+          )}
         </div>
       )}
     </main>
