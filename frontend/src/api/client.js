@@ -23,6 +23,8 @@ export const isEntraAuth = authMode === 'entra'
 let entraSession
 let authenticationError = null
 const inviteKey = 'blitzboard:pending-invitation'
+const playerShareKey = 'blitzboard:pending-player-share'
+const playerShareSessionKey = 'blitzboard:player-share-session'
 
 // Create the MSAL session only when an Entra-authenticated flow needs it.
 const session = () => (entraSession ??= createEntraSession(import.meta.env))
@@ -51,6 +53,101 @@ export function clearPendingInvitation() {
   try {
     sessionStorage.removeItem(inviteKey)
   } catch { }
+}
+
+/** Capture and temporarily retain a valid player share token from the URL. */
+export function pendingPlayerShare() {
+  try {
+    const token = new URLSearchParams(location.hash.slice(1)).get('player-share')
+    if (token && /^[A-Za-z0-9_-]{20,200}$/.test(token)) {
+      sessionStorage.setItem(playerShareKey, JSON.stringify({ token, expiresAt: Date.now() + 30 * 60 * 1000 }))
+      sessionStorage.removeItem(playerShareSessionKey)
+      history.replaceState(null, '', location.pathname + location.search)
+      return token
+    }
+    const pending = JSON.parse(sessionStorage.getItem(playerShareKey) || 'null')
+    if (pending?.expiresAt > Date.now() && /^[A-Za-z0-9_-]{20,200}$/.test(pending.token)) return pending.token
+    sessionStorage.removeItem(playerShareKey)
+  } catch { return null }
+  return null
+}
+
+/** Persist a verified player share session in sessionStorage. */
+export function storePlayerShareSession(sessionData) {
+  try {
+    if (sessionData) sessionStorage.setItem(playerShareSessionKey, JSON.stringify(sessionData))
+    else sessionStorage.removeItem(playerShareSessionKey)
+  } catch { }
+}
+
+/** Return the stored verified player share session if it has not expired. */
+export function storedPlayerShareSession() {
+  try {
+    const data = JSON.parse(sessionStorage.getItem(playerShareSessionKey) || 'null')
+    if (data?.sessionToken && data?.expiresAt && Date.parse(data.expiresAt) > Date.now()) return data
+    sessionStorage.removeItem(playerShareSessionKey)
+  } catch { return null }
+  return null
+}
+
+/** Remove any retained player share token and verified session. */
+export function clearPendingPlayerShare() {
+  try {
+    sessionStorage.removeItem(playerShareKey)
+    sessionStorage.removeItem(playerShareSessionKey)
+  } catch { }
+}
+
+async function sendPlayerShareRequest(path, options = {}) {
+  const { headers = {}, ...fetchOptions } = options
+  const response = await fetch(`${baseUrl}/api${path}`, {
+    ...fetchOptions,
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers,
+    },
+  })
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}))
+    const error = new Error(detail.error?.message || `Request failed with ${response.status}`)
+    error.code = detail.error?.code
+    error.status = response.status
+    error.diagnosticId = detail.error?.diagnosticId
+    throw error
+  }
+  return response.status === 204 ? null : response.json()
+}
+
+/** Preview a player share link before requesting an OTP. */
+export const previewPlayerShare = (token) => sendPlayerShareRequest('/player-shares/preview', {
+  method: 'POST',
+  body: JSON.stringify({ token }),
+})
+
+/** Request a one-time passcode for a player share link. */
+export const requestPlayerShareCode = (token) => sendPlayerShareRequest('/player-shares/verification', {
+  method: 'POST',
+  body: JSON.stringify({ token }),
+})
+
+/** Verify a one-time passcode and open a view-only slideshow session. */
+export const verifyPlayerShareCode = (token, code) => sendPlayerShareRequest('/player-shares/verify', {
+  method: 'POST',
+  body: JSON.stringify({ token, code }),
+})
+
+/** Create an API client scoped to a verified view-only player share session. */
+export function createPlayerShareApi(sessionToken) {
+  const headers = { 'X-Player-Share-Session': sessionToken }
+  return {
+    getPlayerShareSlideshow: () => sendPlayerShareRequest('/player-shares/session/slideshow', { headers }),
+    getPlayerSharePlay: (playId) => sendPlayerShareRequest(`/player-shares/session/plays/${encodeURIComponent(playId)}`, { headers }),
+    recordPlayerShareView: (playId) => sendPlayerShareRequest('/player-shares/session/views', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ playId }),
+    }),
+  }
 }
 
 /** Initialize the configured authentication provider and record any failure. */
@@ -323,6 +420,10 @@ export function createApi(workspaceId, onMutationState, sharedCache) {
     getPlaybook: (id) => request(`/playbooks/${id}`),
     /** Update a playbook. */
     updatePlaybook: (id, payload) => request(`/playbooks/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    /** Share a playbook or install with selected roster players. */
+    sharePlaybook: (id, playerIds) => request(`/playbooks/${id}/share`, { method: 'POST', body: JSON.stringify({ playerIds }) }),
+    /** Fetch player review progress and viewed plays for a playbook or install. */
+    getPlayerReview: (id) => request(`/playbooks/${id}/player-review`),
     /** Delete a playbook. */
     deletePlaybook: (id) => request(`/playbooks/${id}`, { method: 'DELETE' }),
     /** List plays in a playbook with optional filters. */

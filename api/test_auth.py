@@ -2986,5 +2986,150 @@ class AuthenticationTests(unittest.TestCase):
         self.assertIsNone(function_app.storage.get("slides", slides[0]["id"]))
 
 
+class PlayerShareTests(unittest.TestCase):
+    def setUp(self):
+        function_app.storage = function_app.Storage()
+
+    def create_team_with_roster(self):
+        user = response_json(call_api("GET", "me", "local-coach"))
+        team = next(item for item in user["workspaces"] if item["kind"] == "team")
+        stored_team = function_app.storage.get("workspaces", team["id"])
+        stored_team["name"] = "Wildcats"
+        stored_team["subscription"]["status"] = "active"
+        function_app.storage.save("workspaces", stored_team)
+        roster_items = [
+            {
+                "id": "11111111-1111-4111-8111-111111111111",
+                "first_name": "Alex",
+                "last_name": "Adams",
+                "email": "alex@example.com",
+                "jersey_number": "12",
+                "offensive_position": "QB",
+            },
+            {
+                "id": "22222222-2222-4222-8222-222222222222",
+                "first_name": "Blair",
+                "last_name": "Baker",
+                "email": "",
+                "jersey_number": "22",
+                "defensive_position": "CB",
+            },
+        ]
+        saved = call_api("PATCH", "workspace/roster", "local-coach", {"items": roster_items, "revision": 0}, team["id"])
+        self.assertEqual(saved.status_code, 200)
+        return team, roster_items
+
+    def test_playbook_share_otp_slideshow_and_cumulative_review(self):
+        from cryptography.fernet import Fernet
+        team, roster = self.create_team_with_roster()
+        playbook = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Base Offense", "category": "Offense"}, team["id"]))
+        play1 = response_json(call_api("POST", f"playbooks/{playbook['id']}/plays", "local-coach", {"name": "Power Right", "formation": "I-Form", "category": "Run"}, team["id"]))
+        play2 = response_json(call_api("POST", f"playbooks/{playbook['id']}/plays", "local-coach", {"name": "Mesh", "formation": "Spread", "category": "Pass"}, team["id"]))
+        other_book = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Secret Defense", "category": "Defense"}, team["id"]))
+        secret_play = response_json(call_api("POST", f"playbooks/{other_book['id']}/plays", "local-coach", {"name": "Cover 0"}, team["id"]))
+
+        # Player without email is rejected.
+        no_email_resp = call_api("POST", f"playbooks/{playbook['id']}/share", "local-coach", {"playerIds": [roster[1]["id"]]}, team["id"])
+        self.assertEqual(no_email_resp.status_code, 400)
+
+        settings = {
+            "AUTH_MODE": "development",
+            "APP_ENVIRONMENT": "local",
+            "INVITATION_DELIVERY_MODE": "resend",
+            "EMAIL_OUTBOX_KEY": Fernet.generate_key().decode(),
+            "APP_PUBLIC_URL": "http://localhost:5173",
+            "RESEND_API_KEY": "test-key",
+            "RESEND_FROM_EMAIL": "Blitzboard <test@example.com>",
+        }
+        with patch.dict(os.environ, settings), patch.object(function_app.accounts.resend.Emails, "send") as send_email:
+            share_resp = call_api("POST", f"playbooks/{playbook['id']}/share", "local-coach", {"playerIds": [roster[0]["id"]]}, team["id"])
+            self.assertEqual(share_resp.status_code, 200)
+            self.assertEqual(response_json(share_resp)["sharedCount"], 1)
+            email_params = send_email.call_args.args[0]
+            self.assertEqual(email_params["to"], ["alex@example.com"])
+            self.assertIn("Base Offense", email_params["subject"])
+            share_url = next(line.split("Open slideshow: ", 1)[1] for line in email_params["text"].splitlines() if line.startswith("Open slideshow: "))
+            token = parse_qs(urlparse(share_url).fragment)["player-share"][0]
+
+            preview = response_json(call_api("POST", "player-shares/preview", payload={"token": token}))
+            self.assertEqual(preview["teamName"], "Wildcats")
+            self.assertEqual(preview["collectionName"], "Base Offense")
+            self.assertEqual(preview["maskedEmail"], "a***@example.com")
+
+            otp_resp = call_api("POST", "player-shares/verification", payload={"token": token})
+            self.assertEqual(otp_resp.status_code, 200)
+            otp_text = send_email.call_args.args[0]["text"]
+            code = next(word.strip(".") for word in otp_text.split() if len(word.strip(".")) == 6 and word.strip(".").isdigit())
+
+            # Wrong code fails; throttling blocks immediate resend.
+            self.assertEqual(call_api("POST", "player-shares/verification", payload={"token": token}).status_code, 429)
+            self.assertEqual(call_api("POST", "player-shares/verify", payload={"token": token, "code": "000000"}).status_code, 403)
+
+            verify_resp = call_api("POST", "player-shares/verify", payload={"token": token, "code": code})
+            self.assertEqual(verify_resp.status_code, 200)
+            session_token = response_json(verify_resp)["sessionToken"]
+
+            # OTP cannot be reused once consumed.
+            self.assertEqual(call_api("POST", "player-shares/verify", payload={"token": token, "code": code}).status_code, 403)
+
+        # Authenticated session can load slideshow & its own plays, but NOT unrelated plays.
+        ss_req = FakeRequest("GET", "player-shares/session/slideshow")
+        ss_req.headers["X-Player-Share-Session"] = session_token
+        ss_data = response_json(function_app.api(ss_req))
+        self.assertEqual([r["id"] for r in ss_data["rows"]], [play1["id"], play2["id"]])
+
+        forbidden_play_req = FakeRequest("GET", f"player-shares/session/plays/{secret_play['id']}")
+        forbidden_play_req.headers["X-Player-Share-Session"] = session_token
+        self.assertEqual(function_app.api(forbidden_play_req).status_code, 404)
+
+        view_req = FakeRequest("POST", "player-shares/session/views", payload={"playId": play1["id"]})
+        view_req.headers["X-Player-Share-Session"] = session_token
+        self.assertEqual(function_app.api(view_req).status_code, 200)
+
+        review = response_json(call_api("GET", f"playbooks/{playbook['id']}/player-review", "local-coach", workspace_id=team["id"]))
+        alex_review = next(p for p in review["players"] if p["id"] == roster[0]["id"])
+        self.assertTrue(alex_review["shared"])
+        self.assertEqual(alex_review["viewedCount"], 1)
+        self.assertEqual(alex_review["totalPlays"], 2)
+        self.assertEqual(alex_review["completionPercent"], 50)
+        self.assertIn(play1["id"], alex_review["viewedPlayIds"])
+        self.assertNotIn(play2["id"], alex_review["viewedPlayIds"])
+
+        # Adding a 3rd play dynamically updates totalPlays and completion percentage while retaining history.
+        call_api("POST", f"playbooks/{playbook['id']}/plays", "local-coach", {"name": "Counter"}, team["id"])
+        updated_review = response_json(call_api("GET", f"playbooks/{playbook['id']}/player-review", "local-coach", workspace_id=team["id"]))
+        alex_updated = next(p for p in updated_review["players"] if p["id"] == roster[0]["id"])
+        self.assertEqual(alex_updated["viewedCount"], 1)
+        self.assertEqual(alex_updated["totalPlays"], 3)
+        self.assertEqual(alex_updated["completionPercent"], 33)
+
+    def test_install_share_resolves_grouped_installed_plays(self):
+        team, roster = self.create_team_with_roster()
+        source = response_json(call_api("POST", "playbooks", "local-coach", {"name": "Source Offense", "category": "Offense"}, team["id"]))
+        p1 = response_json(call_api("POST", f"playbooks/{source['id']}/plays", "local-coach", {"name": "Zone Read"}, team["id"]))
+        p2 = response_json(call_api("POST", f"playbooks/{source['id']}/plays", "local-coach", {"name": "Bubble"}, team["id"]))
+        install = response_json(call_api("POST", "playbooks", "local-coach", {
+            "name": "Week 1 Install",
+            "category": "Offense",
+            "gameCardId": "offense-installs",
+            "installPlays": [
+                {"playbookId": source["id"], "playId": p2["id"]},
+                {"playbookId": source["id"], "playId": p1["id"], "groupingId": None},
+            ],
+        }, team["id"]))
+        grouping = response_json(call_api("POST", f"playbooks/{install['id']}/groupings", "local-coach", {"name": "Base Run"}, team["id"]))
+        call_api("PATCH", f"playbooks/{install['id']}", "local-coach", {
+            "installPlays": [
+                {"playbookId": source["id"], "playId": p2["id"]},
+                {"playbookId": source["id"], "playId": p1["id"], "groupingId": grouping["id"]},
+            ],
+        }, team["id"])
+
+        review = response_json(call_api("GET", f"playbooks/{install['id']}/player-review", "local-coach", workspace_id=team["id"]))
+        self.assertEqual(review["collection"]["kind"], "install")
+        self.assertEqual([p["id"] for p in review["plays"]], [p1["id"], p2["id"]])
+        self.assertEqual(review["plays"][0]["groupingName"], "Base Run")
+
+
 if __name__ == "__main__":
     unittest.main()

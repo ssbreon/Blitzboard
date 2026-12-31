@@ -117,6 +117,10 @@ class Storage:
                 "invitations",
                 "outbox",
                 "invitationChallenges",
+                "playerShares",
+                "playerShareChallenges",
+                "playerShareSessions",
+                "playerPlayViews",
                 "searchRateLimits",
             )
         }
@@ -745,6 +749,11 @@ def api(req: func.HttpRequest) -> func.HttpResponse:
     path = (req.route_params.get("path") or "").strip("/").split("/")
     if req.method == "OPTIONS" or (path == ["health"] and req.method == "GET"):
         return dispatch(req, None, None, None)
+    if path[0] == "player-shares":
+        try:
+            return dispatch_player_share(req, path)
+        except accounts.AccountError as error:
+            return response({"error": {"code": error.code, "message": str(error)}}, error.status)
     user, auth_error = authenticate_request(req)
     if auth_error:
         return auth_error
@@ -794,13 +803,37 @@ def api(req: func.HttpRequest) -> func.HttpResponse:
         return response({"error": {"code": error.code, "message": str(error)}}, error.status)
 
 
+def dispatch_player_share(req, path):
+    """Route unauthenticated or session-scoped player share requests."""
+    method = req.method
+    if path == ["player-shares", "preview"] and method == "POST":
+        payload, status = accounts.preview_player_share(storage, body(req))
+        return response(payload, status)
+    if path == ["player-shares", "verification"] and method == "POST":
+        payload, status = accounts.send_player_share_code(storage, body(req))
+        return response(payload, status)
+    if path == ["player-shares", "verify"] and method == "POST":
+        payload, status = accounts.verify_player_share_code(storage, body(req))
+        return response(payload, status)
+    if path == ["player-shares", "session", "slideshow"] and method == "GET":
+        payload, status = accounts.get_player_share_slideshow(storage, req.headers)
+        return response(payload, status)
+    if len(path) == 4 and path[:3] == ["player-shares", "session", "plays"] and method == "GET":
+        payload, status = accounts.get_player_share_play(storage, req.headers, path[3])
+        return response(payload, status)
+    if path == ["player-shares", "session", "views"] and method == "POST":
+        payload, status = accounts.record_player_share_view(storage, req.headers, body(req))
+        return response(payload, status)
+    return response({"error": {"code": "NOT_FOUND", "message": "Route not found"}}, 404)
+
+
 def dispatch(req, user, workspace, role):
     """Route an authenticated request to its global or workspace handler."""
     if req.method == "OPTIONS":
         return func.HttpResponse(status_code=204, headers={
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
-            "Access-Control-Allow-Headers": "Authorization,Content-Type,X-Dev-Auth-Secret,X-Dev-User,X-Workspace-Id",
+            "Access-Control-Allow-Headers": "Authorization,Content-Type,X-Dev-Auth-Secret,X-Dev-User,X-Workspace-Id,X-Player-Share-Session",
         })
 
     path = (req.route_params.get("path") or "").strip("/").split("/")
@@ -1106,6 +1139,14 @@ def dispatch(req, user, workspace, role):
 
         if len(path) == 3 and path[2] == "rows" and method == "GET":
             return response({"items": list_playbook_rows(playbook_id, req.params.get("namePrefix"), req.params.get("summary") == "true")})
+
+        if len(path) == 3 and path[2] == "share" and method == "POST":
+            payload, status = accounts.share_playbook_with_team(storage, user, workspace, role, playbook, body(req))
+            return response(payload, status)
+
+        if len(path) == 3 and path[2] == "player-review" and method == "GET":
+            payload, status = accounts.get_player_review(storage, workspace, role, playbook)
+            return response(payload, status)
 
         if len(path) == 3 and path[2] == "groupings" and method == "POST":
             payload = body(req)

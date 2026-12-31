@@ -6391,6 +6391,389 @@ html.is-drilling-through * {
   color: #fff;
 }
 
+.share-team-dialog,
+.player-review-dialog {
+  max-width: 640px;
+  overflow: visible;
+}
+
+.player-review-dialog .schedule-dialog-header {
+  border-radius: 6px 6px 0 0;
+}
+
+.player-review-dialog .schedule-dialog-actions {
+  border-radius: 0 0 6px 6px;
+}
+
+.share-team-dialog .schedule-dialog-body {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.player-review-dialog .schedule-dialog-body {
+  min-height: 0;
+  overflow: visible;
+}
+
+.player-review-select-wrap {
+  position: relative;
+}
+
+.player-review-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--secondary-button-border);
+  border-radius: 4px;
+  background: var(--input-bg);
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-review-select-trigger:focus-visible {
+  outline: 2px solid var(--navy-light);
+  outline-offset: 1px;
+}
+
+.player-review-select-chevron {
+  flex: none;
+  color: var(--text);
+  transition: transform 140ms ease;
+}
+
+.player-review-select-trigger[aria-expanded='true'] .player-review-select-chevron {
+  transform: rotate(180deg);
+}
+
+.player-review-select-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: min(400px, 60dvh);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  box-shadow: var(--shadow);
+}
+
+.player-review-select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-review-select-option:hover,
+.player-review-select-option[aria-selected='true'] {
+  background: var(--accent-bg);
+}
+
+.player-review-select-option[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.player-review-option-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.player-review-option-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-review-option-progress {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-review-option-track {
+  display: inline-block;
+  width: 84px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.player-review-option-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--navy-light);
+}
+
+.player-review-option-fill.is-complete {
+  background: #15803d;
+}
+
+.player-review-option-pct {
+  width: 36px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.player-review-option-check {
+  flex: none;
+  width: 14px;
+  color: var(--navy);
+}
+
+.share-team-dialog .schedule-dialog-actions,
+.player-review-dialog .schedule-dialog-actions {
+  border-top: 1px solid var(--form-border);
+}
+
+.share-team-subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.share-team-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.share-team-count {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.share-team-table-wrap,
+.player-review-plays-wrap {
+  flex: 1;
+  min-height: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+}
+
+.share-team-table,
+.player-review-plays-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+
+.share-team-table th,
+.share-team-table td,
+.player-review-plays-table th,
+.player-review-plays-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.share-team-table thead th,
+.player-review-plays-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--form-bg);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.share-team-table tbody tr:last-child td,
+.player-review-plays-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.share-team-table tbody tr:not(.is-disabled) {
+  cursor: pointer;
+}
+
+.share-team-table tbody tr:not(.is-disabled):hover {
+  background: var(--accent-bg);
+}
+
+.share-team-table tbody tr.is-disabled {
+  opacity: 0.65;
+}
+
+.share-team-check-col {
+  width: 36px;
+  text-align: center;
+}
+
+.share-team-jersey {
+  width: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.share-team-name {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.share-team-no-email {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--form-bg);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.player-review-progress-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+}
+
+.player-review-progress-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.player-review-percent {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+
+.player-review-progress-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.player-review-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #15803d;
+  transition: width 180ms ease;
+}
+
+.player-review-share-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.player-review-team-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 1px solid var(--form-border);
+  border-left: 4px solid var(--navy);
+  border-radius: 6px;
+  background: var(--input-bg);
+}
+
+.player-review-team-percent {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+
+.player-review-team-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.player-review-play-name {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.player-review-status-cell {
+  width: 120px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.player-review-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.player-review-badge.is-viewed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.player-review-badge.is-unviewed {
+  background: var(--form-bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.player-share-gate {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--code-bg);
+}
+
+.player-share-card {
+  position: relative;
+}
+
 .play-field-view {
   cursor: default;
 

@@ -3,7 +3,7 @@
  * Copyright (c) 2027 Seventh Star Technologies LLC
  * All Rights Reserved
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { buildMarkersFromTemplate, DEFAULT_PLAY_TEMPLATE, findPlayTemplate } from '../utils/formations'
 import { defaultPlayPerspective, fieldWindowForPlay, fitMarkersToWindow } from '../utils/playGeometry'
@@ -12,14 +12,19 @@ import { PlayFieldView } from './PlayFieldView'
 import { LoadingIndicator } from './LoadingIndicator'
 
 /** Present active plays and their adjustments one at a time. */
-export function PlaybookSlideshow({ api, collection }) {
+export function PlaybookSlideshow({ api, collection, onPlayViewed }) {
   const [plays, setPlays] = useState(null)
   const [index, setIndex] = useState(0)
   const [details, setDetails] = useState(null)
   const [adjustmentId, setAdjustmentId] = useState(null)
   const [error, setError] = useState(null)
   const [retry, setRetry] = useState(0)
+  const recordedPlayIdsRef = useRef(new Set())
   const row = plays?.[index]
+
+  useEffect(() => {
+    recordedPlayIdsRef.current = new Set()
+  }, [api, collection?.id])
 
   useEffect(() => {
     let active = true
@@ -40,14 +45,21 @@ export function PlaybookSlideshow({ api, collection }) {
     let active = true
     loadSlideshowDetails(api, collection, row)
       .then((result) => {
-        if (active) setDetails(result)
+        if (!active) return
+        setDetails(result)
+        if (typeof onPlayViewed === 'function' && row.id && !recordedPlayIdsRef.current.has(row.id)) {
+          recordedPlayIdsRef.current.add(row.id)
+          Promise.resolve(onPlayViewed(row)).catch(() => {
+            recordedPlayIdsRef.current.delete(row.id)
+          })
+        }
       })
       .catch((failure) => { if (active) setError(failure) })
     return () => {
       // Prevent details from an earlier play replacing the currently selected play.
       active = false
     }
-  }, [api, collection, row])
+  }, [api, collection, onPlayViewed, row])
 
   const adjustment = details?.adjustments.find((slide) => slide.id === adjustmentId)
   const play = details && {

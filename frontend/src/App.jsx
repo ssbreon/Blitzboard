@@ -5,13 +5,16 @@
  */
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, Bus, CalendarDays, Check, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Pin, PinOff, Plus, Presentation, Printer, Save, ScanSearch, Settings, ShieldCheck, Trash2, Unlink, UserRound, Users, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BookOpen, BookOpenCheck, Bus, CalendarDays, Check, ClipboardCheck, ClipboardList, Copy, CreditCard, Folder, FolderOpen, FolderPlus, Info, LibraryBig, Link, LoaderCircle, LogOut, Pencil, Pin, PinOff, Plus, Presentation, Printer, Save, ScanSearch, Settings, Share2, ShieldCheck, Trash2, Unlink, UserRound, Users, X } from 'lucide-react'
 import { api } from './api'
-import { clearPendingInvitation, createApi, getAuthenticationError, isDevelopmentAuth, isEntraAuth, isSignedOut, pendingInvitation, resetSession, selectedDevelopmentPlan, signIn, signOut } from './api/client'
+import { clearPendingInvitation, createApi, getAuthenticationError, isDevelopmentAuth, isEntraAuth, isSignedOut, pendingInvitation, pendingPlayerShare, resetSession, selectedDevelopmentPlan, signIn, signOut, storedPlayerShareSession } from './api/client'
 import { AccountViews } from './components/account/AccountView'
 import { AdministrativeToolsDialog } from './components/account/AdministrativeToolsDialog'
 import { AboutDialog } from './components/AboutDialog'
 import { TeamInvitationDialog } from './components/TeamInvitationDialog'
+import { PlayerShareView } from './components/PlayerShareView'
+import { ShareWithTeamDialog } from './components/ShareWithTeamDialog'
+import { PlayerReviewDialog } from './components/PlayerReviewDialog'
 import { StartupPage } from './components/StartupPage'
 import { LoadingIndicator } from './components/LoadingIndicator'
 import { FreePlanUpgradeBanner } from './components/FreePlanUpgradeBanner'
@@ -871,6 +874,8 @@ function PlaysDrillthroughView({
   onOpenPlay,
   onPrintAll,
   onSlideshow,
+  onShare,
+  onPlayerReview,
   rowActions,
   onGuardChange,
   requestLeave,
@@ -1776,6 +1781,18 @@ function PlaysDrillthroughView({
                       ...(onSlideshow
                         ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }]
                         : []),
+                      ...(onShare || onPlayerReview
+                        ? [{ type: 'separator', key: 'sep-share-before' }]
+                        : []),
+                      ...(onShare
+                        ? [{ label: 'Share...', icon: Share2, disabled: readOnly, onClick: onShare }]
+                        : []),
+                      ...(onPlayerReview
+                        ? [{ label: 'Player Review', icon: ClipboardCheck, onClick: onPlayerReview }]
+                        : []),
+                      ...(onShare || onPlayerReview
+                        ? [{ type: 'separator', key: 'sep-share-after' }]
+                        : []),
                       { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
                     ]}
                     rowActions={installRowActions}
@@ -2050,6 +2067,18 @@ function PlaysDrillthroughView({
                 ...(onSlideshow
                   ? [{ label: 'Slideshow', icon: Presentation, onClick: onSlideshow }]
                   : []),
+                ...(!isGamePlan && (onShare || onPlayerReview)
+                  ? [{ type: 'separator', key: 'sep-share-before' }]
+                  : []),
+                ...(!isGamePlan && onShare
+                  ? [{ label: 'Share...', icon: Share2, disabled: readOnly, onClick: onShare }]
+                  : []),
+                ...(!isGamePlan && onPlayerReview
+                  ? [{ label: 'Player Review', icon: ClipboardCheck, onClick: onPlayerReview }]
+                  : []),
+                ...(!isGamePlan && (onShare || onPlayerReview)
+                  ? [{ type: 'separator', key: 'sep-share-after' }]
+                  : []),
                 { label: `Print ${parentLabel}...`, icon: Printer, onClick: onPrintAll },
               ]}
               className={isGamePlan ? 'game-scout-plays-grid' : ''}
@@ -2165,6 +2194,8 @@ export function WorkspaceApp({
   const [printPlay, setPrintPlay] = useState(null)
   const [printCollection, setPrintCollection] = useState(null)
   const [practicePrintQueue, setPracticePrintQueue] = useState([])
+  const [shareTarget, setShareTarget] = useState(null)
+  const [reviewTarget, setReviewTarget] = useState(null)
   const [playbooksReloadToken, setPlaybooksReloadToken] = useState(0)
   const [playsReloadToken, setPlaysReloadToken] = useState(0)
   const [scoutPlaysReloadToken, setScoutPlaysReloadToken] = useState(0)
@@ -3553,6 +3584,22 @@ export function WorkspaceApp({
           }}
         />
       )}
+      {shareTarget && (
+        <ShareWithTeamDialog
+          api={api}
+          collection={shareTarget.collection}
+          collectionLabel={shareTarget.label}
+          onClose={() => setShareTarget(null)}
+        />
+      )}
+      {reviewTarget && (
+        <PlayerReviewDialog
+          api={api}
+          collection={reviewTarget.collection}
+          collectionLabel={reviewTarget.label}
+          onClose={() => setReviewTarget(null)}
+        />
+      )}
 
       {!restoring && slideshowCollection && (
         <PlaybookSlideshow
@@ -3621,6 +3668,16 @@ export function WorkspaceApp({
                       setDesigner(null)
                       setSlideshow(true)
                     }, 'Open slideshow')
+                : undefined
+            }
+            onShare={
+              gameCard?.tab === 'installs'
+                ? () => setShareTarget({ collection: cardPlaybook, label: 'Install' })
+                : undefined
+            }
+            onPlayerReview={
+              gameCard?.tab === 'installs'
+                ? () => setReviewTarget({ collection: cardPlaybook, label: 'Install' })
                 : undefined
             }
             onNew={
@@ -3760,6 +3817,22 @@ export function WorkspaceApp({
                       setDesigner(null)
                       setSlideshow(true)
                     }, 'Open slideshow')
+            }
+            onShare={
+              parentIsScript
+                ? undefined
+                : () => setShareTarget({
+                    collection: parent,
+                    label: parentIsInstall ? 'Install' : 'Playbook',
+                  })
+            }
+            onPlayerReview={
+              parentIsScript
+                ? undefined
+                : () => setReviewTarget({
+                    collection: parent,
+                    label: parentIsInstall ? 'Install' : 'Playbook',
+                  })
             }
             onOpenPractice={parentIsInstall ? handleOpenInstallPractice : undefined}
             rowActions={playRowActions('play', parent.id)}
@@ -4085,6 +4158,8 @@ function AppContent() {
   const [leave, setLeave] = useState(null)
   const [savingLeave, setSavingLeave] = useState(false)
   const [inviteToken, setInviteToken] = useState(pendingInvitation)
+  const [playerShareToken] = useState(pendingPlayerShare)
+  const [playerShareSession] = useState(storedPlayerShareSession)
   const [signingIn, setSigningIn] = useState(false)
   const guard = useRef(null)
   const generation = useRef(0)
@@ -4308,6 +4383,10 @@ function AppContent() {
     clearPendingInvitation()
     setError(null)
     history.replaceState(null, '', location.pathname + location.search)
+  }
+
+  if (playerShareToken || playerShareSession) {
+    return <PlayerShareView token={playerShareToken} />
   }
 
   return <>

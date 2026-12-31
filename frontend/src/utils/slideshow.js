@@ -5,6 +5,10 @@
  */
 /** Load the rows to present, expanding installed plays in their saved order. */
 export async function loadSlideshowRows(api, collection) {
+  if (typeof api.getPlayerShareSlideshow === 'function') {
+    const result = await api.getPlayerShareSlideshow()
+    return result.rows || []
+  }
   if (collection.kind === 'scoutPlay') {
     return [await api.getScoutPlay(collection.parentId, collection.id)]
   }
@@ -32,6 +36,9 @@ export async function loadSlideshowRows(api, collection) {
 
 /** Load a complete play and its adjustment slides for presentation. */
 export async function loadSlideshowDetails(api, collection, row) {
+  if (typeof api.getPlayerSharePlay === 'function') {
+    return api.getPlayerSharePlay(row.id)
+  }
   if (collection.kind === 'scoutPlay') {
     return { play: row, adjustments: [] }
   }

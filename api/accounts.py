@@ -1158,6 +1158,527 @@ def administration_route(storage, identity, path, method, payload):
     raise AccountError("NOT_FOUND", "Administrative operation was not found", 404)
 
 
+def _outbox_hmac_key():
+    """Return the key bytes used to authenticate verification code digests."""
+    key = os.getenv("EMAIL_OUTBOX_KEY", "")
+    if not key and local_invite_capture():
+        secret = os.getenv("DEV_AUTH_SECRET", "")
+        if secret:
+            key = base64.urlsafe_b64encode(hashlib.sha256(("local-email:" + secret).encode()).digest()).decode()
+    if not key:
+        raise AccountError("EMAIL_NOT_CONFIGURED", "Verification email is not configured", 503)
+    outbox_cipher()
+    return key.encode()
+
+
+def _mask_email(email):
+    """Mask an email address for unauthenticated verification prompts."""
+    local_part, _, domain = (email or "").partition("@")
+    if not local_part or not domain:
+        return ""
+    prefix = local_part[0] + ("***" if len(local_part) > 1 else "")
+    return f"{prefix}@{domain}"
+
+
+def _collection_kind(playbook):
+    """Return 'install' or 'playbook' for a shareable playbook record."""
+    return "install" if (playbook.get("gameCardId") or "").endswith("-installs") else "playbook"
+
+
+def _resolve_collection_plays(storage, workspace, playbook):
+    """Return active plays and grouping labels for a playbook or install in slideshow order."""
+    workspace_id = workspace["id"]
+    if _collection_kind(playbook) == "install":
+        groupings = [
+            record for record in storage.list("playGroupings", parent_id=playbook["id"], workspace_id=workspace_id)
+        ]
+        groupings.sort(key=lambda r: (not isinstance(r.get("page"), int), r.get("page") or 0, r.get("createdAt") or ""))
+        grouping_names = {g["id"]: g.get("name", "") for g in groupings}
+        selections = playbook.get("installPlays") or []
+        source_ids = {sel.get("playbookId") for sel in selections if isinstance(sel, dict) and sel.get("playbookId")}
+        valid_books = {}
+        plays_by_book = {}
+        for source_id in source_ids:
+            book = storage.get("playbooks", source_id)
+            if book and belongs(book, workspace) and book.get("recordStatus") != "Archived" and book.get("category") == playbook.get("category"):
+                valid_books[source_id] = book
+                book_plays = storage.list("plays", parent_id=source_id, workspace_id=workspace_id)
+                plays_by_book[source_id] = {p["id"]: p for p in book_plays}
+        installed = []
+        for sel in selections:
+            if not isinstance(sel, dict):
+                continue
+            source_id = sel.get("playbookId")
+            play_id = sel.get("playId")
+            play = plays_by_book.get(source_id, {}).get(play_id)
+            if play and play.get("recordStatus") != "Archived":
+                grouping_id = sel.get("groupingId")
+                installed.append({
+                    **play,
+                    "sourcePlaybookId": source_id,
+                    "installGroupingId": grouping_id,
+                    "groupingName": grouping_names.get(grouping_id, ""),
+                })
+        ordered = []
+        for grouping in groupings:
+            ordered.extend(p for p in installed if p.get("installGroupingId") == grouping["id"])
+        ordered.extend(p for p in installed if p.get("installGroupingId") not in grouping_names)
+        return ordered
+
+    plays = storage.list("plays", parent_id=playbook["id"], workspace_id=workspace_id)
+    groupings = storage.list("playGroupings", parent_id=playbook["id"], workspace_id=workspace_id)
+    combined = [*plays, *groupings]
+    combined.sort(key=lambda r: (not isinstance(r.get("page"), int), r.get("page") or 0, r.get("createdAt") or ""))
+    current_grouping = ""
+    ordered = []
+    for record in combined:
+        if record.get("entityType") == "playGroupings":
+            current_grouping = record.get("name", "")
+            continue
+        if record.get("recordStatus") != "Archived":
+            ordered.append({**record, "groupingName": current_grouping})
+    return ordered
+
+
+def send_player_share_email(payload, share_id):
+    """Format and send a player share email using its idempotency key."""
+    kind_label = "Install" if payload.get("collectionKind") == "install" else "Playbook"
+    text = (
+        f"Coach {payload['coachName']} shared the {kind_label.lower()} \"{payload['collectionName']}\" "
+        f"for {payload['teamName']} on Blitzboard Studio for you to review.\n\n"
+        f"Open slideshow: {payload['shareUrl']}\n\n"
+        "When you open the link, request a one-time passcode to verify your email address and view the plays. "
+        "This link expires in 14 days."
+    )
+    send_transactional_email(
+        payload["to"],
+        f"{payload['teamName']}: Review {kind_label} - {payload['collectionName']}",
+        text,
+        "player-share/" + share_id,
+        "Player share",
+    )
+
+
+def send_player_share_verification(email, code, request_id):
+    """Send a one-time passcode to a player opening a shared slideshow."""
+    send_transactional_email(
+        email,
+        "Your Blitzboard slideshow passcode",
+        f"Your Blitzboard one-time passcode is {code}. It expires in 10 minutes. If you did not request it, ignore this email.",
+        "player-share-verification/" + request_id,
+        "Player verification",
+    )
+
+
+def _player_share_delivery_mode():
+    """Resolve delivery mode for player share emails and OTP codes."""
+    mode = invitation_delivery_mode()
+    if mode == "manual":
+        raise AccountError("EMAIL_NOT_CONFIGURED", "Email delivery is not configured for sharing", 503)
+    if mode == "resend" and (not os.getenv("RESEND_API_KEY", "").strip() or not os.getenv("RESEND_FROM_EMAIL", "").strip()):
+        raise AccountError("EMAIL_NOT_CONFIGURED", "Email delivery is not configured for sharing", 503)
+    return mode
+
+
+def share_playbook_with_team(storage, identity, workspace, role, playbook, payload):
+    """Create share tokens and send review emails to selected roster players."""
+    require_permission(workspace, role, Permission.PLAY_WRITE)
+    if not workspace or workspace.get("kind") != "team":
+        raise AccountError("NOT_FOUND", "Team roster was not found", 404)
+    if (playbook.get("gameCardId") or "").endswith("-scout"):
+        raise AccountError("VALIDATION_ERROR", "Practice scripts cannot be shared with players")
+    if playbook.get("recordStatus") == "Archived":
+        raise AccountError("VALIDATION_ERROR", "Restore this item before sharing it with players")
+    player_ids = payload.get("playerIds")
+    if not isinstance(player_ids, list) or not player_ids or any(not isinstance(pid, str) or not pid for pid in player_ids):
+        raise AccountError("VALIDATION_ERROR", "Select at least one player with an email address")
+    roster_by_id = {player["id"]: player for player in workspace.get("roster", [])}
+    selected_players = []
+    seen_ids = set()
+    for player_id in player_ids:
+        if player_id in seen_ids:
+            continue
+        seen_ids.add(player_id)
+        player = roster_by_id.get(player_id)
+        if not player:
+            raise AccountError("VALIDATION_ERROR", "Selected player was not found on the team roster")
+        email = (player.get("email") or "").strip()
+        if not email:
+            raise AccountError("VALIDATION_ERROR", f"{player.get('first_name', '')} {player.get('last_name', '')} does not have an email address".strip())
+        selected_players.append(player)
+
+    cipher = outbox_cipher()
+    delivery_mode = _player_share_delivery_mode()
+    origin = invitation_origin()
+    current = timestamp()
+    expires_at = (current + timedelta(days=14)).isoformat()
+    collection_kind = _collection_kind(playbook)
+    coach_name = identity.get("name") or "Your coach"
+
+    shared_count = 0
+    for player in selected_players:
+        token = secrets.token_urlsafe(32)
+        share_id = str(uuid4())
+        email = player["email"].strip()
+        player_name = f"{player.get('first_name', '')} {player.get('last_name', '')}".strip()
+        share = {
+            "id": share_id,
+            "workspaceId": workspace["id"],
+            "collectionId": playbook["id"],
+            "collectionKind": collection_kind,
+            "playerId": player["id"],
+            "playerEmail": email,
+            "playerName": player_name,
+            "sharedBy": identity["userId"],
+            "sharedByName": coach_name,
+            "tokenHash": hashlib.sha256(token.encode()).hexdigest(),
+            "createdAt": current.isoformat(),
+            "expiresAt": expires_at,
+            "status": "active",
+        }
+        email_payload = {
+            "to": email,
+            "teamName": workspace["name"],
+            "coachName": coach_name,
+            "collectionName": playbook.get("name", ""),
+            "collectionKind": collection_kind,
+            "shareUrl": origin + "/#player-share=" + quote(token),
+        }
+        storage.save("playerShares", share)
+        message = {
+            "id": str(uuid4()),
+            "workspaceId": workspace["id"],
+            "playerShareId": share_id,
+            "status": "captured" if delivery_mode == "capture" else "pending",
+            "privateDelivery": delivery_mode == "resend",
+            "createdAt": current.isoformat(),
+            "payload": cipher.encrypt(json.dumps(email_payload).encode()).decode(),
+        }
+        storage.save("outbox", message)
+        if delivery_mode == "resend":
+            try:
+                send_player_share_email(email_payload, share_id)
+                message["status"] = "sent"
+            except AccountError:
+                message["status"] = "failed"
+                message["lastAttemptAt"] = timestamp().isoformat()
+                storage.save("outbox", message)
+                raise
+            message["lastAttemptAt"] = timestamp().isoformat()
+            storage.save("outbox", message)
+        shared_count += 1
+
+    return {
+        "sharedCount": shared_count,
+        "deliveryMode": delivery_mode,
+        "collectionId": playbook["id"],
+    }, 200
+
+
+def _player_share_for_token(storage, token):
+    """Look up and validate an active, unexpired player share record by token."""
+    if not isinstance(token, str) or not 20 <= len(token) <= 200:
+        raise AccountError("INVALID_PLAYER_SHARE", "This share link is invalid", 400)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    share = next(
+        (item for item in storage.list("playerShares") if secrets.compare_digest(item.get("tokenHash", ""), digest)),
+        None,
+    )
+    if not share:
+        raise AccountError("INVALID_PLAYER_SHARE", "This share link is invalid or no longer available", 400)
+    if share.get("status") != "active" or timestamp() >= parse_date(share.get("expiresAt")):
+        raise AccountError("PLAYER_SHARE_EXPIRED", "This share link has expired", 409)
+    workspace = storage.get("workspaces", share["workspaceId"])
+    if not workspace or not can_read(workspace):
+        raise AccountError("PLAYER_SHARE_UNAVAILABLE", "This shared slideshow is no longer available", 403)
+    playbook = storage.get("playbooks", share["collectionId"])
+    if not playbook or not belongs(playbook, workspace) or playbook.get("recordStatus") == "Archived":
+        raise AccountError("PLAYER_SHARE_UNAVAILABLE", "This shared playbook or install is no longer available", 404)
+    return share, digest, workspace, playbook
+
+
+def _share_code_digest(share_id, player_id, email, token_digest, code):
+    """Bind a one-time passcode digest to its share, player, email, and token."""
+    message = json.dumps([share_id, player_id, email.casefold(), token_digest, code], separators=(",", ":")).encode()
+    return hmac.new(_outbox_hmac_key(), message, hashlib.sha256).hexdigest()
+
+
+def preview_player_share(storage, payload):
+    """Return safe preview metadata for a player share token."""
+    share, _, workspace, playbook = _player_share_for_token(storage, payload.get("token"))
+    return {
+        "teamName": workspace["name"],
+        "collectionName": playbook.get("name", ""),
+        "collectionKind": _collection_kind(playbook),
+        "playerName": share.get("playerName", ""),
+        "maskedEmail": _mask_email(share.get("playerEmail", "")),
+        "coachName": share.get("sharedByName", ""),
+    }, 200
+
+
+def send_player_share_code(storage, payload):
+    """Rate-limit and send a one-time passcode to the shared player's email."""
+    share, digest, _, _ = _player_share_for_token(storage, payload.get("token"))
+    with storage.guard("player-share:" + share["id"]):
+        share = storage.get("playerShares", share["id"])
+        if not share or share.get("status") != "active" or timestamp() >= parse_date(share.get("expiresAt")):
+            raise AccountError("PLAYER_SHARE_EXPIRED", "This share link has expired", 409)
+        previous = storage.get("playerShareChallenges", share["id"])
+        current = timestamp()
+        if previous and current - parse_date(previous["sentAt"]) < timedelta(seconds=60):
+            raise AccountError("VERIFICATION_THROTTLED", "Wait one minute before requesting another passcode", 429)
+        window_start = parse_date(previous["windowStart"]) if previous and previous.get("windowStart") else current
+        if current - window_start >= timedelta(hours=1):
+            window_start = current
+            send_count = 0
+        else:
+            send_count = previous.get("sendCount", 0) if previous else 0
+        if send_count >= 5:
+            raise AccountError("VERIFICATION_THROTTLED", "Too many passcode requests; try again later", 429)
+        code = f"{secrets.randbelow(1000000):06d}"
+        challenge = {
+            "id": share["id"],
+            "tokenHash": digest,
+            "codeHash": _share_code_digest(share["id"], share["playerId"], share["playerEmail"], digest, code),
+            "sentAt": current.isoformat(),
+            "expiresAt": (current + timedelta(minutes=10)).isoformat(),
+            "windowStart": window_start.isoformat(),
+            "sendCount": send_count + 1,
+            "attempts": 0,
+            "delivered": False,
+        }
+        if previous and previous.get("_etag"):
+            challenge["_etag"] = previous["_etag"]
+        storage.save("playerShareChallenges", challenge)
+        delivery_mode = _player_share_delivery_mode()
+        if delivery_mode == "resend":
+            send_player_share_verification(share["playerEmail"], code, str(uuid4()))
+        else:
+            cipher = outbox_cipher()
+            otp_payload = {"to": share["playerEmail"], "playerShareId": share["id"], "code": code}
+            storage.save("outbox", {
+                "id": str(uuid4()),
+                "workspaceId": share["workspaceId"],
+                "playerShareChallengeId": share["id"],
+                "status": "captured",
+                "privateDelivery": False,
+                "createdAt": current.isoformat(),
+                "payload": cipher.encrypt(json.dumps(otp_payload).encode()).decode(),
+            })
+        challenge["delivered"] = True
+        storage.save("playerShareChallenges", challenge)
+    return {"sent": True, "maskedEmail": _mask_email(share.get("playerEmail", "")), "deliveryMode": delivery_mode}, 200
+
+
+def verify_player_share_code(storage, payload):
+    """Verify a player's one-time passcode and return a view-only slideshow session."""
+    share, digest, workspace, playbook = _player_share_for_token(storage, payload.get("token"))
+    code = payload.get("code")
+    if not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit():
+        raise AccountError("VERIFICATION_CODE_REQUIRED", "Enter the six-digit passcode", 400)
+    with storage.guard("player-share:" + share["id"]):
+        challenge = storage.get("playerShareChallenges", share["id"])
+        if (
+            not challenge
+            or not challenge.get("delivered")
+            or not secrets.compare_digest(challenge.get("tokenHash", ""), digest)
+            or timestamp() >= parse_date(challenge["expiresAt"])
+            or challenge.get("attempts", 0) >= 5
+        ):
+            raise AccountError("VERIFICATION_CODE_INVALID", "Passcode is invalid or expired; request a new one", 403)
+        challenge["attempts"] += 1
+        storage.save("playerShareChallenges", challenge)
+        expected = _share_code_digest(share["id"], share["playerId"], share["playerEmail"], digest, code)
+        if not secrets.compare_digest(challenge["codeHash"], expected):
+            raise AccountError("VERIFICATION_CODE_INVALID", "Passcode is invalid or expired", 403)
+        storage.delete("playerShareChallenges", share["id"])
+        session_token = secrets.token_urlsafe(32)
+        current = timestamp()
+        expires_at = (current + timedelta(hours=4)).isoformat()
+        session = {
+            "id": str(uuid4()),
+            "shareId": share["id"],
+            "workspaceId": workspace["id"],
+            "collectionId": playbook["id"],
+            "playerId": share["playerId"],
+            "playerName": share.get("playerName", ""),
+            "sessionTokenHash": hashlib.sha256(session_token.encode()).hexdigest(),
+            "createdAt": current.isoformat(),
+            "expiresAt": expires_at,
+        }
+        storage.save("playerShareSessions", session)
+    return {
+        "sessionToken": session_token,
+        "expiresAt": expires_at,
+        "teamName": workspace["name"],
+        "collection": {
+            "id": playbook["id"],
+            "name": playbook.get("name", ""),
+            "category": playbook.get("category", "Offense"),
+            "gameCardId": playbook.get("gameCardId"),
+            "kind": "playbook",
+        },
+        "player": {"id": share["playerId"], "name": share.get("playerName", "")},
+    }, 200
+
+
+def authenticate_player_share_session(storage, headers):
+    """Authenticate a view-only player slideshow session from X-Player-Share-Session."""
+    token = headers.get("X-Player-Share-Session", "").strip()
+    if not token or not 20 <= len(token) <= 200:
+        raise AccountError("UNAUTHORIZED", "A valid player session is required", 401)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    session = next(
+        (item for item in storage.list("playerShareSessions") if secrets.compare_digest(item.get("sessionTokenHash", ""), digest)),
+        None,
+    )
+    if not session or timestamp() >= parse_date(session.get("expiresAt")):
+        raise AccountError("UNAUTHORIZED", "Your slideshow session has expired; reopen your link to verify again", 401)
+    workspace = storage.get("workspaces", session["workspaceId"])
+    if not workspace or not can_read(workspace):
+        raise AccountError("PLAYER_SHARE_UNAVAILABLE", "This shared slideshow is no longer available", 403)
+    playbook = storage.get("playbooks", session["collectionId"])
+    if not playbook or not belongs(playbook, workspace) or playbook.get("recordStatus") == "Archived":
+        raise AccountError("PLAYER_SHARE_UNAVAILABLE", "This shared playbook or install is no longer available", 404)
+    return session, workspace, playbook
+
+
+def get_player_share_slideshow(storage, headers):
+    """Return ordered active plays for a verified player slideshow session."""
+    session, workspace, playbook = authenticate_player_share_session(storage, headers)
+    plays = _resolve_collection_plays(storage, workspace, playbook)
+    omitted = {"markers", "drawings", "textAnnotations", "zones", "scoutingTendencies", "createdAt", "_rid", "_self", "_ts", "_attachments"}
+    rows = [{key: value for key, value in play.items() if key not in omitted} for play in plays]
+    return {
+        "teamName": workspace["name"],
+        "playerName": session.get("playerName", ""),
+        "collection": {
+            "id": playbook["id"],
+            "name": playbook.get("name", ""),
+            "category": playbook.get("category", "Offense"),
+            "gameCardId": playbook.get("gameCardId"),
+            "kind": "playbook",
+        },
+        "rows": rows,
+    }, 200
+
+
+def get_player_share_play(storage, headers, play_id):
+    """Return full play design and adjustments when the play belongs to the shared collection."""
+    _, workspace, playbook = authenticate_player_share_session(storage, headers)
+    plays = _resolve_collection_plays(storage, workspace, playbook)
+    match = next((play for play in plays if play["id"] == play_id), None)
+    if not match:
+        raise AccountError("NOT_FOUND", "Play was not found in this shared collection", 404)
+    slides = storage.list("slides", parent_id=play_id, workspace_id=workspace["id"])
+    return {"play": match, "adjustments": slides}, 200
+
+
+def _play_views_id(workspace_id, collection_id, player_id):
+    return hashlib.sha256(f"{workspace_id}:{collection_id}:{player_id}".encode()).hexdigest()
+
+
+def record_player_share_view(storage, headers, payload):
+    """Record that the verified player viewed a play in the shared collection."""
+    session, workspace, playbook = authenticate_player_share_session(storage, headers)
+    play_id = payload.get("playId")
+    if not isinstance(play_id, str) or not play_id:
+        raise AccountError("VALIDATION_ERROR", "playId is required")
+    plays = _resolve_collection_plays(storage, workspace, playbook)
+    if not any(play["id"] == play_id for play in plays):
+        raise AccountError("NOT_FOUND", "Play was not found in this shared collection", 404)
+    record_id = _play_views_id(workspace["id"], playbook["id"], session["playerId"])
+    viewed_at = timestamp().isoformat()
+    with storage.guard(workspace["id"]):
+        existing = storage.get("playerPlayViews", record_id)
+        viewed_plays = dict((existing or {}).get("viewedPlays") or {})
+        viewed_plays.setdefault(play_id, viewed_at)
+        record = {
+            "id": record_id,
+            "workspaceId": workspace["id"],
+            "collectionId": playbook["id"],
+            "playerId": session["playerId"],
+            "viewedPlays": viewed_plays,
+            "lastViewedAt": viewed_at,
+        }
+        if existing and existing.get("_etag"):
+            record["_etag"] = existing["_etag"]
+        storage.save("playerPlayViews", record)
+    return {"recorded": True, "playId": play_id, "viewedAt": viewed_plays[play_id]}, 200
+
+
+def get_player_review(storage, workspace, role, playbook):
+    """Return player review completion and per-play view statuses for a playbook or install."""
+    require_permission(workspace, role, Permission.PLAY_READ)
+    if not workspace or workspace.get("kind") != "team":
+        raise AccountError("NOT_FOUND", "Team roster was not found", 404)
+    if (playbook.get("gameCardId") or "").endswith("-scout"):
+        raise AccountError("VALIDATION_ERROR", "Player review is only available for playbooks and installs")
+    plays = _resolve_collection_plays(storage, workspace, playbook)
+    active_play_ids = [play["id"] for play in plays]
+    total_plays = len(active_play_ids)
+
+    shares = [
+        item for item in storage.list("playerShares", workspace_id=workspace["id"])
+        if item.get("collectionId") == playbook["id"]
+    ]
+    latest_share_by_player = {}
+    for share in shares:
+        pid = share.get("playerId")
+        created_at = share.get("createdAt", "")
+        if pid and created_at >= latest_share_by_player.get(pid, ""):
+            latest_share_by_player[pid] = created_at
+
+    view_records = {
+        item["playerId"]: item
+        for item in storage.list("playerPlayViews", workspace_id=workspace["id"])
+        if item.get("collectionId") == playbook["id"]
+    }
+
+    players = []
+    for player in workspace.get("roster", []):
+        pid = player["id"]
+        viewed_map = (view_records.get(pid) or {}).get("viewedPlays") or {}
+        filtered_views = {play_id: viewed_map[play_id] for play_id in active_play_ids if play_id in viewed_map}
+        viewed_count = len(filtered_views)
+        completion_percent = round((viewed_count / total_plays) * 100) if total_plays else 0
+        players.append({
+            "id": pid,
+            "first_name": player.get("first_name", ""),
+            "last_name": player.get("last_name", ""),
+            "jersey_number": player.get("jersey_number", ""),
+            "offensive_position": player.get("offensive_position", ""),
+            "defensive_position": player.get("defensive_position", ""),
+            "email": player.get("email", ""),
+            "shared": pid in latest_share_by_player,
+            "lastSharedAt": latest_share_by_player.get(pid),
+            "lastViewedAt": (view_records.get(pid) or {}).get("lastViewedAt"),
+            "viewedPlayIds": filtered_views,
+            "viewedCount": viewed_count,
+            "totalPlays": total_plays,
+            "completionPercent": completion_percent,
+        })
+
+    return {
+        "collection": {
+            "id": playbook["id"],
+            "name": playbook.get("name", ""),
+            "kind": _collection_kind(playbook),
+        },
+        "plays": [
+            {
+                "id": play["id"],
+                "name": play.get("name", ""),
+                "formation": play.get("formation", ""),
+                "category": play.get("category", ""),
+                "groupingName": play.get("groupingName", ""),
+            }
+            for play in plays
+        ],
+        "players": players,
+    }, 200
+
+
 def account_route(storage, identity, workspace, role, path, method, payload):
     """Handle profile, workspace, membership, billing, and invitation routes."""
     user_id = identity["userId"]

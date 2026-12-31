@@ -413,7 +413,9 @@ export function DataGrid({
     { label: 'Refresh', icon: RefreshCw, disabled: !onRefresh && (refreshingRows || items !== undefined), onClick: refreshRows },
     ...menuItems,
   ]
-  const dropdownActions = dropdownItems.map((item) => (
+  const dropdownActions = dropdownItems.map((item) => item.type === 'separator' ? (
+    <div key={item.key} className="account-menu-divider" role="separator" />
+  ) : (
     <button
       key={item.label}
       type="button"
